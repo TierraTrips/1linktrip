@@ -1,8 +1,10 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-11-26c';
+const VERSION = 'ep-2026-12-18a';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './home.css', './airports.js', './airlines.js', './examples.js', './osm-snapshots.js', './qrcode.js', './i18n.js', './supabase-config.js', './google-config.js',
-  './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg'];
+  './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg',
+  // setup step 0 (Spotlight): every pill photo and the first hero; the other heroes are cached as they are seen
+  ...['wedding', 'race', 'conference', 'concert', 'festival', 'gameday', 'performance', 'hyrox', 'trip', 'party'].map(n => `./img/types/${n}-t.webp`), './img/types/party.webp'];
 // The page's own data kept for offline (config, updates, documents, photos): written by the page, kept across versions.
 const DATA = 'ep-data';
 // Static third-party libraries and fonts the page needs to render. Data APIs (weather, Overpass, geocoding, map tiles) are never cached here.

@@ -1,0 +1,75 @@
+{
+ "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo.",
+ "photos": {
+  "wedding": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Groom_follows_behind_bride_(Unsplash).jpg",
+   "file": "File:Groom follows behind bride (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Brooke Cagle brookecagle",
+   "credit": "https://unsplash.com/photos/zMD_a665huA archive copy at the Wayback Machine"
+  },
+  "race": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Professional_runners_at_Berlin-Marathon_2025-09-21_22.jpg",
+   "file": "File:Professional runners at Berlin-Marathon 2025-09-21 22.jpg",
+   "license": "CC0",
+   "author": "Leonhard Lenz",
+   "credit": "Own work"
+  },
+  "conference": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Monty_Metzger,_CEO_at_LCX_Exchange,_Keynote_Speaker_at_Cardano_Summit_Conference_Dubai_2024_-_Blockchain,_Crypto_and_Cryptocurrency.jpg",
+   "file": "File:Monty Metzger, CEO at LCX Exchange, Keynote Speaker at Cardano Summit Conference Dubai 2024 - Blockchain, Crypto and Cryptocurrency.jpg",
+   "license": "CC0",
+   "author": "Montymetzger",
+   "credit": "Own work"
+  },
+  "concert": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg",
+   "file": "File:Audience enjoying a concert (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Yvette de Wit yvettedewit",
+   "credit": "http://unsplash.com/photos/NYrVisodQ2M Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "festival": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Young_women_at_a_music_festival_(Unsplash).jpg",
+   "file": "File:Young women at a music festival (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Aranxa Esteve aranxa_esteve",
+   "credit": "https://unsplash.com/photos/pOXHU0UEDcg archive copy at the Wayback Machine Image at the Wayback Machine"
+  },
+  "gameday": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Abigail_Keenan_2014_(Unsplash).jpg",
+   "file": "File:Abigail Keenan 2014 (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Abigail Keenan akeenster",
+   "credit": "http://unsplash.com/photos/5Xs09ljJhlw Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "performance": {
+   "commons": "https://commons.wikimedia.org/wiki/File:BALLERINA_DANCING_(Unsplash).jpg",
+   "file": "File:BALLERINA DANCING (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Hudson Hintze hudsonhintze",
+   "credit": "https://unsplash.com/photos/pzgn0feLJwg Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "hyrox": {
+   "commons": "https://commons.wikimedia.org/wiki/File:%27Tough_Enough%27_for_awareness_150424-F-FT438-115.jpg",
+   "file": "File:'Tough Enough' for awareness 150424-F-FT438-115.jpg",
+   "license": "Public domain",
+   "author": "Staff Sgt. Shawn Nickel",
+   "credit": "https://www.dvidshub.net/image/1900093"
+  },
+  "trip": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Solo_Summer_Travel_(Unsplash).jpg",
+   "file": "File:Solo Summer Travel (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Alessio Lin lin_alessio",
+   "credit": "https://unsplash.com/photos/HPTjNm_EMGc Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "party": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Wales,_United_Kingdom_(Unsplash).jpg",
+   "file": "File:Wales, United Kingdom (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Mitchell Orr mitchorr",
+   "credit": "https://unsplash.com/photos/--LyFIjXoFY archive copy at the Wayback Machine Image at the Wayback Machine"
+  }
+ }
+}

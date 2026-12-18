@@ -3631,6 +3631,39 @@ async function pickVenue(r) {
 
 // ---------- guided setup: type → name and date → venue → done ----------
 let SU = null;
+// Spotlight (step 0): a photo per type (img/types, sources in img/types/sources.json); nothing picked yet = the party photo
+const SU_PHOTO = { Wedding: 'wedding', Race: 'race', Conference: 'conference', Concert: 'concert', Festival: 'festival', 'Sporting event': 'gameday', Performance: 'performance', Hyrox: 'hyrox', Party: 'party', Trip: 'trip' };
+const suPhoto = (type, thumb) => `img/types/${SU_PHOTO[type] || 'party'}${thumb ? '-t' : ''}.webp`;
+// what the type adds to the page: Travel, then its own cards (types without cards: the usual sections)
+function suKit(type) {
+  const own = (TYPE_CARDS[type] || []).map(x => x[1]);
+  return ['Travel'].concat(own.length ? own : ['Schedule', 'Stay', 'Things to do']).slice(0, 4);
+}
+function suHeroCap(type) {
+  const ty = SETUP_TYPES.find(x => x[0] === type);
+  return ty ? `<span class="su-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true">${TYPE_ICONS[type] || TYPE_ICONS.Party}</svg>${esc(t(ty[1]))}</span>` : '';
+}
+const suKitHTML = (type) => type ? suKit(type).map(k => `<span>${esc(t(k))}</span>`).join('') : '';
+function suHeroHTML(prog, top, h) {
+  return `<div class="su-hero" data-su-hero><div class="su-hero-ph"><img class="on" src="${suPhoto(SU.pick)}" alt="" decoding="async" fetchpriority="high"></div>
+    <div class="su-hero-top">${prog}${top}</div>
+    <div class="su-hero-bot"><div class="su-cap" data-su-cap>${suHeroCap(SU.pick)}</div><h1>${h}</h1><div class="su-kit" data-su-kit>${suKitHTML(SU.pick)}</div></div></div>`;
+}
+// a new pick: the caption and kit change at once, the photo crossfades in once it has loaded
+function suHero() {
+  const hero = $('[data-su-hero]'); if (!hero) return;
+  const type = SU.pick;
+  $('[data-su-cap]', hero).innerHTML = suHeroCap(type); $('[data-su-kit]', hero).innerHTML = suKitHTML(type);
+  const ph = $('.su-hero-ph', hero); const src = suPhoto(type); const cur = ph.lastElementChild;
+  if (cur && cur.getAttribute('src') === src) return;
+  const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = src; ph.appendChild(img);
+  const show = () => {
+    if (!img.isConnected) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('on')));
+    setTimeout(() => { let x = img.previousElementSibling; while (x) { const p = x.previousElementSibling; x.remove(); x = p; } }, 700); // the photos under it
+  };
+  (img.decode ? img.decode() : Promise.resolve()).then(show, show);
+}
 function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = t('Create a page') + ' · 1LinkTrip';
@@ -3652,7 +3685,7 @@ function suRender() {
   let h = '', body = '', cta = '';
   if (n === 0) {
     h = t('What are you planning?');
-    body = `${suAIHTML()}<div class="su-types">${SETUP_TYPES.map(([type, label, sub, col]) => `<button type="button" class="su-type ${SU.pick === type ? 'on' : ''}" aria-pressed="${SU.pick === type}" data-su-type="${esc(type)}"><i class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TYPE_ICONS[type] || TYPE_ICONS.Party}</svg></i><b>${esc(t(label))}</b><span>${esc(t(sub))}</span></button>`).join('')}</div>`;
+    body = `${suAIHTML()}<div class="su-types su-pills">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="su-type ${SU.pick === type ? 'on' : ''}" aria-pressed="${SU.pick === type}" data-su-type="${esc(type)}"><img src="${suPhoto(type, true)}" alt="" width="44" height="44" decoding="async"><b>${esc(t(label))}</b></button>`).join('')}</div>`;
     cta = `<button type="button" class="btn primary big" data-su="next0" ${SU.pick ? '' : 'disabled'}>${t('Next')}</button>`;
   } else if (n === 1) {
     h = t('What’s it called, and when?');
@@ -3677,7 +3710,9 @@ function suRender() {
       <p class="grp">${t('Add to your page')}</p>
       <div class="su-later">${sugg.map(([id, title]) => `<button type="button" data-su-card="${id}"><span>${esc(t(title))}</span><b>${t('+ Add')}</b></button>`).join('')}<button type="button" data-su-card=""><span>${t('See all')}</span><b>→</b></button></div>`;
   }
-  m.innerHTML = `${prog}${top}<h1>${h}</h1><div class="su-body">${body}</div><div class="grow"></div>${n === 1 || n === 2 ? suTicket(c) : ''}${cta}`;
+  m.classList.toggle('su-spot', n === 0);
+  m.innerHTML = n === 0 ? `${suHeroHTML(prog, top, h)}<div class="su-body">${body}</div><div class="grow"></div>${cta}` // Spotlight: the chosen type's photo is the top of the screen
+    : `${prog}${top}<h1>${h}</h1><div class="su-body">${body}</div><div class="grow"></div>${n === 1 || n === 2 ? suTicket(c) : ''}${cta}`;
   LS.set('draft', c); pageSave(LS.get('draftId'), { cfg: c }); suPreview();
   if (n === 0) { const dz = $('[data-su-doc-drop]'); if (dz) { // Start from a document: choose or drop a file
     $('#su-doc-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) suDocGo(f); });
@@ -3686,7 +3721,7 @@ function suRender() {
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) suDocGo(f); });
   } }
   if (n === 0) aiReady().then(ok => { const el = $('[data-su-ai]'); if (el && ok) el.hidden = false;
-    const pd = LS.get('pendingAiDoc'); if (ok && pd && el) { LS.del('pendingAiDoc'); el.querySelector('.su-doc-form').hidden = false; SU.pick = SU.aiType = pd === '-' ? '' : pd; $$('.su-type').forEach(x => x.classList.toggle('on', x.dataset.suType === SU.aiType)); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); $('[data-su-doc-msg]').textContent = t('Signed in. Choose your document again.'); } const pend = LS.get('pendingAiUrl'); if (ok && pend && el) { LS.del('pendingAiUrl'); sbUser().then(u => { if (!u) return; el.querySelector('.su-ai-form').hidden = false; $('#su-ai-url').value = pend; SU.pick = SU.aiType = LS.get('pendingAiType') || ''; LS.del('pendingAiType'); $$('.su-type').forEach(x => x.classList.toggle('on', x.dataset.suType === SU.aiType)); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suAIGo(); }).catch(() => {}); } });
+    const pd = LS.get('pendingAiDoc'); if (ok && pd && el) { LS.del('pendingAiDoc'); el.querySelector('.su-doc-form').hidden = false; SU.pick = SU.aiType = pd === '-' ? '' : pd; $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); $('[data-su-doc-msg]').textContent = t('Signed in. Choose your document again.'); } const pend = LS.get('pendingAiUrl'); if (ok && pend && el) { LS.del('pendingAiUrl'); sbUser().then(u => { if (!u) return; el.querySelector('.su-ai-form').hidden = false; $('#su-ai-url').value = pend; SU.pick = SU.aiType = LS.get('pendingAiType') || ''; LS.del('pendingAiType'); $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); suAIGo(); }).catch(() => {}); } });
   placeAutocomplete($('#su-q'), { bias: () => null, onPick: (id, tok) => gpVenue(id, tok).then(r => {
     if (!SU) return; const cc = SU.cfg; cc.venue = { name: r.name, address: r.address, lat: r.lat, lon: r.lon, city: r.city, region: r.region, country: r.country, cc: r.cc }; SU.q = r.name; SU.results = []; SU.msg = '';
     suRender(); lookupTZ(r.lat, r.lon).then(tz => { cc.tz = tz; LS.set('draft', cc); }).catch(() => {});
@@ -3700,7 +3735,7 @@ document.addEventListener('click', (e) => {
     // picking a category only selects it; Next moves on, so a website link can be added too
     SU.pick = SU.aiType = SU.pick === d.suType ? '' : d.suType;
     $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    suAIHint(); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick;
+    suAIHint(); suHero(); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick;
   } else if (d.su === 'next0') {
     const f = $('.su-ai-form'); const url = f && !f.hidden ? ($('#su-ai-url').value || '').trim() : '';
     if (url) suAIGo();
@@ -7333,7 +7368,7 @@ async function startFromWebsite(url, msgEl, type) {
   renderBuilder(cfg, `Filled in from ${hostOf(url)}${bp ? ', in its colors' : ''}. Check every detail before you publish.`, null, pid);
 }
 function suAIHTML() {
-  return `<div class="su-ai" data-su-ai hidden><div class="su-ai-starts"><button type="button" class="link strong" data-su="ai-open">${t('✦ Start from a website')}</button><button type="button" class="link strong" data-su="doc-open">${t('✦ Start from a document')}</button></div>
+  return `<div class="su-ai" data-su-ai hidden><div class="su-ai-starts"><button type="button" class="link strong" data-su="ai-open"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>${esc(t('✦ Start from a website').replace(/^✦\s*/, ''))}</button><button type="button" class="link strong" data-su="doc-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>${esc(t('✦ Start from a document').replace(/^✦\s*/, ''))}</button></div>
     <div class="su-ai-form" hidden><p class="hint" data-su-ai-type></p>
       <div class="search"><input id="su-ai-url" type="url" inputmode="url" placeholder="https://yourwedding.com" autocomplete="off"><button type="button" class="btn primary" data-su="ai-go">${t('Fill in')}</button></div>
       <label class="chk su-ai-brand"><input type="checkbox" data-su-brand ${LS.get('aiBrand') === false ? '' : 'checked'}> ${t('Use the site’s colors and logo')}</label>
