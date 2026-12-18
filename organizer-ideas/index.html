@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>1LinkTrip · Organizer redesign: four directions</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Public+Sans:wght@400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --forest:#0F4A50; --sage:#8FBDB6; --route:#E35B47; --route-ink:#B4402F; --contour:#C5DDD8;
+  --fog:#EDF4F1; --slate:#41655F; --paper:#fff; --rule:#CCDDD9; --tint:#DDEBE7; --well:#D4E3DF;
+  --sans:'Public Sans',system-ui,-apple-system,sans-serif; --serif:'Newsreader',Georgia,serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fog);color:var(--forest);font:16px/1.5 var(--sans)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.eyebrow{font:500 .74rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--slate)}
+
+/* ---------- hero ---------- */
+.top{display:flex;align-items:center;gap:10px;padding:22px 0}
+.top img{height:26px}
+.top .eyebrow{margin-left:auto}
+.hero{padding:28px 0 40px}
+.hero h1{font:500 clamp(2.4rem,7vw,4.6rem)/1.02 var(--serif);letter-spacing:-.025em;margin:.25em 0 .3em;max-width:14ch}
+.hero h1 em{font-style:italic;color:var(--route-ink)}
+.hero p.lede{font-size:1.12rem;max-width:40ch;color:var(--slate);margin:0}
+
+/* split-flap: the signature */
+.board{display:flex;flex-wrap:wrap;gap:22px 34px;margin-top:38px}
+.stat{display:flex;flex-direction:column;gap:8px}
+.flaps{display:flex;gap:4px}
+.flap{position:relative;display:inline-grid;place-items:center;width:1.5em;height:1.9em;background:var(--forest);color:#fff;
+  border-radius:5px;font:600 1.6rem/1 var(--mono)}
+.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;background:rgba(0,0,0,.35)}
+.flap.sm{font-size:1.15rem}
+.flap.go{background:var(--route)}
+.flap.go::after{background:rgba(0,0,0,.16)}
+.stat .lbl{font:500 .72rem/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--slate);max-width:20ch}
+.arrow{font:600 1.2rem/1 var(--mono);color:var(--slate);align-self:center;padding:0 4px}
+@media (prefers-reduced-motion:no-preference){
+  .flap{animation:flip .5s cubic-bezier(.3,1.4,.5,1) both}
+  .flaps .flap:nth-child(2){animation-delay:.06s}.flaps .flap:nth-child(3){animation-delay:.12s}
+  .flaps .flap:nth-child(4){animation-delay:.18s}.flaps .flap:nth-child(5){animation-delay:.24s}
+  @keyframes flip{from{transform:rotateX(90deg);opacity:0}to{transform:none;opacity:1}}
+}
+
+/* ---------- section scaffolding ---------- */
+section.blk{padding:54px 0;border-top:1.5px solid var(--rule)}
+.sh{display:flex;align-items:baseline;gap:14px}
+.sh h2{font:500 clamp(1.9rem,5vw,2.9rem)/1.05 var(--serif);letter-spacing:-.02em;margin:.2em 0 .15em}
+.idea{font-size:1.15rem;margin:0 0 28px;max-width:52ch;color:var(--slate)}
+.idea b{color:var(--forest)}
+.letter{font:600 1rem/1 var(--mono);display:inline-grid;place-items:center;width:34px;height:42px;border-radius:6px;background:var(--forest);color:#fff;position:relative;flex:none;transform:translateY(-6px)}
+.letter::after{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;background:rgba(0,0,0,.35)}
+
+/* mock frames */
+.mocks{display:grid;grid-template-columns:300px 1fr;gap:28px;align-items:start}
+.fit{position:relative;overflow:hidden;width:100%}
+.fit>.inner{position:absolute;top:0;left:0;transform-origin:0 0}
+.phone{max-width:300px;border-radius:40px;background:#0b2427;padding:9px;box-shadow:0 24px 50px -24px rgba(15,74,80,.5)}
+.phone .fit{border-radius:32px}
+.desk{border-radius:12px;background:#fff;box-shadow:0 24px 50px -28px rgba(15,74,80,.45);border:1px solid var(--rule);overflow:hidden}
+.desk .chrome{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;background:var(--tint);border-bottom:1px solid var(--rule)}
+.desk .chrome i{width:9px;height:9px;border-radius:50%;background:var(--contour)}
+.desk .chrome span{margin-left:12px;font:500 .7rem/1 var(--mono);color:var(--slate);background:#fff;padding:4px 10px;border-radius:6px}
+.cap{font:500 .7rem/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--slate);margin:10px 4px 0}
+
+/* facts below mocks */
+.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:34px}
+.card{background:#fff;border-radius:14px;padding:20px 22px}
+.card h3{font:500 .74rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--slate);margin:0 0 12px}
+.where{width:100%;border-collapse:collapse;font-size:.92rem}
+.where td{padding:7px 0;border-top:1px solid var(--tint);vertical-align:top}
+.where tr:first-child td{border-top:0}
+.where td:first-child{width:40%;padding-right:12px;color:var(--slate)}
+.pc{display:grid;gap:16px}
+.pc ul{margin:0;padding:0;list-style:none}
+.pc li{padding:5px 0 5px 22px;position:relative;font-size:.94rem}
+.pc .pro li::before{content:"+";position:absolute;left:2px;font:600 1rem/1.4 var(--mono);color:var(--forest)}
+.pc .con li::before{content:"–";position:absolute;left:2px;font:600 1rem/1.4 var(--mono);color:var(--route)}
+.cnt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cnt .lbl{font:500 .72rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--slate)}
+.effort{display:flex;gap:10px;align-items:baseline}
+.effort b{white-space:nowrap;font:600 .9rem/1 var(--mono);background:var(--tint);padding:5px 8px;border-radius:6px}
+
+/* today */
+.today-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.shot{margin:0}
+.shot img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--rule);background:#fff}
+.shot figcaption{font-size:.88rem;margin-top:8px;color:var(--slate)}
+.shot figcaption b{color:var(--forest)}
+.unroll{margin-top:22px}
+.busy{columns:2;column-gap:34px;margin:24px 0 0;padding:0;list-style:none}
+.busy li{break-inside:avoid;padding:9px 0 9px 26px;position:relative;border-top:1px solid var(--rule);font-size:.96rem}
+.busy li::before{content:"";position:absolute;left:4px;top:16px;width:9px;height:9px;border-radius:50%;background:var(--fog);box-shadow:0 0 0 2.5px var(--route)}
+
+/* recommendation */
+.rec{background:var(--forest);color:#fff;border-radius:22px;padding:clamp(24px,5vw,52px);margin:20px 0 60px}
+.rec .eyebrow{color:var(--sage)}
+.rec h2{font:500 clamp(1.9rem,5vw,3rem)/1.06 var(--serif);letter-spacing:-.02em;margin:.3em 0 .4em;max-width:22ch}
+.rec p{max-width:60ch;color:#d9e9e5;margin:.5em 0}
+.rec ol{margin:22px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px;max-width:62ch}
+.rec ol li{counter-increment:s;position:relative;padding-left:46px;color:#d9e9e5}
+.rec ol li b{color:#fff}
+.rec ol li::before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:36px;display:grid;place-items:center;background:#0b3539;border-radius:5px;font:600 .95rem/1 var(--mono);color:#fff}
+.foot{padding:0 0 50px;font-size:.85rem;color:var(--slate)}
+
+@media (max-width:860px){
+  .mocks{grid-template-columns:1fr}
+  .phone{margin:0 auto;width:min(300px,82vw)}
+  .facts{grid-template-columns:1fr}
+  .today-grid{grid-template-columns:1fr}
+  .busy{columns:1}
+  .top .eyebrow{display:none}
+  .cnt .lbl{flex-basis:100%}
+  .where td:first-child{width:46%}
+}
+
+/* =================== MOCK APP STYLES (m-) =================== */
+.m{font-family:var(--sans);color:var(--forest);background:var(--fog);height:100%;position:relative;overflow:hidden;font-size:15px;line-height:1.35}
+.m *{box-sizing:border-box}
+.m .serif{font-family:var(--serif)}
+.m .mono{font-family:var(--mono)}
+.m .cap2{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--slate)}
+.m .btn{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 16px;border-radius:10px;background:var(--forest);color:#fff;font-weight:600;font-size:14px;white-space:nowrap}
+.m .btn.ghost{background:#fff;color:var(--forest);border:1.5px solid var(--rule)}
+.m .btn.coral{background:var(--route);color:#fff}
+.m .btn.light{background:#fff;color:var(--forest)}
+.m .bar{display:flex;align-items:center;gap:10px;padding:14px 18px}
+.m .back{font-weight:600;font-size:14px;color:var(--slate)}
+.m .grow{flex:1}
+.m .cardm{background:#fff;border-radius:16px}
+.m .row{display:flex;align-items:center;gap:12px;padding:15px 16px;border-top:1px solid var(--tint)}
+.m .row:first-child{border-top:0}
+.m .row .t{font-weight:650;font-size:15.5px}
+.m .row .s{color:var(--slate);font-size:13.5px;margin-left:auto;text-align:right}
+.m .chev{color:var(--sage);font-weight:700;font-size:17px}
+.m .dot{width:8px;height:8px;border-radius:50%;background:var(--route);display:inline-block}
+.m .chip{display:inline-flex;align-items:center;height:32px;padding:0 13px;border-radius:999px;background:#fff;border:1.5px solid var(--rule);font-weight:600;font-size:13px;white-space:nowrap;gap:6px}
+.m .chip.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.m .chip i{font-style:normal;color:var(--slate);font-weight:500}
+.m .chip.on i{color:var(--sage)}
+.m .fl{display:inline-grid;place-items:center;width:22px;height:28px;background:var(--forest);color:#fff;border-radius:4px;font:600 14px/1 var(--mono);position:relative}
+.m .fl::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.35)}
+.m .av{width:36px;height:36px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--slate);flex:none}
+.m .tabbar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--rule);display:flex;padding:8px 6px 24px}
+.m .tabbar div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:650;color:var(--slate)}
+.m .tabbar div.on{color:var(--forest)}
+.m .tabbar svg{width:24px;height:24px}
+.m .tabbar div.on svg{stroke:var(--route)}
+.m .search{display:flex;align-items:center;gap:10px;height:46px;border-radius:12px;background:#fff;border:1.5px solid var(--rule);padding:0 14px;color:var(--slate);font-size:15px}
+.m .bars .b{display:grid;grid-template-columns:1fr 1.2fr 26px;gap:10px;align-items:center;font-size:13.5px;padding:4px 0}
+.m .bars .b u{display:block;height:6px;border-radius:3px;background:var(--tint);position:relative;text-decoration:none}
+.m .bars .b u::before{content:"";position:absolute;inset:0;width:var(--w);background:var(--forest);border-radius:3px}
+.m .bars .b b{text-align:right;font-family:var(--mono)}
+.m .cover{background:url(cover.jpg) center/cover;position:relative;color:#fff}
+.m .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.45))}
+.m .cover>*{position:relative}
+.m .pill{display:flex;gap:4px;background:var(--forest);border-radius:999px;padding:5px;box-shadow:0 12px 30px -10px rgba(15,74,80,.6)}
+.m .pill div{padding:10px 16px;border-radius:999px;color:#cfe3df;font-weight:650;font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.m .pill div.on{background:#fff;color:var(--forest)}
+.m .pill i{font-style:normal;font:500 12px/1 var(--mono);color:var(--sage)}
+.m .sel{outline:2px dashed var(--route);outline-offset:4px;border-radius:12px}
+.m .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -14px 40px -12px rgba(15,74,80,.35);padding:10px 18px 26px}
+.m .grab{width:40px;height:5px;border-radius:3px;background:var(--contour);margin:0 auto 12px}
+.m .field{border:1.5px solid var(--rule);border-radius:10px;background:#F8FBFA;padding:10px 12px;font-size:14.5px}
+.m .side{background:#fff;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:2px;padding:18px 12px}
+.m .side .it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-weight:650;font-size:14.5px;color:var(--slate)}
+.m .side .it.on{background:var(--tint);color:var(--forest)}
+.m .side .it svg{width:20px;height:20px}
+.m .side .it .n{margin-left:auto;font:500 12px/1 var(--mono)}
+.m .ask{display:flex;align-items:center;gap:10px;min-height:54px;border-radius:16px;background:#fff;border:2px solid var(--forest);padding:8px 8px 8px 16px;font-size:16px}
+.m .ask .go{margin-left:auto;width:38px;height:38px;border-radius:11px;background:var(--route);display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.m .you{align-self:flex-end;background:var(--forest);color:#fff;padding:10px 14px;border-radius:16px 16px 4px 16px;font-size:14.5px;max-width:80%}
+.m .ar{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--tint);font-size:14px}
+.m .ar .tm{font:500 12.5px/1 var(--mono);color:var(--slate)}
+.m .strike{text-decoration:line-through;color:var(--slate)}
+.m .new{background:#FCE9E5;color:var(--route-ink);padding:1px 6px;border-radius:5px;font-weight:650}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="../icon.svg" alt=""><b style="font:700 1.25rem/1 var(--sans);letter-spacing:-.02em"><span style="color:var(--route)">1</span>LinkTrip</b><span class="eyebrow">Design proposal · Dec 2026</span></div>
+
+  <header class="hero">
+    <div class="eyebrow">Organizer view</div>
+    <h1>Same features. <em>Far less</em> on screen.</h1>
+    <p class="lede">Four ways to make the organizer feel clean and calm, on a phone and on a laptop. Nothing is removed; it moves to where you’d look for it.</p>
+    <div class="board" aria-label="The organizer today">
+      <div class="stat"><div class="flaps"><span class="flap">2</span><span class="flap">3</span></div><span class="lbl">Buttons before the first guest</span></div>
+      <div class="stat"><div class="flaps"><span class="flap">4</span></div><span class="lbl">Rows of tabs and filters, stacked</span></div>
+      <div class="stat"><div class="flaps"><span class="flap">1</span><span class="flap">5</span></div><span class="lbl">Phone screens to scroll a 10K race</span></div>
+      <div class="stat"><div class="flaps"><span class="flap">3</span></div><span class="lbl">Screens, each with its own header</span></div>
+    </div>
+  </header>
+</div>
+
+<!-- ======================= TODAY ======================= -->
+<section class="blk" id="today">
+<div class="wrap">
+  <div class="eyebrow">Today</div>
+  <div class="sh"><h2>Where it gets heavy</h2></div>
+  <div class="today-grid">
+    <figure class="shot"><img src="today-guestlist.jpg" alt="Today: guest list screen on desktop" loading="lazy"><figcaption><b>Guest list.</b> Six number tiles, seven tabs, four view toggles, two rows of filters, then the list.</figcaption></figure>
+    <figure class="shot"><img src="today-page-settings.jpg" alt="Today: page editor with settings panel" loading="lazy"><figcaption><b>Page.</b> A different header, an AI box, 7 status rows, 13 section tiles and more in one panel.</figcaption></figure>
+    <figure class="shot"><img src="today-messages.jpg" alt="Today: messages screen" loading="lazy"><figcaption><b>Messages.</b> A third header. Updates also appear as a tab on the guest list.</figcaption></figure>
+  </div>
+  <figure class="shot unroll"><img src="today-race-unrolled.jpg" alt="The full race organizer page on a phone, cut into eight strips" loading="lazy"><figcaption><b>Lakefront 10K on a phone, top to bottom.</b> 152 runners, all expanded: about 15 screens, with 117 “Add travel” buttons.</figcaption></figure>
+  <ul class="busy">
+    <li>Three top-level screens (Guest list, Page, Messages) that don’t share a header or a way back.</li>
+    <li>Navigation nests four deep: screen → feature tab → Arrivals/Timeline → place and day chips.</li>
+    <li>Every add-on (Dietary, Seating, Shuttles…) becomes a tab of its own, so the tab strip grows with each feature.</li>
+    <li>The same thing lives in two places: Updates, Guest list, Share.</li>
+    <li>Lists show everyone at once, each row with its own buttons.</li>
+    <li>Explainer sentences sit between controls (“Guests see these at the top of your page.”).</li>
+  </ul>
+</div>
+</section>
+
+<!-- ======================= A ======================= -->
+<section class="blk" id="a">
+<div class="wrap">
+  <div class="sh"><span class="letter">A</span><h2>One next step</h2></div>
+  <p class="idea"><b>A calm home for each event:</b> one card with the most useful thing to do now, and a short list of everything else, each with a one-line status.</p>
+  <div class="mocks">
+    <div>
+      <div class="phone"><div class="fit" data-w="390" data-h="800"><div class="inner">
+        <div class="m" style="width:390px;height:800px">
+          <div class="bar" style="padding-top:22px"><span class="back">‹ My pages</span><span class="grow"></span><span class="btn ghost" style="height:36px">Share</span></div>
+          <div style="padding:6px 20px 0">
+            <div class="cap2">Sat, Mar 13 · in 86 days</div>
+            <div class="serif" style="font-size:40px;font-weight:500;letter-spacing:-.02em;margin:6px 0 18px">Maya &amp; Theo</div>
+            <div style="background:var(--forest);color:#fff;border-radius:18px;padding:18px">
+              <div class="cap2" style="color:var(--sage)">Next</div>
+              <div style="font-size:21px;font-weight:650;margin:8px 0 16px;line-height:1.25">6 households haven’t replied</div>
+              <span class="btn coral">Send a reminder</span>
+            </div>
+            <div class="cardm" style="margin-top:16px">
+              <div class="row"><span class="t">Page</span><span class="s">Live · 15 sections</span><span class="chev">›</span></div>
+              <div class="row"><span class="t">Guests</span><span class="s">35 coming · 6 no reply</span><span class="chev">›</span></div>
+              <div class="row"><span class="t">Travel</span><span class="s">34 arriving · 7 unknown</span><span class="chev">›</span></div>
+              <div class="row"><span class="t">Updates</span><span class="s"><span class="dot"></span> 2 new messages</span><span class="chev">›</span></div>
+              <div class="row"><span class="t">Seating</span><span class="s">5 of 8 tables</span><span class="chev">›</span></div>
+              <div class="row"><span class="t">Shuttles</span><span class="s">Fri · 1:00 PM</span><span class="chev">›</span></div>
+            </div>
+            <div style="text-align:center;padding:16px;font-weight:650;color:var(--slate)">+ Add features</div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap" style="text-align:center">Phone · wedding</div>
+    </div>
+    <div>
+      <div class="desk"><div class="chrome"><i></i><i></i><i></i><span>1linktrip.com · Maya &amp; Theo</span></div><div class="fit" data-w="1200" data-h="720"><div class="inner">
+        <div class="m" style="width:1200px;height:720px">
+          <div class="bar" style="padding:18px 40px;border-bottom:1px solid var(--rule);background:#fff"><b class="serif" style="font-size:22px">1LinkTrip</b><span class="back" style="margin-left:24px">My pages</span><span class="grow"></span><span class="btn ghost">Open page</span><span class="btn">Share</span></div>
+          <div style="display:grid;grid-template-columns:1fr 330px;gap:48px;padding:34px 80px">
+            <div>
+              <div class="cap2">Sat, Mar 13 · in 86 days · Playa Paraíso, Tulum</div>
+              <div class="serif" style="font-size:52px;font-weight:500;letter-spacing:-.02em;margin:8px 0 24px">Maya &amp; Theo</div>
+              <div style="background:var(--forest);color:#fff;border-radius:18px;padding:22px 24px;display:flex;align-items:center;gap:20px">
+                <div><div class="cap2" style="color:var(--sage)">Next</div><div style="font-size:23px;font-weight:650;margin-top:8px">6 households haven’t replied</div></div>
+                <span class="grow"></span><span class="btn coral">Send a reminder</span>
+              </div>
+              <div class="cardm" style="margin-top:18px;display:grid;grid-template-columns:1fr 1fr">
+                <div class="row"><span class="t">Page</span><span class="s">Live · 15 sections</span><span class="chev">›</span></div>
+                <div class="row" style="border-left:1px solid var(--tint)"><span class="t">Updates</span><span class="s"><span class="dot"></span> 2 new</span><span class="chev">›</span></div>
+                <div class="row"><span class="t">Guests</span><span class="s">35 coming · 6 no reply</span><span class="chev">›</span></div>
+                <div class="row" style="border-left:1px solid var(--tint)"><span class="t">Seating</span><span class="s">5 of 8 tables</span><span class="chev">›</span></div>
+                <div class="row"><span class="t">Travel</span><span class="s">34 arriving · 7 unknown</span><span class="chev">›</span></div>
+                <div class="row" style="border-left:1px solid var(--tint)"><span class="t">Shuttles</span><span class="s">Fri · 1:00 PM</span><span class="chev">›</span></div>
+              </div>
+              <div style="padding:16px 4px;font-weight:650;color:var(--slate)">+ Add features</div>
+            </div>
+            <div>
+              <div class="cap2" style="margin-bottom:10px">Guest page</div>
+              <div class="cardm" style="overflow:hidden;box-shadow:0 18px 40px -22px rgba(15,74,80,.5)">
+                <div class="cover" style="height:250px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px">
+                  <div class="cap2" style="color:#fff">Wedding · Tulum</div><div class="serif" style="font-size:34px;font-weight:600">Maya &amp; Theo</div>
+                </div>
+                <div style="padding:16px 20px;display:flex;gap:18px;font-size:14px"><div><div class="cap2">Date</div><b>Sat, Mar 13</b></div><div><div class="cap2">Fly into</div><b class="mono" style="font-size:20px">TQO</b></div></div>
+                <div style="padding:0 20px 20px;display:flex;gap:8px"><span class="chip on">RSVP</span><span class="chip">Directions</span></div>
+              </div>
+              <div style="font:500 12px/1 var(--mono);color:var(--slate);margin-top:12px">1linktrip.com/maya-theo · opened 21 times</div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap">Desktop · same list, page preview on the right</div>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="card"><h3>Where everything goes</h3><table class="where">
+      <tr><td>Page sections, AI edit, upload</td><td>Page › today’s editor</td></tr>
+      <tr><td>Basics, date, design, link name</td><td>Page › Settings</td></tr>
+      <tr><td>Guest list, RSVP, households</td><td>Guests</td></tr>
+      <tr><td>Arrivals, departures, hotels, CSV</td><td>Travel</td></tr>
+      <tr><td>Updates, guest messages, groups</td><td>Updates; unread ones can become the Next card</td></tr>
+      <tr><td>Dietary, Seating, Invitations, Shuttles, Volunteers, Badges, Fields</td><td>Each one you turn on is a row on home; the rest wait in Add features</td></tr>
+      <tr><td>Vendors, planners</td><td>Rows at the bottom of home (weddings)</td></tr>
+      <tr><td>Share, preview, languages</td><td>Share top right; preview and languages inside Page</td></tr>
+      <tr><td>Number tiles</td><td>One status line per row</td></tr>
+    </table></div>
+    <div class="pc">
+      <div class="card cnt"><span class="lbl">Buttons on the first screen</span><span class="flaps"><span class="flap sm">2</span><span class="flap sm">3</span></span><span class="arrow">→</span><span class="flaps"><span class="flap sm go">9</span></span></div>
+      <div class="card"><h3>Good</h3><ul class="pro"><li>Answers “what should I do now?” the moment you open it.</li><li>Best for first-time organizers and short setup.</li><li>Every existing screen is reused one tap down.</li></ul>
+        <h3 style="margin-top:16px">Watch out</h3><ul class="con"><li>One extra tap to reach anything.</li><li>The screens underneath stay as busy as today until they’re cleaned up too.</li><li>A wrong “next step” feels like nagging.</li></ul></div>
+      <div class="card effort"><h3 style="margin:0">Effort</h3><b>Small–Medium</b><span style="font-size:.9rem;color:var(--slate)">New home screen and next-step rules</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ======================= B ======================= -->
+<section class="blk" id="b">
+<div class="wrap">
+  <div class="sh"><span class="letter">B</span><h2>Edit the page itself</h2></div>
+  <p class="idea"><b>The guest page is the editor.</b> Tap any part to change it in a sheet. People and updates sit in a small bar at the bottom. The settings panel goes away.</p>
+  <div class="mocks">
+    <div>
+      <div class="phone"><div class="fit" data-w="390" data-h="800"><div class="inner">
+        <div class="m" style="width:390px;height:800px;background:#fff">
+          <div class="bar" style="padding-top:22px;background:#fff"><span class="back">‹</span><b style="font-size:15px">Maya &amp; Theo</b><span class="grow"></span><span class="chip">Preview</span><span class="btn" style="height:34px;padding:0 12px">Share</span></div>
+          <div class="cover" style="height:230px;display:flex;flex-direction:column;justify-content:flex-end;padding:22px">
+            <div class="cap2" style="color:#fff">Wedding · Tulum</div><div class="serif" style="font-size:40px;font-weight:600;line-height:1">Maya &amp; Theo</div>
+          </div>
+          <div style="padding:16px 20px;display:flex;gap:22px;border-bottom:1px solid var(--tint)"><div><div class="cap2">Date</div><b>Sat, Mar 13</b></div><div><div class="cap2">Time</div><b>4:30 PM</b></div><div><div class="cap2">Fly into</div><b class="mono" style="font-size:18px">TQO</b></div></div>
+          <div style="padding:18px 20px 0"><div class="sel" style="padding:4px 2px">
+            <div class="serif" style="font-size:22px;font-weight:600">Schedule</div>
+            <div style="font-size:14px;color:var(--slate)">Saturday, Mar 13</div>
+          </div></div>
+          <div class="sheet" style="height:440px">
+            <div class="grab"></div>
+            <div style="display:flex;align-items:center"><b class="serif" style="font-size:22px">Schedule</b><span class="grow"></span><span class="btn" style="height:36px">Done</span></div>
+            <div class="cap2" style="margin:16px 0 8px">Saturday, Mar 13</div>
+            <div style="display:grid;gap:8px">
+              <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">4:30 PM</span><b>Ceremony</b></div>
+              <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">6:00 PM</span><b>Dinner</b></div>
+              <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">8:30 PM</span><b>Dancing</b></div>
+            </div>
+            <div style="margin-top:12px;font-weight:650;color:var(--slate)">+ Add item</div>
+            <div style="display:flex;gap:8px;margin-top:18px"><span class="chip">Move</span><span class="chip">Hide</span><span class="chip">Delete</span></div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap" style="text-align:center">Phone · tapped “Schedule”</div>
+    </div>
+    <div>
+      <div class="desk"><div class="chrome"><i></i><i></i><i></i><span>1linktrip.com · Maya &amp; Theo</span></div><div class="fit" data-w="1200" data-h="720"><div class="inner">
+        <div class="m" style="width:1200px;height:720px">
+          <div class="bar" style="padding:16px 32px;background:#fff;border-bottom:1px solid var(--rule)"><b class="serif" style="font-size:22px">1LinkTrip</b><span class="back" style="margin-left:18px">Maya &amp; Theo</span><span class="grow"></span><span class="chip">Preview as guest</span><span class="btn">Share</span></div>
+          <div style="display:grid;grid-template-columns:1fr 360px;height:640px">
+            <div style="padding:28px 0 0;display:flex;justify-content:center;position:relative">
+              <div class="cardm" style="width:600px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(15,74,80,.5)">
+                <div class="cover" style="height:230px;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 30px"><div class="cap2" style="color:#fff">Wedding · Tulum</div><div class="serif" style="font-size:46px;font-weight:600;line-height:1">Maya &amp; Theo</div></div>
+                <div style="padding:16px 30px;display:flex;gap:30px;border-bottom:1px solid var(--tint)"><div><div class="cap2">Date</div><b>Sat, Mar 13, 2027</b></div><div><div class="cap2">Venue</div><b>Playa Paraíso</b></div><div><div class="cap2">Fly into</div><b class="mono" style="font-size:20px">TQO</b></div></div>
+                <div style="padding:18px 30px 0"><div class="sel" style="padding:6px 4px">
+                  <div class="serif" style="font-size:24px;font-weight:600">Schedule</div>
+                  <div style="display:grid;grid-template-columns:80px 1fr;gap:6px 10px;font-size:14px;margin-top:8px"><span class="mono" style="color:var(--slate)">4:30 PM</span><b>Ceremony</b><span class="mono" style="color:var(--slate)">6:00 PM</span><b>Dinner</b></div>
+                </div></div>
+                <div style="margin:16px 30px;border-top:1.5px dashed var(--contour);text-align:center;height:0"><span style="position:relative;top:-12px;background:#fff;padding:0 10px;font-weight:650;font-size:13px;color:var(--slate)">+ Add section</span></div>
+              </div>
+              <div class="pill" style="position:absolute;bottom:26px;left:50%;transform:translateX(-50%)">
+                <div class="on">Page</div><div>Guests <i>47</i></div><div>Travel <i>34</i></div><div>Updates <span class="dot"></span></div>
+              </div>
+            </div>
+            <div style="background:#fff;border-left:1px solid var(--rule);padding:24px">
+              <div style="display:flex;align-items:center"><b class="serif" style="font-size:24px">Schedule</b><span class="grow"></span><span class="btn ghost" style="height:34px">Done</span></div>
+              <div class="cap2" style="margin:20px 0 8px">Saturday, Mar 13</div>
+              <div style="display:grid;gap:8px">
+                <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">4:30 PM</span><b>Ceremony</b></div>
+                <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">6:00 PM</span><b>Dinner</b></div>
+                <div class="field" style="display:flex;gap:12px"><span class="mono" style="color:var(--slate)">8:30 PM</span><b>Dancing</b></div>
+              </div>
+              <div style="margin-top:12px;font-weight:650;color:var(--slate)">+ Add item</div>
+              <div class="cap2" style="margin:26px 0 8px">Or ask</div>
+              <div class="field" style="color:var(--slate)">Move the ceremony to 5 PM</div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap">Desktop · page in the middle, the part you tapped on the right</div>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="card"><h3>Where everything goes</h3><table class="where">
+      <tr><td>Page sections, AI edit, upload</td><td>Tap a section; “+ Add section” between sections; “Or ask” in every sheet</td></tr>
+      <tr><td>Basics, date, design, link name</td><td>Tap the cover or the date card; link name in Share</td></tr>
+      <tr><td>Guest list, RSVP, households</td><td>Guests in the bottom bar</td></tr>
+      <tr><td>Arrivals, departures, hotels, CSV</td><td>Travel in the bottom bar</td></tr>
+      <tr><td>Updates, guest messages, groups</td><td>Updates in the bottom bar</td></tr>
+      <tr><td>Dietary, Seating, Invitations, Volunteers, Badges, Fields</td><td>Inside Guests, as filters, columns or one button each</td></tr>
+      <tr><td>Shuttles</td><td>Inside Travel</td></tr>
+      <tr><td>Vendors, planners</td><td>⋯ menu next to Share</td></tr>
+      <tr><td>Share, preview, languages</td><td>Top bar; languages in the Preview menu</td></tr>
+    </table></div>
+    <div class="pc">
+      <div class="card cnt"><span class="lbl">Buttons on the first screen</span><span class="flaps"><span class="flap sm">2</span><span class="flap sm">3</span></span><span class="arrow">→</span><span class="flaps"><span class="flap sm go">7</span></span></div>
+      <div class="card"><h3>Good</h3><ul class="pro"><li>What you edit is exactly what guests see.</li><li>Feels like the most modern editors (Squarespace, Notion).</li><li>No separate settings world to learn.</li></ul>
+        <h3 style="margin-top:16px">Watch out</h3><ul class="con"><li>Guest and travel lists don’t live on the page, so they still need their own screens.</li><li>“Tap to edit” has to be discovered.</li><li>The page editor is the hardest part to rebuild well on a phone.</li></ul></div>
+      <div class="card effort"><h3 style="margin:0">Effort</h3><b>Large</b><span style="font-size:.9rem;color:var(--slate)">Rebuild editing as in-place sheets</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ======================= C ======================= -->
+<section class="blk" id="c">
+<div class="wrap">
+  <div class="sh"><span class="letter">C</span><h2>Four tabs, features inside</h2></div>
+  <p class="idea"><b>The same four tabs for every event: Page, Travel, People, Updates.</b> Add-ons live inside the tab they belong to instead of adding tabs. The People tab takes the event’s word: Guests, Runners, Attendees.</p>
+  <div class="mocks">
+    <div>
+      <div class="phone"><div class="fit" data-w="390" data-h="800"><div class="inner">
+        <div class="m" style="width:390px;height:800px">
+          <div class="bar" style="padding-top:22px"><b class="serif" style="font-size:26px;font-weight:600">Runners</b><span class="grow"></span><span class="btn ghost" style="height:36px">Share</span></div>
+          <div style="padding:0 18px">
+            <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find a runner</div>
+            <div class="mono" style="font-size:12px;color:var(--slate);margin:12px 2px">152 runners · 64 out of town · 52 hotel chosen</div>
+            <div style="display:flex;gap:6px;overflow:hidden">
+              <span class="chip on">All</span><span class="chip">10K <i>98</i></span><span class="chip">5K <i>54</i></span><span class="chip">No travel <i>105</i></span>
+            </div>
+            <div class="cardm" style="margin-top:12px">
+              <div class="row" style="padding:11px 14px"><span class="av">MN</span><div><div class="t">Megan Novak</div><div style="font-size:13px;color:var(--slate)">Bib 214 · 10K · Wave B</div></div><span class="s mono" style="font-size:12.5px">Fri MDW</span></div>
+              <div class="row" style="padding:11px 14px"><span class="av">NI</span><div><div class="t">Noah Ito</div><div style="font-size:13px;color:var(--slate)">Bib 087 · 10K · Wave A</div></div><span class="s mono" style="font-size:12.5px">Fri MDW</span></div>
+              <div class="row" style="padding:11px 14px"><span class="av">PG</span><div><div class="t">Pablo Grant</div><div style="font-size:13px;color:var(--slate)">Bib 331 · 5K</div></div><span class="s mono" style="font-size:12.5px">Fri MDW</span></div>
+              <div class="row" style="padding:11px 14px"><span class="av">YR</span><div><div class="t">Yuki Rossi</div><div style="font-size:13px;color:var(--slate)">Bib 152 · 10K · Wave B</div></div><span class="s mono" style="font-size:12.5px">Fri ORD</span></div>
+              <div class="row" style="padding:11px 14px"><span class="av">AR</span><div><div class="t">Alicia Reyes</div><div style="font-size:13px;color:var(--slate)">Bib 019 · 10K · Wave A</div></div><span class="s mono" style="font-size:12.5px">Sat ORD</span></div>
+              <div class="row" style="padding:11px 14px"><span class="av">BH</span><div><div class="t">Ben Haddad</div><div style="font-size:13px;color:var(--slate)">Bib 276 · 5K</div></div><span class="s" style="font-size:12.5px">Local</span></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px"><span class="chip">Volunteers <i>42/66</i></span><span class="chip">Badges</span><span class="chip">+ Add runners</span></div>
+          </div>
+          <div class="tabbar">
+            <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Page</div>
+            <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-3-2-5 1.5L7 5 5 6l4 4.5-4 1.2-2-1.5-1 .8z"/><path d="M3 20h18"/></svg>Travel</div>
+            <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.9 2.6 2.6 3 5.2"/></svg>Runners</div>
+            <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Updates</div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap" style="text-align:center">Phone · race, Runners tab</div>
+    </div>
+    <div>
+      <div class="desk"><div class="chrome"><i></i><i></i><i></i><span>1linktrip.com · Lakefront 10K</span></div><div class="fit" data-w="1200" data-h="720"><div class="inner">
+        <div class="m" style="width:1200px;height:720px;display:grid;grid-template-columns:230px 1fr">
+          <div class="side">
+            <b class="serif" style="font-size:21px;padding:4px 12px 2px">1LinkTrip</b>
+            <div style="padding:0 12px 16px;font-size:13px;color:var(--slate)">Lakefront 10K · May 16</div>
+            <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Page</div>
+            <div class="it on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-3-2-5 1.5L7 5 5 6l4 4.5-4 1.2-2-1.5-1 .8z"/><path d="M3 20h18"/></svg>Travel<span class="n">64</span></div>
+            <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/></svg>Runners<span class="n">152</span></div>
+            <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Updates<span class="n"><span class="dot"></span></span></div>
+            <span class="grow"></span>
+            <div class="btn" style="margin:0 6px">Share</div>
+          </div>
+          <div style="padding:26px 34px;overflow:hidden">
+            <div style="display:flex;align-items:center;gap:12px"><b class="serif" style="font-size:34px;font-weight:600">Travel</b><span class="grow"></span><span class="chip">Shuttles · 3 runs</span><span class="chip">Download CSV</span></div>
+            <div class="mono" style="font-size:12.5px;color:var(--slate);margin:6px 0 18px">64 out of town · 35 arrivals shared · 52 hotel chosen</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+              <div class="cardm" style="padding:16px 18px"><div class="cap2" style="margin-bottom:8px">Staying at</div><div class="bars">
+                <div class="b">Hilton Chicago<u style="--w:100%"></u><b>22</b></div><div class="b">Hyatt Regency<u style="--w:36%"></u><b>8</b></div><div class="b">Hotel Blake<u style="--w:27%"></u><b>6</b></div></div></div>
+              <div class="cardm" style="padding:16px 18px"><div class="cap2" style="margin-bottom:8px">Coming from</div><div class="bars">
+                <div class="b">Indianapolis, IN<u style="--w:100%"></u><b>9</b></div><div class="b">Madison, WI<u style="--w:56%"></u><b>5</b></div><div class="b">Atlanta, GA<u style="--w:56%"></u><b>5</b></div></div></div>
+            </div>
+            <div style="display:flex;gap:8px;margin:20px 0 10px;align-items:center"><span class="chip on">Arrivals</span><span class="chip">Departures</span><span style="width:14px"></span><span class="chip">Fri <i>11</i></span><span class="chip on">Sat <i>21</i></span><span class="chip">Sun <i>3</i></span></div>
+            <div class="cardm" style="padding:6px 18px">
+              <div class="ar" style="grid-template-columns:100px 90px 1fr auto;border-top:0"><span><span class="fl">M</span> <span class="fl">D</span> <span class="fl">W</span></span><span class="tm">10:50 AM</span><b>Marcus Haddad</b><span style="color:var(--slate);font-size:13px">Congress Plaza</span></div>
+              <div class="ar" style="grid-template-columns:100px 90px 1fr auto"><span><span class="fl">M</span> <span class="fl">D</span> <span class="fl">W</span></span><span class="tm">11:50 AM</span><b>Yuki Alvarez</b><span style="color:var(--slate);font-size:13px">Hilton Chicago</span></div>
+              <div class="ar" style="grid-template-columns:100px 90px 1fr auto"><span><span class="fl">O</span> <span class="fl">R</span> <span class="fl">D</span></span><span class="tm">9:25 AM</span><b>Chris Kim</b><span style="color:var(--slate);font-size:13px">Hilton Chicago</span></div>
+              <div class="ar" style="grid-template-columns:100px 90px 1fr auto"><span><span class="fl">O</span> <span class="fl">R</span> <span class="fl">D</span></span><span class="tm">9:50 AM</span><b>Jonah Mensah</b><span style="color:var(--slate);font-size:13px">Hyatt Regency</span></div>
+              <div class="ar" style="grid-template-columns:100px 90px 1fr auto"><span></span><span></span><span style="color:var(--slate);font-weight:600">+ 17 more</span><span></span></div>
+            </div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap">Desktop · race, Travel tab · tabs become a sidebar</div>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="card"><h3>Where everything goes</h3><table class="where">
+      <tr><td>Page sections, AI edit, upload</td><td>Page tab (today’s editor, panel trimmed)</td></tr>
+      <tr><td>Basics, date, design, link name</td><td>Page tab › Settings</td></tr>
+      <tr><td>Guest list, RSVP, households</td><td>People tab (Guests / Runners / Attendees)</td></tr>
+      <tr><td>Arrivals, departures, hotels, CSV</td><td>Travel tab</td></tr>
+      <tr><td>Updates, guest messages, groups</td><td>Updates tab, one list; groups are who you send to</td></tr>
+      <tr><td>Dietary, Seating, Volunteers, Badges, Fields</td><td>People tab, as filters, columns or one button each</td></tr>
+      <tr><td>Shuttles</td><td>Travel tab</td></tr>
+      <tr><td>Invitations</td><td>Updates tab (they’re messages you send)</td></tr>
+      <tr><td>Agenda / Race weekend, vendors, planners</td><td>Page tab, as the sections they already are</td></tr>
+      <tr><td>Share, preview, languages</td><td>Share on every tab; preview and languages in Page</td></tr>
+    </table></div>
+    <div class="pc">
+      <div class="card cnt"><span class="lbl">Buttons on the first screen</span><span class="flaps"><span class="flap sm">2</span><span class="flap sm">2</span></span><span class="arrow">→</span><span class="flaps"><span class="flap sm go">1</span><span class="flap sm go">1</span></span></div>
+      <div class="card"><h3>Good</h3><ul class="pro"><li>A map you learn once: the same four tabs for every event.</li><li>Travel is its own tab, so the page stays travel-first.</li><li>Turning on a feature never adds a tab; a race and a wedding differ in what’s inside.</li><li>Holds up at 150 runners: search, one filter row, the rest one tap away.</li></ul>
+        <h3 style="margin-top:16px">Watch out</h3><ul class="con"><li>The least surprising of the four.</li><li>The Page tab still needs its own cleanup (see B).</li></ul></div>
+      <div class="card effort"><h3 style="margin:0">Effort</h3><b>Medium</b><span style="font-size:.9rem;color:var(--slate)">New shell; most existing panels move as they are</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ======================= D ======================= -->
+<section class="blk" id="d">
+<div class="wrap">
+  <div class="sh"><span class="letter">D</span><h2>Just ask</h2></div>
+  <p class="idea"><b>One box on top: ask a question or say a change.</b> Answers come back as cards you can act on. The regular screens stay one tap below for browsing.</p>
+  <div class="mocks">
+    <div>
+      <div class="phone"><div class="fit" data-w="390" data-h="800"><div class="inner">
+        <div class="m" style="width:390px;height:800px">
+          <div class="bar" style="padding-top:22px"><span class="back">‹</span><b style="font-size:15px">Maya &amp; Theo</b><span class="grow"></span><span class="btn ghost" style="height:36px">Share</span></div>
+          <div style="padding:4px 18px;display:flex;flex-direction:column;gap:12px">
+            <div class="you">Who lands Thursday?</div>
+            <div class="cardm" style="padding:16px">
+              <div style="font-weight:650;font-size:17px;margin-bottom:6px">14 guests land Thu, Mar 11</div>
+              <div class="ar" style="border-top:0"><span class="tm">10:05 AM</span><b>Grace Kim</b><span class="mono" style="font-size:12px">CUN</span></div>
+              <div class="ar"><span class="tm">12:40 PM</span><b>Lucas Brennan</b><span class="mono" style="font-size:12px">CUN</span></div>
+              <div class="ar"><span class="tm">1:15 PM</span><b>Chloé Martin</b><span class="mono" style="font-size:12px">TQO</span></div>
+              <div class="ar"><span class="tm">3:30 PM</span><b>Daniel Reyes</b><span class="mono" style="font-size:12px">CUN</span></div>
+              <div style="color:var(--slate);font-weight:600;font-size:14px;padding:6px 0 12px">+ 10 more</div>
+              <div style="display:flex;gap:8px"><span class="btn" style="height:36px">Send them an update</span><span class="btn ghost" style="height:36px">CSV</span></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Who has no hotel?</span><span class="chip">Move ceremony to 5 PM</span></div>
+          </div>
+          <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 14px 22px;background:var(--fog)">
+            <div class="ask"><span style="color:var(--slate)">Ask or change anything</span><span class="go">↑</span></div>
+            <div style="display:flex;justify-content:space-around;margin-top:12px;font-weight:650;font-size:13px;color:var(--slate)"><span>Page</span><span>Travel</span><span>Guests</span><span>Updates</span></div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap" style="text-align:center">Phone · a question</div>
+    </div>
+    <div>
+      <div class="desk"><div class="chrome"><i></i><i></i><i></i><span>1linktrip.com · Maya &amp; Theo</span></div><div class="fit" data-w="1200" data-h="720"><div class="inner">
+        <div class="m" style="width:1200px;height:720px">
+          <div class="bar" style="padding:16px 32px;background:#fff;border-bottom:1px solid var(--rule)"><b class="serif" style="font-size:22px">1LinkTrip</b><span class="back" style="margin-left:18px">Maya &amp; Theo</span><span class="grow"></span><span class="back" style="margin-right:14px">Page</span><span class="back" style="margin-right:14px">Travel</span><span class="back" style="margin-right:14px">Guests</span><span class="back" style="margin-right:8px">Updates</span><span class="btn">Share</span></div>
+          <div style="width:720px;margin:40px auto 0;display:flex;flex-direction:column;gap:16px">
+            <div class="ask" style="min-height:62px;font-size:18px"><b style="font-weight:500">Move the ceremony to 5 PM</b><span class="go">↑</span></div>
+            <div class="cardm" style="padding:22px 24px">
+              <div class="cap2" style="margin-bottom:10px">2 changes to your page</div>
+              <div class="ar" style="grid-template-columns:110px 1fr auto;border-top:0"><span class="tm">Schedule</span><span>Ceremony <span class="strike">4:30 PM</span> <span class="new">5:00 PM</span></span><span></span></div>
+              <div class="ar" style="grid-template-columns:110px 1fr auto"><span class="tm">Date card</span><span>Time <span class="strike">4:30 PM – 11:30 PM</span> <span class="new">5:00 PM – 11:30 PM</span></span><span></span></div>
+              <div style="display:flex;gap:8px;margin-top:16px"><span class="btn">Apply</span><span class="btn ghost">Change it</span><span class="grow"></span><span class="btn ghost">Also send an update</span></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip">Who hasn’t replied?</span><span class="chip">Who has no hotel?</span><span class="chip">Add a shuttle from TQO</span><span class="chip">Turn on seating</span></div>
+          </div>
+        </div>
+      </div></div></div>
+      <div class="cap">Desktop · a change, shown before it’s applied</div>
+    </div>
+  </div>
+  <div class="facts">
+    <div class="card"><h3>Where everything goes</h3><table class="where">
+      <tr><td>Every feature</td><td>Reachable by asking (“turn on seating”, “who’s vegetarian?”)</td></tr>
+      <tr><td>Page, Travel, Guests, Updates</td><td>The four links under the box, laid out as in C</td></tr>
+      <tr><td>AI edit, upload</td><td>The box itself; drop a file on it</td></tr>
+      <tr><td>Add features</td><td>Asked for, or the suggestion chips</td></tr>
+      <tr><td>Share, preview, languages</td><td>Top bar and Page</td></tr>
+    </table></div>
+    <div class="pc">
+      <div class="card cnt"><span class="lbl">Buttons on the first screen</span><span class="flaps"><span class="flap sm">2</span><span class="flap sm">3</span></span><span class="arrow">→</span><span class="flaps"><span class="flap sm go">8</span></span></div>
+      <div class="card"><h3>Good</h3><ul class="pro"><li>Fastest path for “who lands Thursday?” on a phone.</li><li>Builds on the existing “Ask AI to edit”.</li><li>Almost nothing on screen until you need it.</li></ul>
+        <h3 style="margin-top:16px">Watch out</h3><ul class="con"><li>You have to know what to ask; a blank box can feel empty.</li><li>Answers with names and flight times must be exactly right, every time.</li><li>Each question costs an AI call.</li><li>Still needs the regular screens underneath.</li></ul></div>
+      <div class="card effort"><h3 style="margin:0">Effort</h3><b>Medium–Large</b><span style="font-size:.9rem;color:var(--slate)">On top of a layout like C</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ======================= REC ======================= -->
+<div class="wrap">
+  <div class="rec">
+    <div class="eyebrow">Recommendation</div>
+    <h2>Build C, then make its Page tab work like B.</h2>
+    <p>C fixes the cause of the clutter: today every feature adds a tab and every screen has its own header. Four fixed tabs give each feature one home, keep Travel up front, and let a race, a wedding and a conference look different inside the same map. It reuses most of today’s panels, so it ships soonest.</p>
+    <p>A is a good first-run screen but leaves the busy screens underneath. D is a strong extra, not a foundation.</p>
+    <ol>
+      <li><b>Four tabs.</b> Page, Travel, People, Updates. Bottom bar on phones, sidebar on desktop. Add-ons move inside.</li>
+      <li><b>Tap to edit.</b> The Page tab becomes the guest page with in-place sheets; the settings panel goes.</li>
+      <li><b>Ask box.</b> The search field on each tab also takes questions and changes.</li>
+    </ol>
+  </div>
+  <p class="foot">Concepts only. Mockups use the Maya &amp; Theo and Lakefront 10K demo events; nothing in the app has changed. Cover photo: Wikimedia Commons, “Mexico - beach by Tulum, 2022”.</p>
+</div>
+
+<script>
+(function(){
+  function fit(){
+    document.querySelectorAll('.fit').forEach(function(f){
+      var w=+f.dataset.w,h=+f.dataset.h,inner=f.firstElementChild;
+      var s=Math.min(1,f.clientWidth/w);
+      inner.style.transform='scale('+s+')'; f.style.height=(h*s)+'px';
+    });
+  }
+  fit(); addEventListener('resize',fit); addEventListener('load',fit);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>
