@@ -1,25 +1,25 @@
 {
- "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo.",
+ "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap).",
  "photos": {
   "wedding": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Groom_follows_behind_bride_(Unsplash).jpg",
-   "file": "File:Groom follows behind bride (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Aisle_for_a_Wedding_%28Unsplash%29.jpg",
+   "file": "File:Aisle for a Wedding (Unsplash).jpg",
    "license": "CC0",
-   "author": "Brooke Cagle brookecagle",
-   "credit": "https://unsplash.com/photos/zMD_a665huA archive copy at the Wayback Machine"
+   "author": "Shardayyy Photography shardayyy",
+   "credit": "https://unsplash.com/photos/fJzmPe-a0eU Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "race": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Professional_runners_at_Berlin-Marathon_2025-09-21_22.jpg",
-   "file": "File:Professional runners at Berlin-Marathon 2025-09-21 22.jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Brussels_marathon_runners_%28Unsplash%29.jpg",
+   "file": "File:Brussels marathon runners (Unsplash).jpg",
    "license": "CC0",
-   "author": "Leonhard Lenz",
-   "credit": "Own work"
+   "author": "Martins Zemlickis mzemlickis",
+   "credit": "https://unsplash.com/photos/NPFu4GfFZ7E Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "conference": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Monty_Metzger,_CEO_at_LCX_Exchange,_Keynote_Speaker_at_Cardano_Summit_Conference_Dubai_2024_-_Blockchain,_Crypto_and_Cryptocurrency.jpg",
-   "file": "File:Monty Metzger, CEO at LCX Exchange, Keynote Speaker at Cardano Summit Conference Dubai 2024 - Blockchain, Crypto and Cryptocurrency.jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Ohio_University_Lecture_Hall.jpg",
+   "file": "File:Ohio University Lecture Hall.jpg",
    "license": "CC0",
-   "author": "Montymetzger",
+   "author": "Garden Sprite",
    "credit": "Own work"
   },
   "concert": {
@@ -30,46 +30,46 @@
    "credit": "http://unsplash.com/photos/NYrVisodQ2M Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "festival": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Young_women_at_a_music_festival_(Unsplash).jpg",
-   "file": "File:Young women at a music festival (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Ferris_wheel_at_a_fairground_%28Unsplash%29.jpg",
+   "file": "File:Ferris wheel at a fairground (Unsplash).jpg",
    "license": "CC0",
-   "author": "Aranxa Esteve aranxa_esteve",
-   "credit": "https://unsplash.com/photos/pOXHU0UEDcg archive copy at the Wayback Machine Image at the Wayback Machine"
+   "author": "301+ Kim 301px",
+   "credit": "https://unsplash.com/photos/m2sXdEpKKzk Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "gameday": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Abigail_Keenan_2014_(Unsplash).jpg",
-   "file": "File:Abigail Keenan 2014 (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Pontiac%2C_United_States_%28Unsplash%29.jpg",
+   "file": "File:Pontiac, United States (Unsplash).jpg",
    "license": "CC0",
-   "author": "Abigail Keenan akeenster",
-   "credit": "http://unsplash.com/photos/5Xs09ljJhlw Image at the Wayback Machine Gallery at the Wayback Machine"
+   "author": "Aaron Burden aaronburden",
+   "credit": "https://unsplash.com/photos/Xy-F5GptgR8 Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "performance": {
-   "commons": "https://commons.wikimedia.org/wiki/File:BALLERINA_DANCING_(Unsplash).jpg",
-   "file": "File:BALLERINA DANCING (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Curtain-939464.jpg",
+   "file": "File:Curtain-939464.jpg",
    "license": "CC0",
-   "author": "Hudson Hintze hudsonhintze",
-   "credit": "https://unsplash.com/photos/pzgn0feLJwg Image at the Wayback Machine Gallery at the Wayback Machine"
+   "author": "tommybuddy",
+   "credit": "https://pixabay.com/en/curtain-red-stage-theater-939464/ archive copy at the Wayback Machine"
   },
   "hyrox": {
-   "commons": "https://commons.wikimedia.org/wiki/File:%27Tough_Enough%27_for_awareness_150424-F-FT438-115.jpg",
-   "file": "File:'Tough Enough' for awareness 150424-F-FT438-115.jpg",
-   "license": "Public domain",
-   "author": "Staff Sgt. Shawn Nickel",
-   "credit": "https://www.dvidshub.net/image/1900093"
+   "commons": "https://commons.wikimedia.org/wiki/File:Medicine_balls-1038438.jpg",
+   "file": "File:Medicine balls-1038438.jpg",
+   "license": "CC0",
+   "author": "nikkiUR",
+   "credit": "https://pixabay.com/en/fitness-medicine-balls-gym-workout-1038438/ archive copy at the Wayback Machine"
   },
   "trip": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Solo_Summer_Travel_(Unsplash).jpg",
-   "file": "File:Solo Summer Travel (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Nagtabon_Beach%2C_Puerto_Princesa_%28Unsplash%29.jpg",
+   "file": "File:Nagtabon Beach, Puerto Princesa (Unsplash).jpg",
    "license": "CC0",
-   "author": "Alessio Lin lin_alessio",
-   "credit": "https://unsplash.com/photos/HPTjNm_EMGc Image at the Wayback Machine Gallery at the Wayback Machine"
+   "author": "Elise Iovenko pinpaletik",
+   "credit": "https://unsplash.com/photos/wRXq_08QcjI Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "party": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Wales,_United_Kingdom_(Unsplash).jpg",
-   "file": "File:Wales, United Kingdom (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:String_Light_Vibes_%28Unsplash%29.jpg",
+   "file": "File:String Light Vibes (Unsplash).jpg",
    "license": "CC0",
-   "author": "Mitchell Orr mitchorr",
-   "credit": "https://unsplash.com/photos/--LyFIjXoFY archive copy at the Wayback Machine Image at the Wayback Machine"
+   "author": "Alexa Mazzarello alexamazzarello",
+   "credit": "https://unsplash.com/photos/FkGJTzfxmw0 Image at the Wayback Machine Gallery at the Wayback Machine"
   }
  }
 }

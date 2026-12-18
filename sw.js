@@ -1,6 +1,6 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-12-18a';
+const VERSION = 'ep-2026-12-18b';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './home.css', './airports.js', './airlines.js', './examples.js', './osm-snapshots.js', './qrcode.js', './i18n.js', './supabase-config.js', './google-config.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg',
   // setup step 0 (Spotlight): every pill photo and the first hero; the other heroes are cached as they are seen
