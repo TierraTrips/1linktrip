@@ -264,3 +264,11 @@ body.editing .dock { opacity: 0; pointer-events: none; }
   .styles { grid-template-columns: repeat(4, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* logo tile + legible nav on any photo (Dylan 12/20) */
+.home .nav > a:first-child .brand { background: rgba(255,255,255,.94); color: var(--forest); padding: 9px 14px 9px 11px; border-radius: 14px; box-shadow: 0 6px 20px -6px rgba(8,30,33,.45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.home .nav > a:first-child .brand .brand-mark path:first-child, .home .nav > a:first-child .brand .brand-mark circle { stroke: currentColor; }
+.home .nav > a:first-child .brand .one { color: var(--route-ink); }
+.home .nav .r > a { background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); padding: 10px 14px; border-radius: 999px; }
+.home .nav .ib { background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-color: rgba(255,255,255,.35); }
+@media (max-width: 720px) { .home .nav > a:first-child .brand { padding: 8px 12px 8px 9px; border-radius: 12px; } .home .nav .r > a { padding: 9px 12px; } }
