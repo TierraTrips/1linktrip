@@ -141,7 +141,7 @@ const dayLbl = (s) => { const d = D(s); return d ? `${DOW[d.getDay()]}, ${MON[d.
 let toastT; function toast(msg, action) { const t = $('#toast'); t.innerHTML = esc(msg) + (action ? ` <u style="margin-left:10px;cursor:pointer;pointer-events:auto" id="toast-a">${esc(action[0])}</u>` : ''); t.classList.add('on'); t.style.pointerEvents = action ? 'auto' : 'none';
   if (action) $('#toast-a').onclick = () => { action[1](); t.classList.remove('on'); }; clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), action ? 5000 : 2200); }
 function go(view) { S.view = view; closePop(); render(); scrollTo(0, 0); }
-function render() { const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = S.view === 'home' ? '#16323B' : '#EDF4F1'; document.documentElement.style.background = S.view === 'home' ? '#16323B' : ''; $('#app').innerHTML = S.view === 'home' ? homeHTML() : editHTML(); if (S.view === 'edit') paintTheme(); }
+function render() { const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = S.view === 'home' ? '#16323B' : '#EDF4F1'; document.documentElement.style.background = S.view === 'home' ? '#16323B' : ''; document.body.classList.toggle('on-home', S.view === 'home'); $('#app').innerHTML = S.view === 'home' ? homeHTML() : editHTML(); if (S.view === 'edit') paintTheme(); }
 
 // ================= HOME =================
 const GET = [['weather', 'Weather'], ['pin', 'Map'], ['plane', 'Flights'], ['route', 'Getting around'], ['hotel', 'Hotels'], ['nearby', 'Food'], ['todo', 'Things to do'], ['note', 'Event details'], ['mytrip', 'Itinerary']];
