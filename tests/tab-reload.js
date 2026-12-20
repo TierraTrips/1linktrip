@@ -98,7 +98,7 @@ const tab = async (page, k, root = '#ev-root') => { await page.click(`${root} [r
       ok(await cur(page, '#preview') === 'event', 'owner: their page opens on Event');
       await tab(page, 'nearby', '#preview'); ok(await hash(page) === '#t=nearby', `owner: preview Nearby → #t=nearby (${await hash(page)})`);
       await reload(page, '#preview'); await page.waitForTimeout(600); ok(await cur(page, '#preview') === 'nearby', `owner: reload stays on Nearby (${await cur(page, '#preview')})`);
-      await page.click('[data-guest-tg]', { force: true }).catch(() => page.check('[data-guest-tg]', { force: true })); await page.waitForTimeout(700);
+      await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]').catch(() => {}); await page.click('[data-guest-tg]', { force: true }).catch(() => page.check('[data-guest-tg]', { force: true })); await page.waitForTimeout(700);
       await tab(page, 'mytrip', '#preview'); ok(await hash(page) === '#t=mytrip', 'owner: Preview as guest My trip → #t=mytrip');
       await reload(page, '#preview'); await page.waitForTimeout(600); ok(await cur(page, '#preview') === 'mytrip', 'owner: reload (from Preview as guest) stays on My trip');
       await open(page, '#page=p1', '#preview'); await page.waitForTimeout(500); await tab(page, 'travel', '#preview');

@@ -85,7 +85,7 @@ const CFG = { v: 2, ek: 'modes:' + KEY, type: 'Wedding', title: `Lena & Sam ${TS
     // the owner changes the ceremony (another save) → Ana's open page brings it in, tagged
     const upd = await o.page.evaluate(async (id) => { const c = await window.__ep.sb(); const { data } = await c.from('events').select('config').eq('id', id).single(); const cf = data.config; cf.schedule.find(x => x.title === 'Ceremony').title = 'Ceremony in the garden'; const r = await c.from('events').update({ config: cf }).eq('id', id).select('id'); return !!(r.data && r.data.length); }, eid);
     ok(upd, 'owner changed the ceremony');
-    await settings(p.page); await p.page.click('.b-top [data-act="settings"]').catch(() => {}); // close Settings on the phone layout
+    await settings(p.page); await p.page.click('.b-set-h [data-act="settings"]').catch(() => {}); // close Settings on the phone layout
     const tagged = await until(async () => p.page.evaluate(() => [...document.querySelectorAll('#preview .ed-by')].map(e => e.parentElement.textContent.replace(/\s+/g, ' ')).join(' | ')), 40000);
     ok(/Ceremony in the garden/.test(tagged || '') && /Edited by Olly ·/.test(tagged || ''), `Ana sees the owner's change tagged: ${tagged}`);
     if (SHOTS) { await p.page.evaluate(() => document.querySelectorAll('#preview .day:not(.open) [data-day-tog]').forEach(b => b.click())); await p.page.waitForTimeout(500); const l = p.page.locator('#preview .ed-by:visible', { hasText: 'Olly' }).first(); console.log('     visible Olly tags: ' + await l.count()); await l.scrollIntoViewIfNeeded().catch(() => {}); await p.page.evaluate(() => window.scrollBy(0, -200)); await p.page.waitForTimeout(400); await p.page.screenshot({ path: `${SHOTS}/coplanner-edited-by.png` }); }

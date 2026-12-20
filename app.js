@@ -2900,13 +2900,17 @@ function renderBuilder(cfg, source, hosted, pid) {
   $('#app').innerHTML = `
   <div class="builder" data-set="0">
     <header class="b-top">
-      <a class="brand sm" href="${esc(homeHref())}" aria-label="${esc(t('Home'))}">${BRAND}</a>
-      <button type="button" class="btn sm ghost b-gear" data-act="settings" aria-expanded="false" aria-controls="b-set">${GEAR_IC}<span>${t('Settings')}</span></button>
-      <button class="btn primary sm" data-act="publish">${t('Share')}</button>
-      <div class="b-save" data-save role="status" aria-live="polite"></div>
+      <button type="button" class="pf-b pf-share" data-act="publish">${SHARE_IC}<span>${t('Share')}</span></button>
+      <button type="button" class="pf-b b-gear" data-act="settings" aria-expanded="false" aria-controls="b-set" aria-label="${esc(t('Settings'))}" title="${esc(t('Settings'))}">${GEAR_IC}</button>
+      <button type="button" class="pf-b pf-more" data-pf-menu aria-expanded="false" aria-controls="pf-menu" aria-label="${esc(t('More'))}" title="${esc(t('More'))}">${MORE_IC}</button>
+      <div class="pf-menu" id="pf-menu" hidden>
+        <div class="onp-bar"><label class="tool onp-tg"><input type="checkbox" data-guest-tg><span class="sw" aria-hidden="true"></span>${t('Preview as guest')}</label></div>
+        <nav class="pf-links" data-pf-links></nav>
+        <div class="pf-foot"><a class="brand sm" href="${esc(homeHref())}" aria-label="${esc(t('Home'))}">${BRAND}</a><div class="b-save" data-save role="status" aria-live="polite"></div></div>
+      </div>
     </header>
     <div class="b-set" id="b-set"><div class="b-set-h"><b>${t('Page settings')}</b><button type="button" class="btn sm" data-act="settings">${t('Done')}</button></div><form class="b-form" autocomplete="off" onsubmit="return false">${source ? `<p class="b-note">${esc(source)}</p>` : ''}</form></div>
-    <div class="b-preview"><div class="onp-bar"><label class="tool onp-tg"><input type="checkbox" data-guest-tg><span class="sw" aria-hidden="true"></span>${t('Preview as guest')}</label></div><div class="b-frame" id="preview"></div></div>
+    <div class="b-preview"><div class="b-frame" id="preview"></div></div>
   </div>
   <dialog id="sheet" class="sheet"><form class="sheet-in" autocomplete="off" onsubmit="return false"></form></dialog>
   <dialog id="pub"><form method="dialog" class="pub">
@@ -2921,10 +2925,10 @@ function renderBuilder(cfg, source, hosted, pid) {
   buildForm(); saveStatus('');
   if (locQ().get('e')) $$('#app a[href="#"]').forEach(x => x.setAttribute('href', siteBase())); // '#' can't leave a ?e= link
   const bl = $('.builder');
-  { const top = $('.b-top'); const set = () => { if (top.isConnected) bl.style.setProperty('--btop', Math.round(top.getBoundingClientRect().height) + 'px'); }; set(); if (typeof ResizeObserver === 'function') new ResizeObserver(set).observe(top); }
+  pfWire(bl);
   bl.addEventListener('click', (e) => {
-    if (e.target.closest('[data-act="settings"]')) setPanel(bl.dataset.set !== '1');
-    if (e.target.closest('[data-act="publish"]')) publishTranslated();
+    if (e.target.closest('[data-act="settings"]')) { pfMenu(false); setPanel(bl.dataset.set !== '1'); }
+    if (e.target.closest('[data-act="publish"]')) { pfMenu(false); publishTranslated(); }
   });
   const dlg = $('#pub');
   dlg.addEventListener('click', (e) => {
@@ -2938,7 +2942,7 @@ function renderBuilder(cfg, source, hosted, pid) {
   sh.addEventListener('close', () => { if (B.mergeLater) { B.mergeLater = false; setTimeout(acctPushNow, 0); } if (B.onp) onpCleanup(); B.onp = false; B.focus = null; B.onpSec = null; sh.classList.remove('onp'); B.card = null; if (DU && DU.key !== 'main') DU = null; buildForm(); });
   $('#preview').addEventListener('click', onpTap, true); $('#preview').addEventListener('keydown', onpTap, true);
   $('.onp-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-pv-lang]'); if (!b) return; B.pvLang = b.dataset.pvLang === srcLang(B.cfg) ? '' : b.dataset.pvLang; paintPvLang(); preview(); });
-  $('[data-guest-tg]').addEventListener('change', (e) => { B.asGuest = e.target.checked; bl.classList.toggle('as-guest', B.asGuest); if (B.asGuest && sh.open && B.onp) sh.close(); preview(); });
+  $('[data-guest-tg]').addEventListener('change', (e) => { pfMenu(false); B.asGuest = e.target.checked; bl.classList.toggle('as-guest', B.asGuest); if (B.asGuest && sh.open && B.onp) sh.close(); preview(); });
   if (!document._onpEsc) { document._onpEsc = true; document.addEventListener('keydown', (e) => { const d = $('#sheet'); if (e.key === 'Escape' && d && d.open && d.classList.contains('onp') && !d.matches(':modal') && !$('#confirmdlg[open]')) d.close(); }); }
   if (window.__sharePub) { window.__sharePub = false; setTimeout(() => publishTranslated(), 0); } // Share from the setup's last step or the owner's own page
   sh.addEventListener('click', (e) => { if (e.target === sh) sh.close(); });
@@ -2959,6 +2963,39 @@ function setPanel(on) {
   $$('[data-act="settings"]', bl).forEach(b => b.setAttribute('aria-expanded', String(on)));
   if (on) { const p = $('#b-set'); if (p) p.scrollTop = 0; }
   maps.forEach(m => { try { m.invalidateSize(); } catch {} });
+}
+// The owner's page is the page itself, full screen as guests see it; the owner's controls are a small cluster in the
+// top corner (Share, Settings, More). More opens a short menu: Preview as guest, the preview language, the organizer
+// screens, My pages, home. The cluster tucks away while scrolling down and comes back on any scroll up.
+const SHARE_IC = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+const MORE_IC = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+function pfLinksHTML() {
+  const L = []; const a = (href, label, x = '') => L.push(`<a href="${esc(href)}"${x}>${esc(label)}</a>`);
+  const eid = B && B.hosted && B.hosted.id;
+  const glName = ORG ? t({ wedding: 'Guest list', conference: 'Attendees', race: 'Runners' }[ORG.k] || 'Guest list') : t('Guest list');
+  if (eid && SB && acctOn()) { a('#guests/' + eid, glName); a('#mine/' + eid, t('Messages')); }
+  if (ORG) { a(APP_ROOT + '?demo=' + ORG.k, t('Guest view') + ' ↗', ' target="_blank" rel="noopener"'); a(APP_ROOT + '#examples', t('Examples')); a(APP_ROOT + '#setup', t('Create your own')); }
+  else if (LS.get('signedIn') || pagesAll().length > 1) a('#mine', t('My pages'));
+  return L.join('');
+}
+function pfMenu(on) {
+  const m = $('#pf-menu'), b = $('[data-pf-menu]'); if (!m || !b) return;
+  if (on) { const nav = m.querySelector('[data-pf-links]'); if (nav) nav.innerHTML = pfLinksHTML(); paintPvLang(); }
+  m.hidden = !on; b.setAttribute('aria-expanded', String(!!on)); $('.b-top')?.classList.toggle('pf-open', !!on);
+}
+function pfWire(bl) {
+  const top = $('.b-top', bl);
+  top.addEventListener('click', (e) => { if (e.target.closest('[data-pf-menu]')) pfMenu($('#pf-menu').hidden); else if (e.target.closest('.pf-links a')) pfMenu(false); });
+  if (!document._pfDoc) { document._pfDoc = true;
+    document.addEventListener('click', (e) => { const m = $('#pf-menu'); if (m && !m.hidden && !e.target.closest('.b-top')) { e.preventDefault(); e.stopPropagation(); pfMenu(false); } }, true); // a tap outside only closes the menu
+    document.addEventListener('keydown', (e) => { const m = $('#pf-menu'); if (e.key === 'Escape' && m && !m.hidden) { pfMenu(false); $('[data-pf-menu]')?.focus(); } }); }
+  // tuck away while scrolling down the page, back on any scroll up (or near the top)
+  let last = 0; const onScroll = (y) => { if (!top.isConnected) return; const d = y - last; last = y;
+    if (!$('#pf-menu').hidden || bl.dataset.set === '1') return top.classList.remove('pf-hide');
+    if (y < 80 || d < -4) top.classList.remove('pf-hide'); else if (d > 4) top.classList.add('pf-hide'); };
+  const pv = $('.b-preview', bl); pv.addEventListener('scroll', () => onScroll(pv.scrollTop), { passive: true });
+  if (!window._pfWin) { window._pfWin = true; addEventListener('scroll', () => { const b = $('.builder'); if (b && b._pfScroll && getComputedStyle($('.b-preview', b)).overflowY === 'visible') b._pfScroll(scrollY); }, { passive: true }); }
+  bl._pfScroll = onScroll;
 }
 async function publishTranslated() {
   const c = B.cfg; const langs = (c.langs || []).filter(l => l !== srcLang(c));
@@ -3317,7 +3354,7 @@ function onpOpen(id, focus = null, secId = null) {
   if (B.onp) onpCleanup();
   B.onp = true; B.focus = focus; B.onpSec = secId; B.card = id; B.spEdit = null; B.shDirty = false; B.shSave = ''; if (DU && DU.key !== 'main') DU = null;
   const wide = matchMedia('(min-width: 980px)').matches; const f = $('#b-set'), top = $('.b-top');
-  if (wide && top) { sh.style.setProperty('--onp-top', top.getBoundingClientRect().bottom + 'px'); sh.style.setProperty('--onp-w', (f && f.getBoundingClientRect().width || 440) + 'px'); $('.builder')?.style.setProperty('--onp-dock', (f && f.getBoundingClientRect().width || 440) + 'px'); }
+  if (wide && top) { sh.style.setProperty('--onp-top', ($('.builder')?.dataset.set === '1' ? top.getBoundingClientRect().bottom : 0) + 'px'); sh.style.setProperty('--onp-w', (f && f.getBoundingClientRect().width || 440) + 'px'); $('.builder')?.style.setProperty('--onp-dock', (f && f.getBoundingClientRect().width || 440) + 'px'); }
   sh.classList.add('onp'); renderSheet();
   if (!sh.open) { if (wide) sh.show(); else sh.showModal(); } esAutogrow(sh);
   sh.querySelector('.sheet-in').scrollTop = 0;
@@ -4846,7 +4883,8 @@ async function renderMineEvent(id, shell, c, user) {
   const replies = [...latest.values()].reverse().map(x => { const p = rqParse(x.note); return { ...x, note: p.text, x: p.x || {} }; }); const yes = replies.filter(x => x.attending); const no = replies.filter(x => !x.attending);
   const RQ = rqReplyCols(cfg, replies); const rqSum = rqSummary(yes);
   const guests = LS.get(guestListKey(id), []) || []; const waiting = notReplied(guests, replies);
-  shell(`<p><a href="#mine">${t('← My pages')}</a></p><div class="mine-h"><h1>${esc(cfg.title || t('Untitled'))}</h1><a class="mono small" href="${esc(shortURL(r.slug))}" target="_blank" rel="noopener noreferrer">${esc(linkText(r.slug))}</a></div>
+  const ownPg = pagesAll().find(x => x.hosted && x.hosted.id === id); // opened from the page's own menu: back to the page
+  shell(`<p>${ownPg ? `<a href="#page=${esc(ownPg.pid)}">← ${esc(cfg.title || t('Your page'))}</a>` : `<a href="#mine">${t('← My pages')}</a>`}</p><div class="mine-h"><h1>${esc(cfg.title || t('Untitled'))}</h1><a class="mono small" href="${esc(shortURL(r.slug))}" target="_blank" rel="noopener noreferrer">${esc(linkText(r.slug))}</a></div>
     ${msgs ? `<section class="mine-sec" id="mine-msgs"><h2>${t('Messages')}</h2><label class="tool gm-on"><input type="checkbox" data-gm-on ${cfg.guestMessages ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>${t('Let guests message you')}</label>${inboxHTML(msgs, seen)}</section>` : ''}
     <section class="mine-sec"><h2>${t('Updates')}</h2><p class="muted small">${t('Guests see these at the top of your page.')}</p>
       <form class="ann-form" onsubmit="return false"><textarea id="an-body" rows="3" maxlength="2000" placeholder="${t('Shuttle leaves the hotel at 4:30. Bring a jacket.')}"></textarea>${msgs ? sendToHTML(groups) : ''}<div class="btns"><button type="button" class="btn primary" data-an="post">${t('Post update')}</button></div><p class="hint" role="status" aria-live="polite"></p></form>
@@ -5463,6 +5501,7 @@ function orgBar(h) {
   let bar = $('#org-bar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'org-bar'; bar.className = 'org-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', t('Demo')); document.body.insertBefore(bar, $('#app')); }
   const on = h.startsWith('guests/') ? 'g' : h.startsWith('mine/') ? 'm' : h.startsWith('page=') || h === 'new' ? 'p' : '';
+  bar.hidden = on === 'p'; // the page screen is the page itself: its More menu carries the demo's links
   const a = (k, href, label) => `<a href="${esc(href)}"${on === k ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
   bar.innerHTML = `<div class="org-in"><span class="org-tag">${t('Demo')}</span><span class="org-t" title="${esc(t('Sample data. Changes stay in this tab and nothing is sent.'))}"><b>${esc(ORG.title || '')}</b> <span>${t('Sample data. Changes stay in this tab and nothing is sent.')}</span></span>
     <nav class="org-nav" aria-label="${esc(t('Organizer view'))}"><a class="org-back" href="${esc(APP_ROOT)}#examples">← ${t('Examples')}</a>${a('g', '#guests/' + ORG.eid, t({ wedding: 'Guest list', conference: 'Attendees', race: 'Runners' }[ORG.k] || 'Guest list'))}${a('p', '#page=' + ORG.pid, t('Page'))}${a('m', '#mine/' + ORG.eid, t('Messages'))}<a href="${esc(APP_ROOT)}?demo=${esc(ORG.k)}" target="_blank" rel="noopener">${t('Guest view')} <span aria-hidden="true">↗</span></a></nav>

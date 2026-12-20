@@ -59,6 +59,7 @@ function fakeSupabase(user) {
     await page.evaluate(() => document.querySelector('#sheet').close());
     // preview switch
     await page.click('.b-set-h [data-act="settings"]').catch(() => {});
+    await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); // Preview in: is in the page's More menu
     await page.waitForSelector('.onp-bar [data-pv-lang]');
     ok((await page.$$eval('.onp-bar [data-pv-lang]', bs => bs.map(b => b.textContent).join('|'))) === 'English|日本語', 'Preview in: English | 日本語');
     await page.click('.onp-bar [data-pv-lang="ja"]'); await page.waitForTimeout(600);

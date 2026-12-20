@@ -168,11 +168,11 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   await done(page);
 
   // Preview as guest: every affordance gone, taps do what they do for guests; back on
-  await page.click('.onp-tg'); await settle(page);
+  await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page);
   ok(!(await page.$(AFF)), 'Preview as guest: no edit targets, marks or + buttons');
   await page.click('#preview #sec-about'); await page.waitForTimeout(300); ok(!(await page.$('#sheet[open]')), 'Preview as guest: tapping does nothing');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/onp-guest-preview-390.png` });
-  await page.click('.onp-tg'); await settle(page); ok(!!(await page.$('#preview .ev.onp [data-ed="hero"]')), 'Preview as guest off: tap to edit back');
+  await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page); ok(!!(await page.$('#preview .ev.onp [data-ed="hero"]')), 'Preview as guest off: tap to edit back');
 
   // Settings: every accordion and card of the old Edit tab, editing the same page
   await page.click('.b-top [data-act="settings"]'); await page.waitForTimeout(200);
@@ -262,7 +262,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   await page.goto(BASE + '?e=ana-leo-test#'); await page.reload(); await page.waitForSelector('#preview .ev.onp'); await settle(page);
   ok(/\?e=ana-leo-test/.test(page.url()) && !(await page.$('.vbar-edit')) && await page.isVisible('#preview [data-ed="sec:about"]'), 'organizer on their short link: the page with tap to edit, no Edit page step');
   await tap(page, 'hero'); ok(await page.textContent('#sheet h2') === 'Title and photo×', 'organizer short link: tap → editor'); await done(page);
-  await page.click('.onp-tg'); await settle(page);
+  await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page);
   ok(!(await page.$(AFF)), 'organizer short link: Preview as guest hides every affordance');
   ok(await page.getAttribute('.b-top a.brand', 'href') !== '#', 'brand link leaves the ?e= page');
   await page.close(); await ctx.close();

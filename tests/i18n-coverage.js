@@ -148,8 +148,9 @@ async function screens(page, kind, url, cb) {
     await click('.b-top [data-act="settings"]'); await page.waitForTimeout(500);
     await page.evaluate(() => document.querySelectorAll('.b-form details').forEach(d => { d.open = true; })); await page.waitForTimeout(300); await grab('settings');
     for (const card of ['rsvp', 'stays', 'route', 'notes']) if (await click(`.b-form [data-card="${card}"]`)) { await page.waitForTimeout(400); await grab('card ' + card); await close(); }
-    await click('.b-top [data-act="settings"]'); await page.waitForTimeout(300);
+    await click('.b-set-h [data-act="settings"]'); await page.waitForTimeout(300);
     if (await click('.b-top [data-act="publish"]')) { await page.waitForTimeout(600); await grab('share dialog'); await close(); }
+    if (await click('.b-top [data-pf-menu]')) { await page.waitForTimeout(300); await grab('page menu'); }
     if (await click('[data-guest-tg]')) { await page.waitForTimeout(800); await grab('preview as guest'); }
   }
   return shots;
