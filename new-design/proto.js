@@ -148,7 +148,7 @@ const GET = [['weather', 'Weather'], ['pin', 'Map'], ['plane', 'Flights'], ['rou
 function homeHTML() {
   const pick = S.pick ? TYPE(S.pick)[1] : 'trip';
   return `<main class="home"><div class="hero"><img src="img/${pick}.webp" alt="">
-    <div class="nav"><a data-a="home">${BRAND(true)}</a><div class="r"><a class="hide-s" data-a="examples">Examples</a><a data-a="signin">${S.signedIn ? 'My pages' : 'Sign in'}</a><button class="ib" data-a="share-app" aria-label="Share 1LinkTrip">${I('share')}</button></div></div>
+    <div class="nav"><a data-a="home">${BRAND(true)}</a><div class="r"><a class="hide-s" data-a="examples">Examples</a><a data-a="signin">${S.signedIn ? 'My pages' : 'Sign in'}</a>${navigator.share ? `<button class="ib" data-a="share-app" aria-label="Share 1LinkTrip">${I('share')}</button>` : ''}</div></div>
     <h1>What are you planning?</h1></div>
   <div class="main">
     <div class="start">
