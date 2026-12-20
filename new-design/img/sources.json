@@ -1,0 +1,75 @@
+{
+ "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap).",
+ "photos": {
+  "wedding": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Aisle_for_a_Wedding_%28Unsplash%29.jpg",
+   "file": "File:Aisle for a Wedding (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Shardayyy Photography shardayyy",
+   "credit": "https://unsplash.com/photos/fJzmPe-a0eU Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "race": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Brussels_marathon_runners_%28Unsplash%29.jpg",
+   "file": "File:Brussels marathon runners (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Martins Zemlickis mzemlickis",
+   "credit": "https://unsplash.com/photos/NPFu4GfFZ7E Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "conference": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Ohio_University_Lecture_Hall.jpg",
+   "file": "File:Ohio University Lecture Hall.jpg",
+   "license": "CC0",
+   "author": "Garden Sprite",
+   "credit": "Own work"
+  },
+  "concert": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg",
+   "file": "File:Audience enjoying a concert (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Yvette de Wit yvettedewit",
+   "credit": "http://unsplash.com/photos/NYrVisodQ2M Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "festival": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Ferris_wheel_at_a_fairground_%28Unsplash%29.jpg",
+   "file": "File:Ferris wheel at a fairground (Unsplash).jpg",
+   "license": "CC0",
+   "author": "301+ Kim 301px",
+   "credit": "https://unsplash.com/photos/m2sXdEpKKzk Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "gameday": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Pontiac%2C_United_States_%28Unsplash%29.jpg",
+   "file": "File:Pontiac, United States (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Aaron Burden aaronburden",
+   "credit": "https://unsplash.com/photos/Xy-F5GptgR8 Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "performance": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Curtain-939464.jpg",
+   "file": "File:Curtain-939464.jpg",
+   "license": "CC0",
+   "author": "tommybuddy",
+   "credit": "https://pixabay.com/en/curtain-red-stage-theater-939464/ archive copy at the Wayback Machine"
+  },
+  "hyrox": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Medicine_balls-1038438.jpg",
+   "file": "File:Medicine balls-1038438.jpg",
+   "license": "CC0",
+   "author": "nikkiUR",
+   "credit": "https://pixabay.com/en/fitness-medicine-balls-gym-workout-1038438/ archive copy at the Wayback Machine"
+  },
+  "trip": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Nagtabon_Beach%2C_Puerto_Princesa_%28Unsplash%29.jpg",
+   "file": "File:Nagtabon Beach, Puerto Princesa (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Elise Iovenko pinpaletik",
+   "credit": "https://unsplash.com/photos/wRXq_08QcjI Image at the Wayback Machine Gallery at the Wayback Machine"
+  },
+  "party": {
+   "commons": "https://commons.wikimedia.org/wiki/File:String_Light_Vibes_%28Unsplash%29.jpg",
+   "file": "File:String Light Vibes (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Alexa Mazzarello alexamazzarello",
+   "credit": "https://unsplash.com/photos/FkGJTzfxmw0 Image at the Wayback Machine Gallery at the Wayback Machine"
+  }
+ }
+}
