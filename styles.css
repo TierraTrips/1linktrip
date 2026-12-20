@@ -2362,7 +2362,8 @@ a.vbar-note { text-decoration: none; }
 .su-main.su-spot { padding-top: 0; }
 .su-hero { position: relative; isolation: isolate; color: #fff; margin: 0 -18px 4px; min-height: clamp(250px, 40dvh, 340px); display: flex; flex-direction: column; justify-content: space-between; padding: 14px 18px 16px; background: #123B3F; overflow: hidden; }
 .su-hero-ph { position: absolute; inset: 0; z-index: -2; }
-.su-hero-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s ease; }
+.su-hero-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .12s linear; }
+.su-type { touch-action: manipulation; }
 .su-hero-ph img.on { opacity: 1; }
 .su-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(8,30,33,.62) 0%, rgba(8,30,33,.18) 24%, rgba(8,30,33,0) 38%, rgba(8,30,33,.1) 52%, rgba(8,30,33,.84) 100%); }

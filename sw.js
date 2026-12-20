@@ -1,10 +1,10 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-12-18b';
+const VERSION = 'ep-2026-12-20a';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './home.css', './airports.js', './airlines.js', './examples.js', './osm-snapshots.js', './qrcode.js', './i18n.js', './supabase-config.js', './google-config.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg',
-  // setup step 0 (Spotlight): every pill photo and the first hero; the other heroes are cached as they are seen
-  ...['wedding', 'race', 'conference', 'concert', 'festival', 'gameday', 'performance', 'hyrox', 'trip', 'party'].map(n => `./img/types/${n}-t.webp`), './img/types/party.webp'];
+  // setup step 0 (Spotlight): every pill photo and every hero, so a pick swaps instantly
+  ...['wedding', 'race', 'conference', 'concert', 'festival', 'gameday', 'performance', 'hyrox', 'trip', 'party'].flatMap(n => [`./img/types/${n}-t.webp`, `./img/types/${n}.webp`])];
 // The page's own data kept for offline (config, updates, documents, photos): written by the page, kept across versions.
 const DATA = 'ep-data';
 // Static third-party libraries and fonts the page needs to render. Data APIs (weather, Overpass, geocoding, map tiles) are never cached here.
@@ -34,6 +34,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin && /\/(proposal|supabase|google|ai|setup|domain|resend|brand)\//.test(url.pathname)) return; // proposal, brand and setup pages are not part of the app: never cached
   const same = url.origin === self.location.origin && url.pathname.startsWith(new URL('./', self.registration.scope).pathname);
   if (req.mode === 'navigate' || (same && /\/$|\.html$/.test(url.pathname))) { e.respondWith(networkFirst(req)); return; }
+  // setup photos only change with a deploy (which clears this cache): cache first, no round trip per tap
+  if (same && /\/img\/types\//.test(url.pathname)) { e.respondWith(caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; })))); return; }
   // our own files: network first so a new deploy shows up on the next open; the cache is the offline fallback
   if (same) { e.respondWith(networkFirst(req)); return; }
   if (STATIC_HOSTS.some(re => re.test(req.url))) { e.respondWith(staleWhileRevalidate(req, e)); return; }

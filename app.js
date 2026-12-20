@@ -3645,24 +3645,22 @@ function suHeroCap(type) {
 }
 const suKitHTML = (type) => type ? suKit(type).map(k => `<span>${esc(t(k))}</span>`).join('') : '';
 function suHeroHTML(prog, top, h) {
-  return `<div class="su-hero" data-su-hero><div class="su-hero-ph"><img class="on" src="${suPhoto(SU.pick)}" alt="" decoding="async" fetchpriority="high"></div>
+  return `<div class="su-hero" data-su-hero><div class="su-hero-ph">${suHeroImgs()}</div>
     <div class="su-hero-top">${prog}${top}</div>
     <div class="su-hero-bot"><div class="su-cap" data-su-cap>${suHeroCap(SU.pick)}</div><h1>${h}</h1><div class="su-kit" data-su-kit>${suKitHTML(SU.pick)}</div></div></div>`;
 }
-// a new pick: the caption and kit change at once, the photo crossfades in once it has loaded
+// every hero photo sits in the stack from the start (the current one shown), so a pick swaps instantly
+function suHeroImgs() {
+  const cur = suPhoto(SU.pick); const seen = new Set();
+  return ['', ...SETUP_TYPES.map(x => x[0])].map(ty => suPhoto(ty)).filter(src => !seen.has(src) && seen.add(src))
+    .map(src => `<img class="${src === cur ? 'on' : ''}" src="${src}" data-src="${src}" alt="" decoding="async" fetchpriority="${src === cur ? 'high' : 'low'}">`).join('');
+}
+// a new pick: the caption, kit and photo change at once
 function suHero() {
   const hero = $('[data-su-hero]'); if (!hero) return;
-  const type = SU.pick;
+  const type = SU.pick; const src = suPhoto(type);
   $('[data-su-cap]', hero).innerHTML = suHeroCap(type); $('[data-su-kit]', hero).innerHTML = suKitHTML(type);
-  const ph = $('.su-hero-ph', hero); const src = suPhoto(type); const cur = ph.lastElementChild;
-  if (cur && cur.getAttribute('src') === src) return;
-  const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = src; ph.appendChild(img);
-  const show = () => {
-    if (!img.isConnected) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('on')));
-    setTimeout(() => { let x = img.previousElementSibling; while (x) { const p = x.previousElementSibling; x.remove(); x = p; } }, 700); // the photos under it
-  };
-  (img.decode ? img.decode() : Promise.resolve()).then(show, show);
+  $$('.su-hero-ph img', hero).forEach(img => img.classList.toggle('on', img.dataset.src === src));
 }
 function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
