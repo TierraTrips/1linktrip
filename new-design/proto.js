@@ -401,7 +401,7 @@ document.addEventListener('click', (ev) => {
     case 'tg-colors': S.colors = !S.colors; render(); break;
     case 'tg-travel': S.travelOnly = !S.travelOnly; render(); break;
     case 'doc': $('#docfile').click(); break;
-    case 'share-app': toast('Link to 1LinkTrip copied'); break;
+    case 'share-app': { const d = { title: '1LinkTrip', text: 'One link for your guests\' whole trip', url: 'https://1linktrip.com/' }; if (navigator.share) navigator.share(d).catch(() => {}); else (navigator.clipboard ? navigator.clipboard.writeText(d.url) : Promise.resolve()).then(() => toast('Link to 1LinkTrip copied'), () => toast('Link to 1LinkTrip copied')); } break;
     case 'signin': if (S.signedIn) $('#my-pages')?.scrollIntoView({ behavior: 'smooth' }); else openPop('signin', a); break;
     case 'examples': case 'planners': { closePop(); const o = EDITORS.examples(k); POP = null; openCustom(o, a); break; }
     case 'open-page': { const p = S.pages.find(p => p.id === v); openEvent(p.ev, '', p.id); break; }
