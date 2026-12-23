@@ -1733,8 +1733,6 @@ function hmCardsHTML() {
   const tm = (hm) => fmtTime(hm).replace(/ (AM|PM)$/, (_, x) => x[0].toLowerCase());
   const star = (r) => `<span class="hm-s">★</span>${nfix(r, 1)}`;
   const C = [
-    ['weather', 'sun', 'Weather', `<div class="hm-wx"><div class="hm-wx-now">${hmIc('sun')}<div><b>${deg(84)}</b><small>${esc(t('Sunny'))}</small></div></div>
-      <div class="hm-wx-days">${[[HM_EX.day, 'sun', 84], [HM_EX.day2, 'csun', 83], [HM_EX.day3, 'rain', 79]].map(([d, ic, f]) => `<div><i>${esc(wd(d))}</i>${hmIc(ic)}${deg(f)}</div>`).join('')}</div></div>`],
     ['flights', 'plane', 'Flights', `<div class="hm-fl"><div class="hm-lbl">${esc(wd(HM_EX.day))} · ${esc(fmt(HM_EX.day, { month: 'short', day: 'numeric' }))}</div>
       <svg class="hm-arc" viewBox="0 0 120 46" aria-hidden="true"><path d="M8 40Q60-6 112 40" fill="none" stroke="#8FBDB6" stroke-width="1.6" stroke-dasharray="3 3.5"/><circle cx="8" cy="40" r="3.6" fill="#0F4A50"/><circle cx="112" cy="40" r="3.6" fill="#E35B47"/><circle cx="60" cy="17" r="9" fill="#fff" stroke="#CCDDD9"/><g transform="translate(53 10) scale(.583)" fill="none" stroke="#E35B47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${HM_IC.plane}</g></svg>
       <div class="hm-fl-r"><b>JFK</b><b>TQO</b></div><div class="hm-fl-t"><span>${esc(tm('08:05'))}</span><span>${esc(tm('11:50'))}</span></div>
@@ -1748,7 +1746,9 @@ function hmCardsHTML() {
     ['itinerary', 'mytrip', 'Itinerary', `<div class="hm-it"><div class="hm-lbl">${esc(fmt(HM_EX.day2, { weekday: 'short', month: 'short', day: 'numeric' }))}</div>
       ${[['16:30', 'Ceremony'], ['18:00', 'Dinner', 1], ['20:30', 'Dancing']].map(([h, l, on]) => `<div class="hm-it-r${on ? ' on' : ''}"><time>${esc(tm(h))}</time><i></i>${esc(t(l))}</div>`).join('')}<div class="hm-it-r nx"><time>${esc(wd(HM_EX.day3))}</time><i></i>${esc(t('Brunch'))}</div></div>`],
     ['details', 'doc', 'Details', `<div class="hm-dt"><div class="hm-dt-q">${esc(t('Will you be there?'))}</div><div class="hm-dt-b"><span class="y">${esc(t('Yes'))}</span><span>${esc(t('No'))}</span></div>
-      <div class="hm-dt-ic"><span>${hmIc('shirt')}${esc(t('Attire'))}</span><span>${hmIc('kids')}${esc(t('Kids'))}</span><span>${hmIc('park')}${esc(t('Parking'))}</span></div></div>`]];
+      <div class="hm-dt-ic"><span>${hmIc('shirt')}${esc(t('Attire'))}</span><span>${hmIc('kids')}${esc(t('Kids'))}</span><span>${hmIc('park')}${esc(t('Parking'))}</span></div></div>`],
+    ['weather', 'sun', 'Weather', `<div class="hm-wx"><div class="hm-wx-now">${hmIc('sun')}<div><b>${deg(84)}</b><small>${esc(t('Sunny'))}</small></div></div>
+      <div class="hm-wx-days">${[[HM_EX.day, 'sun', 84], [HM_EX.day2, 'csun', 83], [HM_EX.day3, 'rain', 79]].map(([d, ic, f]) => `<div><i>${esc(wd(d))}</i>${hmIc(ic)}${deg(f)}</div>`).join('')}</div></div>`]];
   return C.map(([k, ic, label, vis]) => `<li class="hm-mc hm-mc-${k}"><div class="hm-vis" aria-hidden="true">${vis}</div><b class="hm-cap">${hmIc(ic)}${esc(t(label))}</b></li>`).join('');
 }
 const hmGetHTML = () => `<section class="hm-get" id="hm-get"><div class="hm-get-h"><h2>${t('What your guests get')}</h2><span class="hm-swipe" aria-hidden="true">${t('Swipe')} ${hmIc('next')}</span>
