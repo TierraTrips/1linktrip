@@ -1422,7 +1422,7 @@ const thHead = (id, h, what) => `<div class="th-row">${h}${thHideBtn(id, what)}<
 // known airport (its real coordinates); nothing otherwise. Drawn in a 640×280 frame that scales with the column; Mercator
 // at a fractional zoom fitted to the route, longitudes unwrapped so New York → Tokyo crosses the date line in one piece.
 // A short hop's near-straight line gets a slight lift so it reads as a flight; its two ends stay exact.
-const FM_W = 640, FM_H = 280, FM_PX = 92, FM_PY = 62;
+const FM_W = 640, FM_H = 280, FM_PX = 120, FM_PY = 62; // padding in frame units: a side label is ~100 of them on a phone
 function flightMapHTML(oa, ap) {
   if (!oa || !ap || ap.lat == null || ap.lon == null || oa[0] === ap.iata) return '';
   const r = Math.PI / 180, vec = (la, lo) => [Math.cos(la * r) * Math.cos(lo * r), Math.cos(la * r) * Math.sin(lo * r), Math.sin(la * r)];
@@ -1450,7 +1450,7 @@ function flightMapHTML(oa, ap) {
   // the label goes where the line isn't: above when the line leaves downward or flat, beside it (outer side) when it leaves
   // upward at a slant, below when it leaves straight up (and there is room under it)
   const side = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1]; if (dy >= -4) return p[1] < 44 ? 'below' : '';
-    if (Math.abs(dx) <= 0.3 * -dy && p[1] < FM_H - 100) return 'below'; const l = dx > 0 || (dx === 0 && p[0] > FM_W / 2); return l ? (p[0] < 90 ? 'right' : 'left') : (p[0] > FM_W - 90 ? 'left' : 'right'); };
+    if (Math.abs(dx) <= 0.3 * -dy && p[1] < FM_H - 100) return 'below'; const l = dx > 0 || (dx === 0 && p[0] > FM_W / 2); const fit = l ? p[0] >= 115 : p[0] <= FM_W - 115; return fit ? (l ? 'left' : 'right') : p[1] < FM_H - 100 ? 'below' : ''; };
   const end = (p, q, code, cls) => { const sd = side(p, q); const x = sd === 'left' || sd === 'right' ? p[0] : Math.max(30, Math.min(FM_W - 30, p[0]));
     return `<i class="fm-dot ${cls}" style="left:${pc(p[0], FM_W)};top:${pc(p[1], FM_H)}"></i><b class="fm-lbl ${cls}${sd ? ' ' + sd : ''}" style="left:${pc(x, FM_W)};top:${pc(p[1], FM_H)}">${esc(code)}</b>`; };
   return `<div class="fm" role="img" aria-label="${esc(t('Flight map: {a} to {b}', { a: oa[0], b: ap.iata }))}"><div class="fm-tiles" aria-hidden="true">${img}</div>
