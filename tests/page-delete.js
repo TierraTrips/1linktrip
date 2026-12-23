@@ -1,6 +1,7 @@
 // Delete from My pages, end to end against the real Supabase project (a throwaway user, deleted with its rows at the end;
 // no one else's data is touched). Signed in: Delete on the home list and on #mine removes the account row and the device copy.
-// Deleted while signed out: the account row goes on the next sign-in, and sign-in never uploads or pulls it back.
+// Deleted while signed out: only this device's copy goes; the account row stays and comes back down on the next sign-in
+// (an account row is deleted only by its owner, signed in: Dylan 12/22). tests/delete-accounts.js covers this locally.
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/page-delete.js
 //   (needs the Management API token in secrets/supabase-pat, read here and never printed)
@@ -58,18 +59,19 @@ const EMAIL = `ep-delete-${TS}@example.com`; const PASS = 'T' + Math.random().to
     ok(!(await rows()).some(r => r.id === rb.id), '#mine Delete → account row gone');
     ok(!(await local()).includes(Bt), '#mine Delete → device copy gone');
 
-    // 3. signed out: delete C on this device; sign in → row deleted, not pulled back down, not re-uploaded
+    // 3. signed out: delete C on this device; sign in → the row is still on the account and comes back to the device
     await signOut(); await page.goto(BASE + '?h2#'); await page.waitForSelector('#my-pages');
     const pidC = await page.evaluate((t) => window.__ep.pagesAll().find(x => x.cfg.title === t).pid, C);
     await confirmDelete(`[data-mp-del="${pidC}"]`); await page.waitForTimeout(400);
-    ok(!(await local()).includes(C) && (await rows()).some(r => r.id === rc.id), 'signed out: gone here, row still on the account until sign-in');
+    ok(!(await local()).includes(C) && (await rows()).some(r => r.id === rc.id), 'signed out: gone here, row still on the account');
     ok(await signIn(), 'signed in again');
     await page.evaluate(() => window.__ep.acctSyncAll());
-    ok(!!(await until(async () => !(await rows()).some(r => r.id === rc.id))), 'sign-in sync deletes the row');
+    await page.waitForTimeout(1500);
+    ok((await rows()).some(r => r.id === rc.id), 'sign-in sync does not delete the row');
     await page.goto(BASE + '?m2#mine'); await page.waitForSelector('.mine-list');
-    const ls = await local(), rr = (await rows()).map(r => r.config.title);
-    ok(!ls.some(t => [A, Bt, C].includes(t)) && ls.includes(K), 'device list after sign-in: ' + ls.join(' | '));
-    ok(rr.length === 1 && rr[0] === K, 'account rows after sign-in: ' + rr.join(' | '));
+    const ls = await local(), rr = (await rows()).map(r => r.config.title).sort();
+    ok(!ls.some(t => [A, Bt].includes(t)) && ls.includes(K) && ls.includes(C), 'device list after sign-in: ' + ls.join(' | '));
+    ok(rr.length === 2 && rr.includes(K) && rr.includes(C), 'account rows after sign-in: ' + rr.join(' | '));
     ok(!err.length, 'no page errors ' + err.join(' | '));
     await ctx.close();
   } finally {
