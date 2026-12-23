@@ -812,7 +812,7 @@ const FONTS = {
   wide: { label: 'Wide', css: "'Unbounded', system-ui, sans-serif", gf: 'Unbounded:wght@400..800' }
 };
 const TYPES = ['Wedding', 'Conference', 'Concert', 'Performance', 'Race', 'Hyrox', 'Sporting event', 'Festival', 'Bachelor party', 'Bachelorette party', 'Birthday', 'Reunion', 'Retreat', 'Meetup', 'Party', 'Other', 'Trip'];
-const TYPE_LABEL = { Trip: 'Vacation / Trip' };
+const TYPE_LABEL = { Performance: 'Theater / Show' }; // as on the type picker (Dylan 12/22: Trip, Theater / Show)
 // a trip has a destination instead of a venue, a day-by-day itinerary instead of a schedule, and no RSVP
 const isTrip = (cfg) => cfg && cfg.type === 'Trip';
 // ---------- type-specific details: fields appear in the editor only for that type; on the page only if filled ----------
@@ -2078,12 +2078,46 @@ const TYPE_ICONS = {
   'Sporting event': '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6c3.4 3.4 3.4 9.4 0 12.8M18.4 5.6c-3.4 3.4-3.4 9.4 0 12.8"/>',
   Trip: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16"/>',
   Party: '<path d="M4 20l5-14 9 9z"/><path d="M14 3v2M19 8h2M17.5 4.5l-1.4 1.4"/>',
+  Other: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
 };
-const SETUP_TYPES = [['Wedding', 'Wedding', 'RSVP, room block, dress code', '#0B7A75'], ['Race', 'Race', 'Start, finish, packet pickup', '#2E7D32'],
-  ['Conference', 'Conference', 'Badges, agenda, speakers', LAGOON], ['Concert', 'Concert', 'Doors, set times, bag policy', '#FF6B35'],
-  ['Festival', 'Festival', 'Stages, multi-day', '#B8860B'], ['Sporting event', 'Game day', 'Seats, tailgating, parking', '#C2185B'],
-  ['Performance', 'Performance', 'Recital, show, call time', '#6D28D9'], ['Hyrox', 'Hyrox', 'Wave, check-in, bag drop', '#FFD100'],
-  ['Party', 'Something else', 'Party, reunion, retreat', '#1F2937'], ['Trip', 'Vacation / Trip', 'Day by day, stays, packing', '#1E7FA8']];
+TYPE_ICONS.Music = TYPE_ICONS.Concert; // the Concert / Festival tile
+// the type picker (home and setup step 0), most common first (Dylan 12/22): 9 tiles over the 17 internal types. A tile is
+// an internal type, or a group of them: Concert / Festival (Music) is Concert for one day and Festival for several, by
+// the dates; Race / Fitness is Race (Hyrox inside it); Celebration is Party (Birthday, Bachelor/ette party, Reunion by
+// the title). Every internal type stays (existing pages, demos, the editor's Event type list, the AI import).
+const SETUP_TYPES = [['Wedding', 'Wedding', 'RSVP, room block, dress code', '#0B7A75'], ['Trip', 'Trip', 'Day by day, stays, packing', '#1E7FA8'],
+  ['Race', 'Race / Fitness', 'Start, finish, packet pickup', '#2E7D32'], ['Conference', 'Conference', 'Badges, agenda, speakers', LAGOON],
+  ['Music', 'Concert / Festival', 'Set times, stages, multi-day', '#FF6B35'], ['Sporting event', 'Game day', 'Seats, tailgating, parking', '#C2185B'],
+  ['Performance', 'Theater / Show', 'Recital, show, call time', '#6D28D9'], ['Party', 'Celebration', 'Birthday, bachelor/ette, reunion', '#B8860B'],
+  ['Other', 'Something else', 'Retreat, meetup, anything', '#1F2937']];
+const PICK_GROUP = { Music: ['Concert', 'Festival'], Race: ['Race', 'Hyrox'], Party: ['Party', 'Birthday', 'Bachelor party', 'Bachelorette party', 'Reunion'] };
+// Concert / Festival: several days (an end date after the start) is a Festival, else a Concert
+const musicType = (start, end) => { const s = String(start || '').slice(0, 10), e = String(end || '').slice(0, 10); return s && e && e > s ? 'Festival' : 'Concert'; };
+// Celebration: the kind of party from its name, if it says
+const partyType = (title) => { const x = String(title || '');
+  return /bachelorette|hen (party|do|night|weekend)|despedida de soltera|enterrement de vie de jeune fille|junggesellinnen|addio al nubilato/i.test(x) ? 'Bachelorette party'
+    : /bachelor|stag (party|do|night|weekend)|despedida de soltero|enterrement de vie de garçon|junggesellen|addio al celibato/i.test(x) ? 'Bachelor party'
+    : /birthday|b-?day|cumpleaños|anniversaire|aniversário|geburtstag|compleanno|誕生日/i.test(x) ? 'Birthday'
+    : /reunion|reencuentro|retrouvailles|reencontro|wiedersehen|klassentreffen|rimpatriata|同窓会/i.test(x) ? 'Reunion' : 'Party'; };
+// the internal type a picker tile makes now, from what the page has
+const pickType = (pick, c) => pick === 'Music' ? musicType(c && c.start, c && c.end) : pick === 'Party' ? partyType(c && c.title) : pick;
+const AUTO_TYPE = { Music: 'music', Party: 'party' }; // cfg.autoType: the type follows the dates / the name until the organizer sets it
+const pickOf = (type) => (Object.entries(PICK_GROUP).find(([, g]) => g.includes(type)) || [type])[0]; // the tile an internal type is under
+// a page from a picker tile (setup, the home's Next), keeping what was filled in
+function pickEvent(pick, keep) {
+  const c = Object.assign(freshEvent(pickType(pick, keep)), keep || {}); if (AUTO_TYPE[pick]) c.autoType = AUTO_TYPE[pick]; return c;
+}
+// dates or name changed: a page whose type came from a group tile follows them (one day Concert, several Festival;
+// a Celebration called "Sam's 30th birthday" a Birthday). Stays on or off with the type, as on a new page. true = changed.
+function autoRetype(c) {
+  if (!c || !c.autoType) return false;
+  const want = c.autoType === 'music' && PICK_GROUP.Music.includes(c.type) ? musicType(c.start, c.end)
+    : c.autoType === 'party' && PICK_GROUP.Party.includes(c.type) ? partyType(c.title) : c.type;
+  if (want === c.type) return false;
+  const was = c.type; c.type = want; c.tools = c.tools || {};
+  if (typeDefaults(was).off.includes('stay') !== typeDefaults(want).off.includes('stay')) c.tools.stay = !typeDefaults(want).off.includes('stay');
+  return true;
+}
 // "Add to your page" cards: [id, title, subtitle, field keys]
 const TYPE_CARDS = {
   Trip: [['route', 'Route', 'Cities and dates', []], ['companions', 'Travelling together', 'Who is coming', ['companions']]],
@@ -2204,6 +2238,7 @@ function normalize(c) {
   if (c.shifts !== undefined) { c.shifts = Array.isArray(c.shifts) ? c.shifts.filter(x => x && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id) && Number.isInteger(x.d) && Math.abs(x.d) <= 800 && (x.from === '' || isoDay(x.from))).map(x => ({ id: x.id, from: x.from, d: x.d })).slice(-20) : []; if (!c.shifts.length) delete c.shifts; } // Move trip dates: guests' saved places follow
   if (c.site !== undefined && !(typeof c.site === 'string' && /^https?:\/\/[^\s"<>]+$/i.test(c.site) && c.site.length < 500)) delete c.site; // the event's own website (travel-only pages link back to it)
   if (c.travelOnly !== undefined && c.travelOnly !== true) delete c.travelOnly;
+  if (c.autoType !== undefined && !Object.values(AUTO_TYPE).includes(c.autoType)) delete c.autoType; // the type follows the dates / name (a group tile in setup)
   if (c.logo !== undefined && !(typeof c.logo === 'string' && /^https:\/\/\S+$/.test(c.logo) && c.logo.length < 2000)) delete c.logo; // brand logo (Design → Match your brand)
   if (c.flyInto !== undefined) { const f = typeof c.flyInto === 'string' ? c.flyInto.trim().toUpperCase() : ''; if (f === 'NONE') c.flyInto = 'none'; else if (/^[A-Z]{3}$/.test(f) && c.venue && (!window.AIRPORTS || airportByCode(f))) c.flyInto = f; else delete c.flyInto; } // the organizer's "Fly into" airport (builder → When and where)
   if (c.rsvpq !== undefined) c.rsvpq = normRsvpq(c.rsvpq); // RSVP form questions (builder → RSVP)
@@ -3336,13 +3371,15 @@ function wireInputs(root) {
       else if (box.dataset.hfPr != null) { const p = (cfg.presets || [])[+box.dataset.hfPr]; if (p && p.h) hfToObj(p.h, h); }
       changed(); return; }
     if (designInput(i, cfg) || routeInput(i, cfg) || langsInput(i, cfg)) return;
-    if (d.when) { whenInput(cfg, d.when, i.value); changed(); }
+    if (d.when) { whenInput(cfg, d.when, i.value); changed(autoRetype(cfg)); } // Concert / Festival follows the dates
     else if (d.x) { xd()[d.x] = i.value; changed(); }
     else if (d.xl) { xd()[d.xl][+d.i][d.k] = i.value; changed(); }
     else if (d.xp) { xd()[d.xp] = i.value ? { q: i.value } : null; const fb = root.querySelector(`[data-xfind="${d.xp}"]`); if (fb) fb.textContent = t('Pin on map'); changed(); }
     else if (d.site != null) { const u = normSite(i.value); if (u) cfg.site = u; else delete cfg.site; changed(); }
     else if (d.travelOnly != null) { if (i.checked) cfg.travelOnly = true; else delete cfg.travelOnly; changed(); }
-    else if (d.f) { cfg[d.f] = i.value; if (d.f === 'start' && cfg.end && cfg.end < cfg.start) { cfg.end = ''; const en = root.querySelector('[data-f="end"]'); if (en) en.value = ''; } changed(d.f === 'type'); }
+    else if (d.f) { cfg[d.f] = i.value; if (d.f === 'start' && cfg.end && cfg.end < cfg.start) { cfg.end = ''; const en = root.querySelector('[data-f="end"]'); if (en) en.value = ''; }
+      if (d.f === 'type') delete cfg.autoType; // the organizer chose the type: dates and name no longer change it
+      changed(d.f === 'type' || autoRetype(cfg)); }
     else if (d.v) { cfg.venue[d.v] = i.value; changed(); }
     else if (d.t) { cfg.theme[d.t] = i.value; $$('.sw', root).forEach(s => s.classList.remove('on')); changed(); }
     else if (d.spQ != null) return; // place search: read on pick / Find
@@ -3808,11 +3845,11 @@ async function pickVenue(r) {
 // ---------- guided setup: type → name and date → venue → done ----------
 let SU = null;
 // Spotlight (step 0): a photo per type (img/types, sources in img/types/sources.json); nothing picked yet = the party photo
-const SU_PHOTO = { Wedding: 'wedding', Race: 'race', Conference: 'conference', Concert: 'concert', Festival: 'festival', 'Sporting event': 'gameday', Performance: 'performance', Hyrox: 'hyrox', Party: 'party', Trip: 'trip' };
+const SU_PHOTO = { Wedding: 'wedding', Race: 'race', Conference: 'conference', Music: 'music', Concert: 'music', Festival: 'music', 'Sporting event': 'gameday', Performance: 'performance', Hyrox: 'hyrox', Party: 'celebration', Other: 'party', Trip: 'trip' };
 const suPhoto = (type, thumb) => `img/types/${SU_PHOTO[type] || 'party'}${thumb ? '-t' : ''}.webp`;
 // what the type adds to the page: Travel, then its own cards (types without cards: the usual sections)
 function suKit(type) {
-  const own = (TYPE_CARDS[type] || []).map(x => x[1]);
+  const own = (TYPE_CARDS[pickType(type)] || []).map(x => x[1]);
   return ['Travel'].concat(own.length ? own : ['Schedule', 'Stay', 'Things to do']).slice(0, 4);
 }
 function suHeroCap(type) {
@@ -3842,7 +3879,7 @@ function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = t('Create a page') + ' · 1LinkTrip';
   SU = { step: 0, cfg: freshEvent('Party'), results: [], q: '', msg: '' }; LS.del('draftHosted'); LS.set('draftId', newPid());
-  if (HM_PICK) { const ty = HM_PICK; HM_PICK = ''; Object.assign(SU, { pick: ty, aiType: ty, cfg: freshEvent(ty), typed: true, step: 1, fromHome: true }); } // a type picked on the home: on to name and date
+  if (HM_PICK) { const ty = HM_PICK; HM_PICK = ''; Object.assign(SU, { pick: ty, aiType: ty, cfg: pickEvent(ty), typed: true, step: 1, fromHome: true }); } // a type picked on the home: on to name and date
   B = { cfg: SU.cfg, venueResults: [] };
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
   suRender();
@@ -3916,7 +3953,7 @@ document.addEventListener('click', (e) => {
     if (url) suAIGo();
     else if (SU.pick) {
       const type = SU.pick; const keep = { title: c.title, start: c.start, end: c.end, venue: c.venue, tz: c.tz };
-      if (!(SU.typed && c.type === type)) { SU.cfg = Object.assign(freshEvent(type), keep); B.cfg = SU.cfg; }
+      if (!(SU.typed && pickOf(c.type) === type)) { SU.cfg = pickEvent(type, keep); B.cfg = SU.cfg; }
       SU.typed = true; SU.step = 1; suRender();
     }
   } else if (d.whenTg != null) { whenToggle(c); suRender(); const f = $(hasTime(c.start) ? '#su-st' : '#su-sd'); if (f) f.focus(); }
@@ -3945,6 +3982,7 @@ document.addEventListener('input', (e) => {
   if (i.dataset.when) { if (i.dataset.when === 'sd') SU.dated = !!i.value; whenInput(c, i.dataset.when, i.value); }
   else if (!f) return;
   if (f === 'title') c.title = i.value;
+  if (autoRetype(c)) Object.assign(c.theme, typeDefaults(c.type).theme); // Concert / Festival by the dates, a Celebration's kind by its name (a fresh page: the type's look too)
   const nb = $('[data-su="next"]'); if (nb) nb.disabled = !(c.title.trim() && SU.dated);
   const tk = $('.su-ticket'); if (tk) tk.outerHTML = suTicket(c);
   LS.set('draft', c); pageSave(LS.get('draftId'), { cfg: c }); suPreview();
@@ -7663,15 +7701,25 @@ async function aiResolveVenue(name, address) {
   }
   try { const r = (await osmGeocode(q))[0]; return r ? { name: cleanText(name, 120) || r.name, address: r.address, lat: r.lat, lon: r.lon, city: r.city, region: r.region, country: r.country, cc: r.cc } : null; } catch { return null; }
 }
+// the imported event's type, given the picker tile (if any): a plain tile wins; a group tile keeps the model's type when it
+// is in the group, else the group's own (Concert / Festival by the dates). A music event is Concert or Festival by its
+// dates either way (Dylan 12/22: the AI and the dates sort out multi-day). Returns cfg.autoType for the page, if any.
+function aiPickType(pick, d) {
+  const g = PICK_GROUP[pick];
+  if (pick && TYPES.includes(pick) && !g) d.type = pick;
+  else if (g && !g.includes(d.type)) d.type = pick === 'Music' ? 'Concert' : pick;
+  if (PICK_GROUP.Music.includes(d.type) && isoDay(d.start_date)) d.type = musicType(isoDay(d.start_date), isoDay(d.end_date));
+  return PICK_GROUP.Music.includes(d.type) ? 'music' : pick === 'Party' && PICK_GROUP.Party.includes(d.type) ? 'party' : '';
+}
 async function startFromWebsite(url, msgEl, type) {
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
   // the site's own colors, font and logo (ai-import "brand"), read alongside when the box is ticked and the function supports it
   const brandP = LS.get('aiBrand') === false ? Promise.resolve(null) : aiModes().then(m => m.includes('brand') ? aiImport({ mode: 'brand', url }) : null).catch(() => null);
-  const j = await aiImport(type ? { url, type } : { url });
-  // a category the organizer picked wins over the model's guess
-  if (type && TYPES.includes(type)) { j.data = j.data || {}; if (j.data.type !== type) { j.data.type = type; } }
-  const cfg = aiEventToCfg(j.data || {}, url);
+  const j = await aiImport(type && !PICK_GROUP[type] ? { url, type } : { url });
+  // a category the organizer picked wins over the model's guess (a group tile: the model's type within it, else the tile's own)
+  j.data = j.data || {}; const auto = aiPickType(type, j.data);
+  const cfg = aiEventToCfg(j.data, url); if (auto) cfg.autoType = auto;
   if (!cfg.title) cfg.title = hostOf(url);
   cfg.site = url; if (document.querySelector('[data-su-tonly]:checked')) cfg.travelOnly = true; // the event's own site: linked from the page (travel-only pages lead with it)
   say('Finding the venue…');
@@ -7703,9 +7751,9 @@ async function startFromDocument(file, msgEl, type) {
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
   say('Reading your document and filling in your page…');
   const part = await bookingFile(file);
-  const j = await aiImport({ mode: 'doc', files: [part], ...(type && TYPES.includes(type) ? { type } : {}) });
-  const d = j.data || {}; const typ = type && TYPES.includes(type) ? type : TYPES.includes(d.type) ? d.type : 'Party';
-  const base = freshEvent(typ); const items = docItems(base, { ...d, type: typ }, 'auto');
+  const j = await aiImport({ mode: 'doc', files: [part], ...(type && TYPES.includes(type) && !PICK_GROUP[type] ? { type } : {}) });
+  const d = j.data || {}; const auto = aiPickType(type, d); const typ = TYPES.includes(d.type) ? d.type : 'Party';
+  const base = freshEvent(typ); if (auto) base.autoType = auto; const items = docItems(base, { ...d, type: typ }, 'auto');
   if (!items.length && !cleanText(d.title, 80)) throw new Error('Nothing found to fill in. Try another file, or pick a category below.');
   say('Finding the places…');
   const cfg = await docApply(base, items);

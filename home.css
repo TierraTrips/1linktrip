@@ -52,6 +52,8 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-or { display: flex; align-items: center; gap: 16px; margin: 30px 0 14px; font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--slate); }
 .hm-or::before, .hm-or::after { content: ''; flex: 1; border-top: 1px solid var(--rule); }
 .hm-types { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+/* 9 tiles: no orphan gap (5 columns: the last spans two; 3: even; 2 on a phone: the last spans the row) */
+@media (min-width: 901px) { .hm-chip:last-child:nth-child(5n+4) { grid-column: span 2; } }
 .hm-chip { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 10px 0 7px; border-radius: 29px; border: 1.5px solid var(--rule); background: #fff; font: 650 15px/1.1 var(--sans);
   color: var(--forest); text-align: left; cursor: pointer; min-width: 0; }
 .hm-chip:hover { border-color: var(--forest); }
@@ -171,7 +173,7 @@ html.on-home, body.on-home { background: #16323B; }
   .hm-sws { flex-direction: column; gap: 10px; padding: 12px 4px 4px; }
   .hm-drop { flex-direction: row; min-height: 58px; font-size: 16px; gap: 10px; } .hm-drop .hm-ic { width: 22px; height: 22px; } .hm-drop small { display: none; }
   .hm-or { margin: 24px 0 12px; }
-  .hm-types { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hm-types { grid-template-columns: 1fr 1fr; gap: 8px; } .hm-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hm-chip { height: 52px; font-size: 14.5px; } .hm-chip img { width: 40px; height: 40px; }
   .hm-next .btn { width: 100%; }
   .hm .land-mine { margin-top: 34px; } .hm .land-mine h2, .hm-get h2 { font-size: 25px; }

@@ -27,14 +27,16 @@
    "file": "File:Audience enjoying a concert (Unsplash).jpg",
    "license": "CC0",
    "author": "Yvette de Wit yvettedewit",
-   "credit": "http://unsplash.com/photos/NYrVisodQ2M Image at the Wayback Machine Gallery at the Wayback Machine"
+   "credit": "http://unsplash.com/photos/NYrVisodQ2M Image at the Wayback Machine Gallery at the Wayback Machine",
+   "use": "No longer on the type picker since Dylan 12/22 (kept for reference)."
   },
   "festival": {
    "commons": "https://commons.wikimedia.org/wiki/File:Ferris_wheel_at_a_fairground_%28Unsplash%29.jpg",
    "file": "File:Ferris wheel at a fairground (Unsplash).jpg",
    "license": "CC0",
    "author": "301+ Kim 301px",
-   "credit": "https://unsplash.com/photos/m2sXdEpKKzk Image at the Wayback Machine Gallery at the Wayback Machine"
+   "credit": "https://unsplash.com/photos/m2sXdEpKKzk Image at the Wayback Machine Gallery at the Wayback Machine",
+   "use": "No longer on the type picker since Dylan 12/22 (kept for reference)."
   },
   "gameday": {
    "commons": "https://commons.wikimedia.org/wiki/File:Pontiac%2C_United_States_%28Unsplash%29.jpg",
@@ -55,7 +57,8 @@
    "file": "File:Medicine balls-1038438.jpg",
    "license": "CC0",
    "author": "nikkiUR",
-   "credit": "https://pixabay.com/en/fitness-medicine-balls-gym-workout-1038438/ archive copy at the Wayback Machine"
+   "credit": "https://pixabay.com/en/fitness-medicine-balls-gym-workout-1038438/ archive copy at the Wayback Machine",
+   "use": "No longer on the type picker since Dylan 12/22 (kept for reference)."
   },
   "trip": {
    "commons": "https://commons.wikimedia.org/wiki/File:Cinque_Terre_(217337419).jpeg",
@@ -69,7 +72,24 @@
    "file": "File:String Light Vibes (Unsplash).jpg",
    "license": "CC0",
    "author": "Alexa Mazzarello alexamazzarello",
-   "credit": "https://unsplash.com/photos/FkGJTzfxmw0 Image at the Wayback Machine Gallery at the Wayback Machine"
+   "credit": "https://unsplash.com/photos/FkGJTzfxmw0 Image at the Wayback Machine Gallery at the Wayback Machine",
+   "use": "Something else tile, and the setup hero before a pick (Dylan 12/22)."
+  },
+  "music": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Smoke_and_light_beams_(Unsplash).jpg",
+   "file": "File:Smoke and light beams (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Daniel Robert danielrobertdinu",
+   "credit": "http://unsplash.com/photos/MRxD-J9-4ps",
+   "use": "Concert / Festival tile (Dylan 12/22): 1600x1066 hero + 144x144 pill. Crowd silhouettes from behind, no faces, no readable logos or text."
+  },
+  "celebration": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Ian_Schneider_2016_(Unsplash).jpg",
+   "file": "File:Ian Schneider 2016 (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Ian Schneider goian",
+   "credit": "http://unsplash.com/photos/PAykYb-8Er8",
+   "use": "Celebration tile (Dylan 12/22): 1600x1066 hero + 144x144 pill. Two hands with sparklers at dusk, no faces, no logos."
   }
  }
 }
