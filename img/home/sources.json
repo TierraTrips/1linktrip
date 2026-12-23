@@ -1,0 +1,26 @@
+{
+ "note": "Home page 'What your guests get' card photos (Dylan 12/22, option A). Each is CC0 on Wikimedia Commons (license checked on the file page Dec 22 2026): no attribution required. Resized to 480 px wide WebP. No people's faces and no brand logos. Illustrative only; they do not show any real place on a guest page.",
+ "photos": {
+  "hotels": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Negombo_Beach_resort_pool_(Unsplash).jpg",
+   "file": "File:Negombo Beach resort pool (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Recal Media recalmedia",
+   "credit": "https://unsplash.com/photos/ueBIGLmiI5A"
+  },
+  "food": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Happy_Hour_Food_and_Drinks_(Unsplash).jpg",
+   "file": "File:Happy Hour Food and Drinks (Unsplash).jpg",
+   "license": "CC0",
+   "author": "Eaters Collective eaterscollective",
+   "credit": "https://unsplash.com/photos/ESmxug33C0c"
+  },
+  "todo": {
+   "commons": "https://commons.wikimedia.org/wiki/File:Mountainside_Ruins_(Unsplash).jpg",
+   "file": "File:Mountainside Ruins (Unsplash).jpg",
+   "license": "CC0",
+   "author": "John Salzarulo johnsalzarulo",
+   "credit": "https://unsplash.com/photos/njM4it9erx4"
+  }
+ }
+}

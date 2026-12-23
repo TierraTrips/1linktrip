@@ -1461,38 +1461,40 @@ function stayLinks(cfg, ap = chosenAirport(cfg)) {
   const nearAdd = near ? addTripBtn(cfg, 'hotel', ap.name, t('Hotel near {a}', { a: ap.iata })) : '';
   if (stopsOf(cfg).length > 1) return routeStaysHTML(cfg) + near + nearAdd;
   const p = { q, d1: tr.arrive, d2: tr.leave, n };
-  return [bookExt('hotels', 'ghotels', p, `${esc(t('Hotels in {c}', { c: v.city || q }))} <small>Google Hotels</small>`),
-    bookExt('hotels', 'booking', p, `${t('Hotels and apartments')} <small>Booking.com</small>`),
-    bookExt('hotels', 'airbnb', p, `${t('Homes and apartments')} <small>Airbnb</small>`),
-    addTripBtn(cfg, 'hotel', q, t('Hotel in {c}', { c: v.city || q })), near, nearAdd].join('');
+  return `<div class="tiles3">${[bookExt('hotels', 'ghotels', p, tileLabel(ccSvg('hotels'), t('Hotels'), 'Google Hotels'), 'row-link tile'),
+    bookExt('hotels', 'booking', p, tileLabel(ccSvg('all'), t('Apartments'), 'Booking.com'), 'row-link tile'),
+    bookExt('hotels', 'airbnb', p, tileLabel(HM_SVG('home'), t('Homes'), 'Airbnb'), 'row-link tile')].join('')}</div>${[
+    addTripBtn(cfg, 'hotel', q, t('Hotel in {c}', { c: v.city || q })), near, nearAdd].join('')}`;
 }
 function toursHTML(cfg) {
-  return `<div class="row-links" data-slot="tour-links">${tourLinks(cfg)}</div>
-    <h3 class="sub-h">${t('Sights near the venue')}</h3>
-    <div data-slot="sights">${loading(t('sights'))}</div>`;
+  return `<h3 class="sub-h">${t('Sights near the venue')}</h3>
+    <div data-slot="sights">${loading(t('sights'))}</div>
+    <div class="row-links tiles2" data-slot="tour-links">${tourLinks(cfg)}</div>`;
 }
+// a link as a tile: an icon, a one-line label and the site under it
+const tileLabel = (ic, label, site) => `<span class="tl-ib" aria-hidden="true">${ic}</span><span class="tl-tx"><b>${esc(label)}</b><small>${esc(site)}</small></span>`;
 function tourLinks(cfg) {
   const tr = tripDates(cfg); const v = cfg.venue; const q = v.city || placeLabel(v) || v.name; const qa = placeLabel(v) || q;
-  return [bookExt('tours', 'gyg', { q, d1: tr.arrive, d2: tr.leave }, `${esc(t('Tours in {c}', { c: q }))} <small>GetYourGuide</small>`),
-    bookExt('tours', 'airbnbExp', { q: qa, d1: tr.arrive, d2: tr.leave }, `${t('Experiences with locals')} <small>Airbnb</small>`)].join('');
+  return [bookExt('tours', 'gyg', { q, d1: tr.arrive, d2: tr.leave }, tileLabel(ccSvg('tours'), t('Tours in {c}', { c: q }), 'GetYourGuide'), 'row-link tile'),
+    bookExt('tours', 'airbnbExp', { q: qa, d1: tr.arrive, d2: tr.leave }, tileLabel(HM_SVG('walk'), t('Experiences with locals'), 'Airbnb'), 'row-link tile')].join('');
 }
 function sightsHTML(cfg, data) {
   const v = cfg.venue; const xs = data.sights || [];
   if (!xs.length) return `<p class="muted">${t('No museums, viewpoints or attractions are mapped within 3 km of the venue.')}</p>${ext(L.place('things to do', placeLabel(v)), t('Search on Google Maps'), 'btn')}`;
   const art = data.__art;
-  if (art) return nearListRegister(art, 'sights', cfg, xs.slice(0, 30).map(x => ({ ...x, rating: (x.g && x.g.rating) || 0, count: (x.g && x.g.count) || 0 })), (x, fold) => `<li${fold ? ' class="more"' : ''}>
-    <div><b>${esc(x.name)}</b><span>${esc([t(x.kind), x.rating ? `★ ${nfix(x.rating, 1)}` : ''].filter(Boolean).join(' · '))}</span>
-      <div class="mini"><button type="button" class="mini-b" ${x.g && x.g.gid ? `data-gpid="${esc(x.g.gid)}"` : `data-place="${esc(placeKey(x))}"`}>${t('Details')}</button>${x.website ? ext(x.website, t('Website'), 'mini-b') : ''}</div></div>
-    <span class="dist">${esc(fmtDist(x.d, v.cc))}<small>${x.d < 2000 ? walkTxt(x.d) : t('from the venue')}</small></span></li>`, { more: 8, walkLabel: t('Walking distance') });
-  return `<ul class="plist rich">${xs.slice(0, 8).map(x => `<li>
-    <div><b>${esc(x.name)}</b><span>${esc(t(x.kind))}</span>
-      <div class="mini"><button type="button" class="mini-b" ${x.g && x.g.gid ? `data-gpid="${esc(x.g.gid)}"` : `data-place="${esc(placeKey(x))}"`}>${t('Details')}</button>${x.website ? ext(x.website, t('Website'), 'mini-b') : ''}</div></div>
-    <span class="dist">${esc(fmtDist(x.d, v.cc))}<small>${x.d < 2000 ? walkTxt(x.d) : t('from the venue')}</small></span></li>`).join('')}</ul>`;
+  // a picture card: the photo (or tile) with the name, rating and distance on it; Details / Website under it
+  const card = (x, fold) => { const at = x.g && x.g.gid ? `data-gpid="${esc(x.g.gid)}"` : `data-place="${esc(placeKey(x))}"`; const r = x.rating || (x.g && x.g.rating) || 0; const dl = x.d < 2000 ? walkTxt(x.d) : fmtDist(x.d, v.cc);
+    return `<li class="scard${fold ? ' more' : ''}"><button type="button" class="sc-pic" ${at} tabindex="-1" aria-hidden="true">${cardImHTML('sights', photoOf(x), `<span class="sc-cap"><strong>${esc(x.name)}</strong><small>${r ? `<i>★</i> ${esc(nfix(r, 1))} · ` : ''}${esc(dl)}</small></span>`)}</button>
+    <div><b class="vh">${esc(x.name)}</b><span class="vh">${esc([t(x.kind), r ? `★ ${nfix(r, 1)}` : ''].filter(Boolean).join(' · '))}</span>
+      <div class="mini"><button type="button" class="mini-b" ${at}>${t('Details')}</button>${x.website ? ext(x.website, t('Website'), 'mini-b') : ''}</div></div>
+    <span class="dist vh">${esc(fmtDist(x.d, v.cc))}<small>${x.d < 2000 ? walkTxt(x.d) : t('from the venue')}</small></span></li>`; };
+  if (art) return nearListRegister(art, 'sights', cfg, xs.slice(0, 30).map(x => ({ ...x, rating: (x.g && x.g.rating) || 0, count: (x.g && x.g.count) || 0 })), card, { more: 8, walkLabel: t('Walking distance'), ul: 'plist rich scards' });
+  return `<ul class="plist rich scards">${xs.slice(0, 8).map(x => card(x, false)).join('')}</ul>${photoCredits(xs.slice(0, 8))}`;
 }
 const TRANSIT_LABELS = { subway: 'Subway & metro', rail: 'Rail', tram: 'Light rail & tram', bus: 'Bus stops', bike: 'Bike share & rental', ferry: 'Ferry' };
 function transitHTML(cfg, data) {
   const v = cfg.venue; const groups = Object.entries(data.transit).filter(([, xs]) => xs.length);
-  if (!groups.length) return `<p class="muted">${t('No mapped stations or stops within walking distance. Rideshare or driving is the way in.')}</p>`;
+  if (!groups.length) return `<div class="tile off tt-none" title="${esc(t('No mapped stations or stops within walking distance. Rideshare or driving is the way in.'))}">${tileLabel(ccSvg('bus'), t('Transit'), t('None nearby'))}</div>`;
   return `<div class="tgroups">${groups.map(([k, xs]) => `<div class="tgroup"><h3 class="sub-h">${t(TRANSIT_LABELS[k])}</h3><ul class="plist">${xs.map(x => `<li>
     <div><b>${esc(x.name)}</b>${x.line ? `<span>${esc(x.line.split(';').join(' · '))}</span>` : ''}</div>
     <a class="dist" href="${esc(`https://www.google.com/maps/dir/?api=1&origin=${x.lat},${x.lon}&destination=${v.lat},${v.lon}&travelmode=walking`)}" target="_blank" rel="noopener noreferrer" title="${t('Walking directions to the venue')}">${esc(fmtDist(x.d, v.cc))}<small>${walkTxt(x.d)}</small></a></li>`).join('')}</ul></div>`).join('')}</div>`;
@@ -1551,7 +1553,7 @@ function lfWire(art) {
 }
 // hotels and sights near the venue (OpenStreetMap or Google): search by name, within walking distance, sort by distance or rating
 // hotels also get price level ($ … $$$$, Google's priceLevel; several can be on) and minimum rating (4+ / 4.5+)
-function nearListRegister(art, key, cfg, rows, rowHTML, { more, walkLabel, hotel }) {
+function nearListRegister(art, key, cfg, rows, rowHTML, { more, walkLabel, hotel, ul = 'plist rich' }) {
   art._lf = art._lf || {}; const prev = art._lf[key]; const f = prev ? prev.f : { q: '', walk: false, sort: 'dist', price: [], minR: 0, kinds: [] };
   f.price = f.price || []; f.minR = f.minR || 0; f.kinds = f.kinds || [];
   const hasRating = rows.some(r => r.rating); const prices = hotel ? ['$', '$$', '$$$', '$$$$'].filter(p => rows.some(r => r.price === p)) : [];
@@ -1565,13 +1567,39 @@ function nearListRegister(art, key, cfg, rows, rowHTML, { more, walkLabel, hotel
     list: () => {
       const xs = lfSort(rows.filter(r => (!f.q || lfMatch(f.q, r.name, r.kind ? t(r.kind) : '')) && (!f.walk || r.d <= 1500) && (!f.price.length || f.price.includes(r.price)) && (!f.minR || (r.rating || 0) >= f.minR) && (!f.kinds.length || f.kinds.includes(kindOf(r)))), hasRating || (act && f.sort === 'name') ? f.sort : 'dist');
       const active = !!(f.q || f.walk || f.price.length || f.minR || f.kinds.length); const fold = !active && xs.length > more + 1;
-      return `${active ? lfCount(xs.length, true) : ''}${xs.length ? `<ul class="plist rich">${xs.map((r, i) => rowHTML(r, fold && i >= more)).join('')}${fold ? `<li class="more-li"><button type="button" class="btn sm" data-more>${t('Show {n} more', { n: xs.length - more })}</button></li>` : ''}</ul>` : `<p class="muted">${t('Nothing matches these filters.')} <button type="button" class="link" data-lf-clear>${t('Clear filters')}</button></p>`}`;
+      return `${active ? lfCount(xs.length, true) : ''}${xs.length ? `<ul class="${ul}">${xs.map((r, i) => rowHTML(r, fold && i >= more)).join('')}${fold ? `<li class="more-li"><button type="button" class="btn sm" data-more>${t('Show {n} more', { n: xs.length - more })}</button></li>` : ''}</ul>${photoCredits(xs)}` : `<p class="muted">${t('Nothing matches these filters.')} <button type="button" class="link" data-lf-clear>${t('Clear filters')}</button></p>`}`;
     } };
   lfWire(art);
   const kindChips = kinds.length > 1 ? kinds.map(k => ['k:' + k, k === 'other' ? t('Other') : t(ACT_KINDS.find(y => y[0] === k)[1]), f.kinds.includes(k)]) : [];
   const sorts = [['dist', t('Distance')], ...(hasRating ? [['rating', t('Rating')]] : []), ...(act ? [['name', t('Name')]] : [])];
   return `<div data-lf-box="${key}">${rows.length > (act ? 4 : more) ? lfBarHTML(key, f, { ph: t('Search by name'), chips: [...kindChips, ['walk', walkLabel, f.walk], ...prices.map(p => ['p:' + p, p, f.price.includes(p)]), ...(hotel && hasRating ? [['r:4', '★ 4+', f.minR === 4], ['r:4.5', '★ 4.5+', f.minR === 4.5]] : [])], sorts: sorts.length > 1 ? sorts : [] }) : ''}<div data-lf-list>${x.list()}</div></div>`;
 }
+// ---- option C (Dylan 12/22): sections shown, not described ----
+// A list card's picture is the place's own Google photo when the list data has one; otherwise a tile in the category's
+// color with its icon. Never a stock photo standing in for a real place.
+const ccSvg = (k, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ccGlyph(k)}</svg>`;
+function cardImHTML(cat, photo, over = '') {
+  const src = gThumbURL(photo);
+  return `<span class="cim${src ? ' has-ph' : ''}" style="--cc:${ccColor(cat)}" aria-hidden="true"><span class="cim-t">${ccSvg(cat)}</span>${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove('has-ph');this.remove()">` : ''}${over}</span>`;
+}
+const photoOf = (x) => (x && (x.photo || (x.g && x.g.photo))) || '';
+const photoByOf = (x) => (x && (x.photo ? x.photoBy : x.g && x.g.photoBy)) || '';
+// Google asks for each photo's author next to it: one line under the list names everyone whose photo is on it
+const photoCredits = (rows) => { if (!GKEY || gpBroken) return ''; const by = [...new Set(rows.filter(photoOf).map(photoByOf).filter(Boolean))]; return by.length ? `<p class="muted small g-attr ph-by">${esc(t('Photos'))}: ${esc(by.slice(0, 12).join(', '))}${by.length > 12 ? ' …' : ''} · Google</p>` : ''; };
+// a section's top: a drawn map (an illustration, not the real streets) or the event's own photo behind the title, with one real
+// fact in a pill. Folded (cx-col) sections drop it.
+const SA_MAP = (pins) => `<svg class="sa-map" viewBox="0 0 362 132" preserveAspectRatio="xMidYMid slice"><rect width="362" height="132" fill="#E4EFE9"/>
+  <path d="M318 0C304 40 328 80 312 132L362 132L362 0Z" fill="#BFDDE2"/><path d="M318 0C304 40 328 80 312 132" fill="none" stroke="#F3E6C4" stroke-width="6"/>
+  <path d="M0 58L140 62L300 70" stroke="#fff" stroke-width="6" fill="none"/><path d="M150 0L160 132M240 0L250 132M0 18L140 24" stroke="#fff" stroke-width="3.5" fill="none"/>
+  <rect x="14" y="80" width="54" height="28" rx="6" fill="#CFE3D3"/><rect x="184" y="6" width="40" height="26" rx="6" fill="#CFE3D3"/>${pins}</svg>`;
+const SA_PIN = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0C-12-13-14-19-14-25A14 14 0 0 1 14-25C14-19 12-13 0 0Z" fill="#E35B47" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></g>`;
+const SA_DOT = (x, y, k) => `<g transform="translate(${x} ${y})"><circle r="11" fill="${ccColor(k)}" stroke="#fff" stroke-width="2.5"/><g transform="translate(-6.5 -6.5) scale(.54)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ccGlyph(k)}</g></g>`;
+const saRoute = () => SA_MAP(`<path d="M44 34C110 32 180 52 262 74" stroke="#0B7A75" stroke-width="3.5" fill="none" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <g transform="translate(40 34)"><circle r="15" fill="#0F4A50" stroke="#fff" stroke-width="3"/><g transform="translate(-9 -9) scale(.75)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ccGlyph('flight')}</g></g>${SA_PIN(266, 80)}`);
+const saPlaces = () => SA_MAP([[60, 30, 'restaurants'], [118, 70, 'restaurants'], [200, 46, 'bars'], [230, 104, 'cafes'], [96, 104, 'hotels'], [176, 96, 'restaurants']].map(([x, y, k]) => SA_DOT(x, y, k)).join('') + SA_PIN(276, 92));
+const saPhoto = (cfg) => `<img class="sa-ph" src="${esc(suPhoto(cfg.type))}" alt="" loading="lazy" decoding="async">${httpsUrl(cfg.cover || '') ? `<img class="sa-ph" src="${esc(cfg.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}`;
+const saPill = (slot, html = '') => `<span class="sa-pill" data-slot="${slot}"${html ? '' : ' hidden'}>${html}</span>`;
+const secArt = (id, title, body, art, kind) => body ? `<section class="ev-sec has-art" id="sec-${id}" data-sec="${id}"><div class="sec-art sa-${kind}" aria-hidden="true">${art}</div><h2 class="sec-h">${esc(title)}</h2><div class="sec-b">${body}</div></section>` : '';
 // "See prices": one button → a small menu of Google / Expedia / Booking.com with the stay's nights + guests filled in.
 // Formats checked live (Nov 2026, iPhone Safari): Google Hotels reads the hotel + dates from the query text (it opens on
 // that hotel; guests stay its default 2 — no URL setting for them); Booking.com takes the hotel name + checkin /
@@ -1599,15 +1627,15 @@ function hotelsHTML(cfg, data) {
   const v = cfg.venue; const tr = tripDates(cfg);
   if (!data.hotels.length) return `<p class="muted">${t('No hotels are mapped within 3 km of the venue. Try the searches above.')}</p>`;
   const art = data.__art; const rows0 = data.hotels.slice(0, 30).map(h => ({ ...h, rating: (h.g && h.g.rating) || h.rating || 0, count: (h.g && h.g.count) || h.count || 0, price: (h.g && h.g.price) || h.price || '' }));
-  if (art) return nearListRegister(art, 'hotels', cfg, rows0, (h, fold) => `<li${fold ? ' class="more"' : ''}>
-    <div><b>${esc(h.name)}</b><span>${esc([t(h.kind), h.stars ? `${h.stars}★` : '', h.rating ? `★ ${nfix(h.rating, 1)}` : '', h.price].filter(Boolean).join(' · '))}</span>
+  if (art) return nearListRegister(art, 'hotels', cfg, rows0, (h, fold) => `<li class="hcard${fold ? ' more' : ''}">${cardImHTML('hotels', photoOf(h))}
+    <div><b>${esc(h.name)}</b><span>${esc([h.rating ? `★ ${nfix(h.rating, 1)}` : '', t(h.kind), h.stars ? `${h.stars}★` : '', h.price].filter(Boolean).join(' · '))}</span>
       <div class="mini">${cfg.tools.mytrip ? hsSlotHTML(cfg, hsPlace(h), true) : ''}${hotelPrices(cfg, h)}${brandBook(cfg, h)}<button type="button" class="mini-b" ${h.g && h.g.gid ? `data-gpid="${esc(h.g.gid)}"` : `data-place="${esc(placeKey(h))}"`}>${t('Details')}</button>${h.website ? ext(h.website, t('Website'), 'mini-b') : ''}</div></div>
-    <span class="dist">${esc(fmtDist(h.d, v.cc))}<small>${h.d < 2000 ? walkTxt(h.d) : t('from the venue')}</small></span></li>`, { more: 3, walkLabel: t('Walking distance'), hotel: true });
+    <span class="dist">${esc(fmtDist(h.d, v.cc))}<small>${h.d < 2000 ? walkTxt(h.d) : t('from the venue')}</small></span></li>`, { more: 3, walkLabel: t('Walking distance'), hotel: true, ul: 'plist rich hcards' });
   const hs = data.hotels.slice(0, 8);
-  return `<ul class="plist rich">${hs.map((h, i) => `<li${i >= 3 ? ' class="more"' : ''}>
+  return `<ul class="plist rich hcards">${hs.map((h, i) => `<li class="hcard${i >= 3 ? ' more' : ''}">${cardImHTML('hotels', photoOf(h))}
     <div><b>${esc(h.name)}</b><span>${esc([t(h.kind), h.stars ? `${h.stars}★` : ''].filter(Boolean).join(' · '))}</span>
       <div class="mini">${cfg.tools.mytrip ? hsSlotHTML(cfg, hsPlace(h), true) : ''}${hotelPrices(cfg, h)}${brandBook(cfg, h)}<button type="button" class="mini-b" ${h.g && h.g.gid ? `data-gpid="${esc(h.g.gid)}"` : `data-place="${esc(placeKey(h))}"`}>${t('Details')}</button>${h.website ? ext(h.website, t('Website'), 'mini-b') : ''}</div></div>
-    <span class="dist">${esc(fmtDist(h.d, v.cc))}<small>${h.d < 2000 ? walkTxt(h.d) : t('from the venue')}</small></span></li>`).join('')}${hs.length > 3 ? `<li class="more-li"><button type="button" class="btn sm" data-more>${t('All {n} hotels', { n: hs.length })}</button></li>` : ''}</ul>`;
+    <span class="dist">${esc(fmtDist(h.d, v.cc))}<small>${h.d < 2000 ? walkTxt(h.d) : t('from the venue')}</small></span></li>`).join('')}${hs.length > 3 ? `<li class="more-li"><button type="button" class="btn sm" data-more>${t('All {n} hotels', { n: hs.length })}</button></li>` : ''}</ul>${photoCredits(hs)}`;
 }
 // Temperatures are fetched in °F (packing hints compare in °F) and shown in the guest's unit: their saved choice
 // (global, every page), else their locale's (°F for US-region / plain English browsers, °C elsewhere).
@@ -1674,9 +1702,75 @@ const HM_IC = { web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8.5 9h7M8.5 12.5h5"/>',
   mytrip: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8 12l2.5 2.5L16 9"/>' };
 const hmIc = (k) => `<svg class="hm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${HM_IC[k]}</svg>`;
-const HM_GET = [['weather', 'Weather', 'The forecast for your dates.'], ['pin', 'Map', 'The venue and what’s around it.'], ['plane', 'Flights', 'The nearest airports and fares.'],
-  ['route', 'Getting around', 'Directions, transit, rideshare and rental cars.'], ['hotel', 'Hotels', 'Places to stay near the venue.'], ['food', 'Food', 'Restaurants and bars in the area.'],
-  ['todo', 'Things to do', 'Tours, sights and activities.'], ['note', 'Event details', 'RSVP, dress code, packet pickup and more.'], ['mytrip', 'Full itinerary', 'Their bookings and your schedule in one place.']];
+const HM_SVG = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${HM_IC[k]}</svg>`;
+// What your guests get (Dylan 12/22, option A): a swipeable strip of nine mini-cards, each a small picture of that part of
+// a guest page with a one-word label. The figures are one made-up example trip (a Tulum wedding, Fri Mar 12 2027, flying
+// JFK → TQO), not live data; the three photos are CC0 (img/home/sources.json).
+Object.assign(HM_IC, { sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  csun: '<path d="M8.5 6.2a4 4 0 0 1 7 2.4"/><path d="M8 3v1.2M3.6 7.4h1.2M4.9 4.3l.9.9"/><path d="M7 19h10a3.6 3.6 0 0 0 .3-7.2A5 5 0 0 0 7.6 13 3 3 0 0 0 7 19z"/>',
+  rain: '<path d="M7 15h10a3.6 3.6 0 0 0 .3-7.2A5 5 0 0 0 7.6 9 3 3 0 0 0 7 15z"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5"/>',
+  bed: '<path d="M3 18.5V6M3 14h18v4.5M21 14v-2.5a3 3 0 0 0-3-3h-7V14"/><circle cx="7" cy="10.8" r="1.8"/>',
+  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.5-6.5 2.5 2.5V21M8 12l2.5-4.5h3l2.5 3.5 2.5.8M12.5 14.5L13 8"/>',
+  car: '<path d="M5 16.5h14v-4l-2-4.8H7l-2 4.8z"/><path d="M4.5 12.5h15"/><circle cx="8" cy="16.6" r="1.7"/><circle cx="16" cy="16.6" r="1.7"/>',
+  land: '<path d="M3 20.5h18"/><path d="M4.6 9.3l1.3-.9 2.8 2.9 8.6 2.4c1.1.3 2 1.2 1.8 1.9-.2.6-1 .8-2 .5L6.5 13.4c-1.2-.4-2-1.5-2-2.8z"/><path d="M10.2 11.7L9.4 5.4l1.6.4 3 6.6"/>',
+  temple: '<path d="M3 20.5h18M5 20.5v-4h14v4M7 16.5v-4h10v4M9 12.5v-4h6v4M10.5 8.5v-4h3v4"/>',
+  shirt: '<path d="M8.5 3.5L4 6l1.8 4.2 2.2-1v11.3h8V9.2l2.2 1L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0z"/>',
+  kids: '<circle cx="12" cy="6" r="2.5"/><path d="M8 11.5h8M12 9v6.5M12 15.5l-3 5M12 15.5l3 5"/>',
+  park: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M9.5 17V7.5h3.3a2.8 2.8 0 0 1 0 5.6H9.5"/>',
+  next: '<path d="M9 5l7 7-7 7"/>', prev: '<path d="M15 5l-7 7 7 7"/>', home: '<path d="M4 11l8-6.5 8 6.5M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>' });
+const HM_EX = { day: '2027-03-12', day2: '2027-03-13', day3: '2027-03-14' }; // Fri Mar 12 – Sun Mar 14 2027
+function hmMapSVG() { // a drawn map tile (an illustration, not real geography)
+  return `<svg class="hm-map" viewBox="0 0 150 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="150" height="150" fill="#E4EFE9"/>
+  <path d="M104 0C96 30 112 52 100 80S108 125 98 150L150 150L150 0Z" fill="#BFDDE2"/><path d="M104 0C96 30 112 52 100 80S108 125 98 150" fill="none" stroke="#F3E6C4" stroke-width="5"/>
+  <path d="M0 40L60 52L92 46" stroke="#fff" stroke-width="5" fill="none"/><path d="M30 150C40 110 60 90 88 70L96 20" stroke="#fff" stroke-width="6" fill="none"/>
+  <path d="M0 110L50 96L88 108" stroke="#fff" stroke-width="3.5" fill="none"/><path d="M60 0L64 52" stroke="#fff" stroke-width="3" fill="none"/>
+  <rect x="10" y="62" width="34" height="22" rx="4" fill="#CFE3D3"/><rect x="14" y="118" width="22" height="18" rx="4" fill="#CFE3D3"/>
+  <circle cx="36" cy="30" r="6.5" fill="#E8742E" stroke="#fff" stroke-width="2"/><circle cx="72" cy="122" r="6.5" fill="#E8742E" stroke="#fff" stroke-width="2"/><circle cx="58" cy="78" r="6.5" fill="#2B3F8F" stroke="#fff" stroke-width="2"/>
+  <path d="M86 62C77 52 75 47 75 42A11 11 0 0 1 97 42C97 47 95 52 86 62Z" fill="#E35B47" stroke="#fff" stroke-width="2"/><circle cx="86" cy="42" r="4" fill="#fff"/></svg>`;
+}
+function hmCardsHTML() {
+  const u = tempUnit(); const deg = (f) => `${fmtTemp(f, u)}°`; const wd = (d) => fmt(d, { weekday: 'short' });
+  const tm = (hm) => fmtTime(hm).replace(/ (AM|PM)$/, (_, x) => x[0].toLowerCase());
+  const star = (r) => `<span class="hm-s">★</span>${nfix(r, 1)}`;
+  const C = [
+    ['weather', 'sun', 'Weather', `<div class="hm-wx"><div class="hm-wx-now">${hmIc('sun')}<div><b>${deg(84)}</b><small>${esc(t('Sunny'))}</small></div></div>
+      <div class="hm-wx-days">${[[HM_EX.day, 'sun', 84], [HM_EX.day2, 'csun', 83], [HM_EX.day3, 'rain', 79]].map(([d, ic, f]) => `<div><i>${esc(wd(d))}</i>${hmIc(ic)}${deg(f)}</div>`).join('')}</div></div>`],
+    ['flights', 'plane', 'Flights', `<div class="hm-fl"><div class="hm-lbl">${esc(wd(HM_EX.day))} · ${esc(fmt(HM_EX.day, { month: 'short', day: 'numeric' }))}</div>
+      <svg class="hm-arc" viewBox="0 0 120 46" aria-hidden="true"><path d="M8 40Q60-6 112 40" fill="none" stroke="#8FBDB6" stroke-width="1.6" stroke-dasharray="3 3.5"/><circle cx="8" cy="40" r="3.6" fill="#0F4A50"/><circle cx="112" cy="40" r="3.6" fill="#E35B47"/><circle cx="60" cy="17" r="9" fill="#fff" stroke="#CCDDD9"/><g transform="translate(53 10) scale(.583)" fill="none" stroke="#E35B47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${HM_IC.plane}</g></svg>
+      <div class="hm-fl-r"><b>JFK</b><b>TQO</b></div><div class="hm-fl-t"><span>${esc(tm('08:05'))}</span><span>${esc(tm('11:50'))}</span></div>
+      <div class="hm-tear"></div><div class="hm-fl-m"><span>${esc(t('Nonstop'))}</span><span>3h 45m</span></div></div>`],
+    ['hotels', 'bed', 'Hotels', `<img class="hm-ph2" src="img/home/hotels.webp" alt="" loading="lazy" decoding="async"><span class="hm-bdg" style="left:9px;top:9px">$189<small>${esc(t('/night'))}</small></span><span class="hm-bdg dk" style="left:9px;bottom:9px">${star(4.6)} · ${esc(t('{n} min', { n: 3 }))}</span>`],
+    ['map', 'pin', 'Map', `${hmMapSVG()}<span class="hm-bdg" style="right:8px;bottom:8px">${hmIc('walk')}</span>`],
+    ['food', 'food', 'Food', `<img class="hm-ph2" src="img/home/food.webp" alt="" loading="lazy" decoding="async"><span class="hm-bdg hm-open" style="left:9px;top:9px">● ${esc(t('Open'))}</span><span class="hm-bdg dk" style="left:9px;bottom:9px">${star(4.8)} · ${esc(t('{n} min', { n: 8 }))}</span>`],
+    ['todo', 'todo', 'Things to do', `<img class="hm-ph2" src="img/home/todo.webp" alt="" loading="lazy" decoding="async" style="object-position:60% 50%"><span class="hm-bdg dk" style="left:9px;bottom:9px">${hmIc('temple')} ${esc(fmtDist(1200, 'mx'))}</span>`],
+    ['around', 'route', 'Getting around', `<div class="hm-ga"><div class="hm-ga-s"><span class="hm-dot">${hmIc('land')}</span>TQO</div><div class="hm-ga-l"><span>${esc(t('{n} min', { n: 30 }))}</span></div>
+      <div class="hm-ga-s"><span class="hm-dot">${hmIc('car')}</span>${esc(t('Taxi'))} · ${esc(t('Rental'))}</div><div class="hm-ga-l"></div><div class="hm-ga-s"><span class="hm-dot end">${hmIc('pin')}</span>${esc(t('Venue'))}</div></div>`],
+    ['itinerary', 'mytrip', 'Itinerary', `<div class="hm-it"><div class="hm-lbl">${esc(fmt(HM_EX.day2, { weekday: 'short', month: 'short', day: 'numeric' }))}</div>
+      ${[['16:30', 'Ceremony'], ['18:00', 'Dinner', 1], ['20:30', 'Dancing']].map(([h, l, on]) => `<div class="hm-it-r${on ? ' on' : ''}"><time>${esc(tm(h))}</time><i></i>${esc(t(l))}</div>`).join('')}<div class="hm-it-r nx"><time>${esc(wd(HM_EX.day3))}</time><i></i>${esc(t('Brunch'))}</div></div>`],
+    ['details', 'doc', 'Details', `<div class="hm-dt"><div class="hm-dt-q">${esc(t('Will you be there?'))}</div><div class="hm-dt-b"><span class="y">${esc(t('Yes'))}</span><span>${esc(t('No'))}</span></div>
+      <div class="hm-dt-ic"><span>${hmIc('shirt')}${esc(t('Attire'))}</span><span>${hmIc('kids')}${esc(t('Kids'))}</span><span>${hmIc('park')}${esc(t('Parking'))}</span></div></div>`]];
+  return C.map(([k, ic, label, vis]) => `<li class="hm-mc hm-mc-${k}"><div class="hm-vis" aria-hidden="true">${vis}</div><b class="hm-cap">${hmIc(ic)}${esc(t(label))}</b></li>`).join('');
+}
+const hmGetHTML = () => `<section class="hm-get" id="hm-get"><div class="hm-get-h"><h2>${t('What your guests get')}</h2><span class="hm-swipe" aria-hidden="true">${t('Swipe')} ${hmIc('next')}</span>
+  <span class="hm-arrows"><button type="button" class="hm-ar" data-hm-strip="-1" aria-label="${esc(t('Previous'))}">${hmIc('prev')}</button><button type="button" class="hm-ar" data-hm-strip="1" aria-label="${esc(t('Next'))}">${hmIc('next')}</button></span></div>
+  <ul class="hm-strip" data-hm-strip-list aria-label="${esc(t('What your guests get'))}">${hmCardsHTML()}</ul><div class="hm-dots" data-hm-dots></div></section>`;
+// the strip's page dots and arrows follow the scroll position; a dot or an arrow scrolls one screen of cards
+function wireHmStrip() {
+  const ul = $('[data-hm-strip-list]'); const dots = $('[data-hm-dots]'); if (!ul || !dots) return;
+  const pages = () => Math.max(1, Math.ceil((ul.scrollWidth - ul.clientWidth - 4) / ul.clientWidth) + 1);
+  const cur = () => { const max = ul.scrollWidth - ul.clientWidth; return max <= 4 ? 0 : Math.round(ul.scrollLeft / max * (pages() - 1)); };
+  const paint = () => {
+    const n = pages(); if (dots.children.length !== n) dots.innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" data-hm-dot="${i}" aria-label="${esc(t('Page {n} of {m}', { n: i + 1, m: n }))}"></button>`).join('') : '';
+    const c = cur(); [...dots.children].forEach((d, i) => { d.classList.toggle('on', i === c); d.setAttribute('aria-current', String(i === c)); });
+    const max = ul.scrollWidth - ul.clientWidth; $$('[data-hm-strip]').forEach(b => { b.disabled = +b.dataset.hmStrip < 0 ? ul.scrollLeft <= 4 : ul.scrollLeft >= max - 4; });
+  };
+  const to = (i) => { const n = pages(); const max = ul.scrollWidth - ul.clientWidth; ul.scrollTo({ left: n > 1 ? max * i / (n - 1) : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  ul.addEventListener('scroll', debounce(paint, 60), { passive: true });
+  dots.addEventListener('click', (e) => { const b = e.target.closest('[data-hm-dot]'); if (b) to(+b.dataset.hmDot); });
+  $$('[data-hm-strip]').forEach(b => b.addEventListener('click', () => to(Math.max(0, Math.min(pages() - 1, cur() + +b.dataset.hmStrip)))));
+  window.addEventListener('resize', debounce(() => { if (document.body.contains(ul)) paint(); }, 120));
+  paint();
+}
 const hmPhoto = (type) => type ? suPhoto(type) : 'img/types/trip.webp';
 // the dark top while the home is on screen (Safari's top edge and the status bar tint to the photo), the usual paper elsewhere
 function homeChrome() {
@@ -1706,13 +1800,12 @@ function renderLanding() {
       <div class="hm-types">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="hm-chip ${pick === type ? 'on' : ''}" aria-pressed="${pick === type}" data-hm-type="${esc(type)}"><img src="${suPhoto(type, true)}" alt="" width="44" height="44" decoding="async">${esc(t(label))}</button>`).join('')}</div>
       <div class="hm-next"><button type="button" class="btn primary big" data-hm-next ${pick ? '' : 'disabled'}>${t('Next')}</button></div>
       ${myPagesHTML()}
-      <section class="hm-get" id="hm-get"><h2>${t('What your guests get')}</h2>
-        <ul>${HM_GET.map(([k, l, d]) => `<li>${hmIc(k)}<b>${t(l)}</b><span>${t(d)}</span></li>`).join('')}</ul></section>
+      ${hmGetHTML()}
       <footer class="hm-foot"><span class="muted">${t('Free, no account needed.')}</span><a href="#examples">${t('Examples')}</a><a href="#planners">${t('For planners')}</a>
         <label class="hm-lang">${t('Language')} <select data-hm-lang>${LANGS.map(([k, n]) => `<option value="${k}" lang="${k}" ${k === LANG ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></footer>
     </div>
   </main>`;
-  wireLanding(); wireHomeHeader();
+  wireLanding(); wireHomeHeader(); wireHmStrip();
 }
 function wireHomeHeader() {
   $('#share-app')?.addEventListener('click', async () => { // share 1LinkTrip itself (installed home-screen app has no browser share icon)
@@ -2276,15 +2369,19 @@ function tripBarHTML(cfg) {
     <div class="field narrow"><label for="ep-guests">${t('Guests')}</label><input type="number" id="ep-guests" min="1" max="16" data-k="guests" value="${tr.guests}"></div>
   </div>`;
 }
+// the top pills: the arrival airport and its distance; the number of hotels / places in the list
+const travelPill = (cfg, air) => { const ap = cfg.venue && chosenAirport(cfg, air); return ap ? `${ccSvg('flight')}${esc(ap.iata)} · ${esc(fmtDist(ap.d, cfg.venue.cc))}` : ''; };
+function setPill(art, slot, html) { const p = art.querySelector(`[data-slot="${slot}"]`); if (!p) return; if (p.innerHTML !== html) p.innerHTML = html; p.hidden = !html; }
 function travelTabHTML(cfg, air) {
   const v = cfg.venue; const T = cfg.tools; const out = [];
   out.push(`<div class="ev-sec trip-sec">${tripBarHTML(cfg)}${T.travel ? modeBarHTML(cfg, air) : ''}${canAddTrip(cfg) ? `<div class="btns add-bk"><button type="button" class="btn primary" data-addbooking>+ ${t('Add a booking')}</button></div>` : ''}</div>`);
   const parts = { fly: '<div data-slot="flights" data-mode="fly"></div>', train: hasTrains(v, cfg) ? '<div data-slot="trains" data-mode="train"></div>' : '', rental: '<div data-slot="rental" data-mode="rental"></div>',
-    drive: `<div data-mode="drive"><h3 class="sub-h">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), `${t('Parking near the venue')} <small>Google Maps</small>`, 'row-link')}</div></div>`,
+    drive: `<div data-mode="drive"><h3 class="sub-h vh">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`,
     transit: `<div data-mode="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>` };
-  if (T.travel) out.push(sec('travel', t('Getting there'), modeOrder(cfg).map(k => parts[k]).join('\n')));
-  if (T.stay) out.push(sec('stay', t('Where to stay'), `${roomBlockHTML(cfg)}<div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>
-    <div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>`));
+  if (T.travel) out.push(secArt('travel', t('Getting there'), modeOrder(cfg).map(k => parts[k]).join('\n'), saRoute() + saPill('travel-pill', travelPill(cfg, air)), 'map'));
+  if (T.stay) out.push(secArt('stay', t('Where to stay'), `${roomBlockHTML(cfg)}
+    <div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>
+    <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`, saPhoto(cfg) + saPill('stay-pill'), 'photo'));
   if (T.travel || T.stay) out.push(`<div class="th-foot"><button type="button" class="btn sm th-show" data-th-show hidden></button></div>`);
   return out.join('');
 }
@@ -2303,7 +2400,7 @@ function nearbyTabHTML(cfg) {
   const T = cfg.tools; const out = [];
   if (T.nearby) out.push(sec('map', t('Map'), `<div class="map-off" data-slot="map-off"></div><div class="hotel-bar" data-slot="hotel"></div><div class="map-wrap"><div class="map" data-slot="map" role="region" aria-label="${t('Map of the venue and surroundings')}"></div><div class="map-key" data-slot="map-key"></div><div class="map-legend" data-slot="legend"></div></div>`));
   if (T.nearby) out.push(`<div class="ccb-wrap" data-slot="near-cc"><div class="map-cats" data-slot="map-cats" aria-hidden="true"></div></div>`); // city tabs, category chips, search + Filters: right under the map
-  if (T.nearby) out.push(sec('food', t('Places nearby'), `<div data-slot="food">${loading(t('places to eat'))}</div>`));
+  if (T.nearby) out.push(secArt('food', t('Places nearby'), `<div data-slot="food">${loading(t('places to eat'))}</div>`, saPlaces() + saPill('food-pill'), 'map'));
   if (T.tours) out.push(sec('tours', t('Things to do'), toursHTML(cfg)));
   return out.join('');
 }
@@ -2612,6 +2709,7 @@ function wireEvent(cfg, art, seq, air, opts) {
     if (ap) $$('[data-ap-sel]', art).forEach(s => { if (s.value !== ap.iata) s.value = ap.iata; });
     if (slot('tour-links')) slot('tour-links').innerHTML = tourLinks(cfg);
     if (art._osm && slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(art._osm, art));
+    setPill(art, 'travel-pill', travelPill(cfg, air));
     art._th && art._th();
     $$('[data-k]', art).forEach(i => { const tr = tripDates(cfg); if (document.activeElement !== i && tr[i.dataset.k] != null) i.value = tr[i.dataset.k]; });
     art._pack && art._pack();
@@ -2705,6 +2803,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       if (!alive()) return; art._osm = d; art._useSrc(d.src === 'google' ? 'google' : 'osm');
       const at = art.querySelector('.ev-foot [data-slot="attrib"]'); if (at && d.snapshot && !art.querySelector('.ev-foot [data-slot="snap"]')) at.insertAdjacentHTML('beforebegin', `<p data-slot="snap">${esc(t('Nearby places as mapped on {d}', { d: /^\d{4}-\d{2}-\d{2}$/.test(d.snapshot) ? fmt(d.snapshot, { month: 'short', day: 'numeric', year: 'numeric' }) : d.snapshot }))}</p>`);
       if (slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(d, art));
+      setPill(art, 'stay-pill', d.hotels && d.hotels.length ? `${ccSvg('hotels')}${esc(t('{n} hotels', { n: Math.min(30, d.hotels.length) }))}` : '');
       if (slot('sights')) slot('sights').innerHTML = sightsHTML(cfg, withArt(d, art));
       if (slot('transit')) slot('transit').innerHTML = transitHTML(cfg, d);
       if (slot('access-wrap')) { slot('access-wrap').innerHTML = accessHTML(cfg, d); art._cx && art._cx(); }
@@ -5114,12 +5213,13 @@ function placesHTML(cfg, data, art) {
   const rated = all.some(p => p.g && p.g.rating);
   const list = filterPlaces(cfg, all, f); const now = venueNow(cfg); const active = pfActive(f) + (f.q ? 1 : 0);
   return `<p class="pf-count muted small" role="status" aria-live="polite">${esc(list.length === 1 ? t('1 place') : t('{n} places', { n: list.length }))}${active ? ` · <button type="button" class="link" data-pf-clear>${t('Clear filters')}</button>` : ''}</p>
-  ${list.length ? `<ul class="plist rich places">${list.slice(0, art._pfMore ? 80 : 12).map(p => { const o = ohOpenAt(p.hours, now); const dl = DIETS.filter(([k]) => hasDiet(p, k)).map(([, l]) => t(l));
-    return `<li><button type="button" class="place-row" data-place="${esc(placeKey(p))}">${ccIcon(OSM_CC[p.cat] || '')}<div><b>${esc(p.name)}</b>${p.g && p.g.rating ? `<span class="rt">${gRatingHTML(p.g)}</span>` : ''}<span>${esc([t(PLACE_ONE[p.cat] || ''), cuisineList(p).slice(0, 2).map(cuisineLabel).join(', '), placePrice(p)].filter(Boolean).join(' · '))}</span>${dl.length || o != null ? `<span class="tags">${o === true ? `<em class="open">${t('Open now')}</em>` : o === false ? `<em class="closed">${t('Closed now')}</em>` : ''}${dl.map(x => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div><span class="dist">${esc(fmtDist(p.d, v.cc))}<small>${walkTxt(p.d)}</small></span></button></li>`; }).join('')}
-    ${list.length > 12 && !art._pfMore ? `<li class="more-li"><button type="button" class="btn sm" data-pf-more>${t('Show {n} more', { n: Math.min(80, list.length) - 12 })}</button></li>` : ''}</ul>`
+  ${list.length ? `<ul class="plist rich places pcards">${list.slice(0, art._pfMore ? 80 : 12).map(p => { const o = ohOpenAt(p.hours, now); const dl = DIETS.filter(([k]) => hasDiet(p, k)).map(([, l]) => t(l));
+    return `<li><button type="button" class="place-row" data-place="${esc(placeKey(p))}">${cardImHTML(OSM_CC[p.cat] || 'pin', photoOf(p))}${ccIcon(OSM_CC[p.cat] || '')}<div><b>${esc(p.name)}</b>${p.g && p.g.rating ? `<span class="rt">${gRatingHTML(p.g)}</span>` : ''}<span>${esc([t(PLACE_ONE[p.cat] || ''), cuisineList(p).slice(0, 2).map(cuisineLabel).join(', '), placePrice(p)].filter(Boolean).join(' · '))}</span>${dl.length || o != null ? `<span class="tags">${o === true ? `<em class="open">${t('Open now')}</em>` : o === false ? `<em class="closed">${t('Closed now')}</em>` : ''}${dl.map(x => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div><span class="dist">${esc(fmtDist(p.d, v.cc))}<small>${walkTxt(p.d)}</small></span></button></li>`; }).join('')}
+    ${list.length > 12 && !art._pfMore ? `<li class="more-li"><button type="button" class="btn sm" data-pf-more>${t('Show {n} more', { n: Math.min(80, list.length) - 12 })}</button></li>` : ''}</ul>${photoCredits(list.slice(0, art._pfMore ? 80 : 12))}`
     : `<p class="muted">${t('Nothing matches these filters.')} <button type="button" class="link" data-pf-clear>${t('Clear filters')}</button></p>`}
   ${rated ? `<p class="muted small g-attr">${t('Ratings from Google')}</p>` : ''}`;
 }
+const foodPill = (art, n) => setPill(art, 'food-pill', n ? `${ccSvg('pin')}${esc(n === 1 ? t('1 place') : t('{n} places', { n }))}` : '');
 function placeCardHTML(cfg, p) {
   const v = cfg.venue; const now = venueNow(cfg); const o = ohOpenAt(p.hours, now); const tr = tripDates(cfg);
   const dl = DIETS.filter(([k]) => hasDiet(p, k)).map(([k, l]) => `<em>${esc(t(l))}${p.diet[k] === 'only' ? ' ' + esc(t('only')) : p.diet[k] === 'limited' ? ' ' + esc(t('(some dishes)')) : ''}</em>`);
@@ -5156,7 +5256,7 @@ function wirePlaces(cfg, art, data, setMarkers, center) {
   // the bar above the map (or above the list when the page has no map slot)
   const bar = art.querySelector('[data-slot="near-cc"]'); let box = bar && bar.querySelector('[data-ccb="near"]');
   if (bar && !box) { bar.insertAdjacentHTML('beforeend', ccShell('near', `<div class="gp-search ccb-q"><input type="search" data-pf-q placeholder="${esc(t('Search by name'))}" aria-label="${esc(t('Search by name'))}" autocomplete="off" enterkeyhint="search"></div>`)); box = bar.querySelector('[data-ccb="near"]'); }
-  const render = () => { if (ac.signal.aborted) return; s.innerHTML = placesHTML(cfg, data, art); if (box) placesBar(cfg, data, art, box); if (setMarkers) setMarkers(filterPlaces(cfg, all, placeFilters(cfg, art)).slice(0, 60)); gLoad(); };
+  const render = () => { if (ac.signal.aborted) return; s.innerHTML = placesHTML(cfg, data, art); foodPill(art, filterPlaces(cfg, all, placeFilters(cfg, art)).length); if (box) placesBar(cfg, data, art, box); if (setMarkers) setMarkers(filterPlaces(cfg, all, placeFilters(cfg, art)).slice(0, 60)); gLoad(); };
   art._openPlace = (key) => {
     const p = byKey.get(key); if (!p) return;
     let d = $('#placedlg'); if (!d) { d = document.createElement('dialog'); d.id = 'placedlg'; d.className = 'sheet place-sheet'; document.body.appendChild(d); d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); }
@@ -5223,11 +5323,11 @@ async function gFetch(url, body, mask) {
 }
 // ratings for one category around the venue → [{gid, name, lat, lon, rating, count, price, url}]
 function gNearby(v, cat) {
-  const key = `gp2:${osmKey(v.lat, v.lon)}:${cat}`; const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
+  const key = `gp3:${osmKey(v.lat, v.lon)}:${cat}`; const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
   if (memo.has(key)) return memo.get(key);
   const p = gFetch('https://places.googleapis.com/v1/places:searchNearby', { includedTypes: G_TYPES[cat], maxResultCount: 20, rankPreference: 'DISTANCE', locationRestriction: { circle: { center: { latitude: v.lat, longitude: v.lon }, radius: 1000 } } },
-    'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri')
-    .then(j => { const d = (j.places || []).map(x => ({ gid: x.id, name: x.displayName && x.displayName.text || '', lat: x.location && x.location.latitude, lon: x.location && x.location.longitude, rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', url: x.googleMapsUri || '' })); LS.set(key, { t: Date.now(), d }); return d; });
+    'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.photos')
+    .then(j => { const d = (j.places || []).map(x => ({ gid: x.id, name: x.displayName && x.displayName.text || '', lat: x.location && x.location.latitude, lon: x.location && x.location.longitude, rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', url: x.googleMapsUri || '', ...gPhoto1(x) })); LS.set(key, { t: Date.now(), d }); return d; });
   memo.set(key, p); p.catch(() => memo.delete(key)); return p;
 }
 // attach Google data to matching OSM places (same name nearby)
@@ -5253,6 +5353,11 @@ function gDetails(p) {
   });
 }
 const gPhotoURL = (name) => `https://places.googleapis.com/v1/${name}/media?maxWidthPx=800&key=${enc(GKEY)}`;
+// list cards (Dylan 12/22, option C): the place's own first Google photo, small; its author is credited under the list.
+// The list searches already ask for ratings, so adding photos to their field mask costs nothing more; each photo shown is
+// one Place Photo request, and the images load lazily (only cards scrolled near the screen).
+const gPhoto1 = (x) => { const ph = x && x.photos && x.photos[0]; return ph && ph.name ? { photo: ph.name, photoBy: (ph.authorAttributions && ph.authorAttributions[0] && ph.authorAttributions[0].displayName) || '' } : {}; };
+const gThumbURL = (name) => GKEY && name && !gpBroken ? gPhotoURL(name).replace('maxWidthPx=800', 'maxWidthPx=400') : '';
 const gStars = (r) => `<span class="stars" aria-label="${esc(t('{r} out of 5 stars', { r: nfix(r, 1) }))}">★ ${nfix(r, 1)}</span>`;
 const gRatingHTML = (g) => g && g.rating ? `${gStars(g.rating)}${g.count ? ` <small>(${g.count.toLocaleString(LOCALES[LANG] || 'en-US')})</small>` : ''}` : '';
 
@@ -5897,18 +6002,18 @@ const GP_FOOD = new Set(['restaurants', 'cafes', 'bars']);
 const GP_CUISINES = ['american', 'barbecue', 'brazilian', 'breakfast', 'brunch', 'chinese', 'french', 'greek', 'hamburger', 'indian', 'indonesian', 'italian', 'japanese', 'korean', 'lebanese', 'mediterranean', 'mexican', 'middle_eastern', 'pizza', 'ramen', 'seafood', 'spanish', 'steak_house', 'sushi', 'thai', 'turkish', 'vegan', 'vegetarian', 'vietnamese'];
 const gpCuisineType = (c) => c === 'steak_house' ? 'steak_house' : c + '_restaurant';
 const GP_DIETS = [['vegetarian', 'Vegetarian', 'vegetarian'], ['vegan', 'Vegan', 'vegan'], ['gluten_free', 'Gluten-free', 'gluten free'], ['halal', 'Halal', 'halal'], ['kosher', 'Kosher', 'kosher']];
-const GP_LIST_MASK = 'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.priceLevel,places.primaryType,places.primaryTypeDisplayName,places.types,places.currentOpeningHours.openNow,places.shortFormattedAddress';
+const GP_LIST_MASK = 'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.priceLevel,places.primaryType,places.primaryTypeDisplayName,places.types,places.currentOpeningHours.openNow,places.shortFormattedAddress,places.photos';
 // business websites from Google often carry the owner's utm_ tags; guests get the plain address (no tracking params on outbound links)
 const cleanWeb = (u) => { if (!u) return ''; try { const x = new URL(u); [...x.searchParams.keys()].filter(k => /^(utm_|gclid$|fbclid$|msclkid$|mc_)/i.test(k)).forEach(k => x.searchParams.delete(k)); return x.href; } catch { return u; } };
 const GP_CARD_MASK = 'id,displayName,location,formattedAddress,rating,userRatingCount,priceLevel,primaryTypeDisplayName,regularOpeningHours.weekdayDescriptions,currentOpeningHours.openNow,websiteUri,nationalPhoneNumber,internationalPhoneNumber,googleMapsUri,photos,servesVegetarianFood,reservable,types,primaryType';
 let gpBroken = false; // set when the Places API refuses (quota, key): pages fall back to OpenStreetMap
 const gpRow = (x, v) => ({ id: x.id, name: (x.displayName && x.displayName.text) || '', lat: x.location && x.location.latitude, lon: x.location && x.location.longitude,
   rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', type: (x.primaryTypeDisplayName && x.primaryTypeDisplayName.text) || '', ptype: x.primaryType || '', types: x.types || [],
-  open: x.currentOpeningHours ? !!x.currentOpeningHours.openNow : null, addr: x.shortFormattedAddress || x.formattedAddress || '',
+  open: x.currentOpeningHours ? !!x.currentOpeningHours.openNow : null, addr: x.shortFormattedAddress || x.formattedAddress || '', ...gPhoto1(x),
   d: x.location ? distM(v.lat, v.lon, x.location.latitude, x.location.longitude) : 0 });
 function gpQueryKey(f) { if (f.q) return `q:${f.q.toLowerCase()}:${f.diet}`; return f.diet ? `diet:${f.cat}:${f.diet}` : f.cuisine && f.cat === 'restaurants' ? `cuisine:${f.cuisine}` : `cat:${f.cat}`; }
 function gpSearch(cfg, f, center) {
-  const v = center || cfg.venue; const qk = gpQueryKey(f); const key = `gq3:${osmKey(v.lat, v.lon)}${v.r ? ':r' + v.r : ''}:${qk}`;
+  const v = center || cfg.venue; const qk = gpQueryKey(f); const key = `gq4:${osmKey(v.lat, v.lon)}${v.r ? ':r' + v.r : ''}:${qk}`;
   const c = LS.get(key); if (c && (Date.now() - c.t < G_TTL || navigator.onLine === false)) return Promise.resolve(c.d);
   if (memo.has(key)) return memo.get(key);
   const cat = GP_CATS.find(x => x[0] === f.cat) || GP_CATS[0]; const rad = v.r || cat[3]; const circle = { center: { latitude: v.lat, longitude: v.lon }, radius: rad };
@@ -6006,7 +6111,7 @@ function gpHTML(cfg, art, rows) {
   return `${none ? `<p class="muted gp-none">${t('Pick a category or search for a place.')}</p>` : rows == null ? `<div class="skel" role="status"><span></span><span></span><em>${t('Loading places…')}</em></div>` : `
   ${f.q ? `<p class="gp-q"><span>${esc(t('Results for “{q}”', { q: f.q }))}</span> <button type="button" class="link" data-gp-q-clear>${t('Clear search')}</button></p>` : ''}
   <p class="pf-count muted small" role="status" aria-live="polite">${esc(list.length === 1 ? t('1 place') : t('{n} places', { n: list.length }))}${active ? ` · <button type="button" class="link" data-gp-clear>${t('Clear filters')}</button>` : ''}</p>
-  ${list.length ? `<ul class="plist rich places">${list.map(r => `<li class="has-star"><button type="button" class="place-row" data-gplace="${esc(r.id)}">${ccIcon(gpRowCat(f, r))}<div><b>${esc(r.name)}</b>${r.rating ? `<span class="rt">${gRatingHTML(r)}</span>` : ''}<span>${esc([r.type, priceSym(cfg, r.price)].filter(Boolean).join(' · '))}</span>${gpRowCat(f, r) === 'hotels' && myHotelOf(cfg, { ref: r.id, name: r.name, lat: r.lat, lon: r.lon }) ? `<span class="tags"><em class="hs-tag"><img src="${HOTEL_PIN}" alt="">${t('Your hotel')}</em></span>` : r.open != null ? `<span class="tags">${r.open ? `<em class="open">${t('Open now')}</em>` : `<em class="closed">${t('Closed now')}</em>`}</span>` : ''}</div><span class="dist">${esc(fmtDist(r.d, v.cc))}<small>${r.d < 2500 ? walkTxt(r.d) : art._fromHotel ? t('from your hotel') : t('from the venue')}</small></span></button>${starBtnHTML(cfg, r.id, r.name)}</li>`).join('')}</ul>`
+  ${list.length ? `<ul class="plist rich places pcards">${list.map(r => `<li class="has-star"><button type="button" class="place-row" data-gplace="${esc(r.id)}">${cardImHTML(gpRowCat(f, r) || 'pin', r.photo)}${ccIcon(gpRowCat(f, r))}<div><b>${esc(r.name)}</b>${r.rating ? `<span class="rt">${gRatingHTML(r)}</span>` : ''}<span>${esc([r.type, priceSym(cfg, r.price)].filter(Boolean).join(' · '))}</span>${gpRowCat(f, r) === 'hotels' && myHotelOf(cfg, { ref: r.id, name: r.name, lat: r.lat, lon: r.lon }) ? `<span class="tags"><em class="hs-tag"><img src="${HOTEL_PIN}" alt="">${t('Your hotel')}</em></span>` : r.open != null ? `<span class="tags">${r.open ? `<em class="open">${t('Open now')}</em>` : `<em class="closed">${t('Closed now')}</em>`}</span>` : ''}</div><span class="dist">${esc(fmtDist(r.d, v.cc))}<small>${r.d < 2500 ? walkTxt(r.d) : art._fromHotel ? t('from your hotel') : t('from the venue')}</small></span></button>${starBtnHTML(cfg, r.id, r.name)}</li>`).join('')}</ul>${photoCredits(list)}`
     : navigator.onLine === false ? `<p class="muted off-msg"><b>${t('Offline')}</b> · ${t('Searching places needs a connection. Your saved spots are in My trip.')}</p>` : `<p class="muted">${t('Nothing matches these filters.')} ${active ? `<button type="button" class="link" data-gp-clear>${t('Clear filters')}</button>` : ''}</p>`}
   <p class="muted small g-attr">${t('Places and ratings from Google')}</p>`}`;
 }
@@ -6073,7 +6178,7 @@ function wireGPlaces(cfg, art, mapCtl, onFail) {
       filt: ccFiltersBtn(gpActive(f), !f.cat && !f.q),
       pills: gpPills(cfg, f), sheet: gpSheetHTML(cfg, f, n) });
   };
-  const render = () => { bodyEl.innerHTML = gpHTML(cfg, art, rows); renderBar(); try { pins(); } catch (e) { console.warn(e); } }; // a marker problem never empties the list
+  const render = () => { bodyEl.innerHTML = gpHTML(cfg, art, rows); renderBar(); foodPill(art, rows && (art._gp.cat || art._gp.q) ? gpFilter(rows, art._gp).length : null); try { pins(); } catch (e) { console.warn(e); } }; // a marker problem never empties the list
   const load = () => {
     const my = ++seq; save(false); if (!art._gp.cat && !art._gp.q) { rows = []; render(); return; } // no category picked: just the map and the search box
     rows = null; render();
@@ -6352,10 +6457,10 @@ function wireCollapse(cfg, art) {
       } else {
         let ctl = u.el.previousElementSibling && u.el.previousElementSibling.classList.contains('cx-part') ? u.el.previousElementSibling : null;
         if (!ctl) {
-          u.el.insertAdjacentHTML('beforebegin', `<div class="cx cx-part"><button type="button" class="cx-h" data-cx-tog="${esc(u.id)}"><b class="cx-t">${esc(u.title)}</b><i class="cx-chev" aria-hidden="true"></i></button><span class="cx-sum" data-cx-sum></span></div>`);
+          u.el.insertAdjacentHTML('beforebegin', `<div class="cx cx-part"><span class="cx-ib" aria-hidden="true">${ccSvg({ 'm-fly': 'flight', 'm-train': 'train', 'm-rental': 'car' }[u.id] || 'transport')}</span><button type="button" class="cx-h" data-cx-tog="${esc(u.id)}"><b class="cx-t">${esc(u.title)}</b><i class="cx-chev" aria-hidden="true"></i></button><span class="cx-sum" data-cx-sum></span></div>`);
           ctl = u.el.previousElementSibling;
         }
-        tog = ctl.querySelector('[data-cx-tog]'); ctl.querySelector('[data-cx-sum]').textContent = col ? booked[u.id] || '' : '';
+        tog = ctl.querySelector('[data-cx-tog]'); ctl.querySelector('[data-cx-sum]').textContent = col ? booked[u.id] || '' : ''; ctl.classList.toggle('cx-done', col && !!booked[u.id]);
       }
       tog.setAttribute('aria-expanded', String(!col)); u.el.classList.toggle('cx-col', col);
     });
@@ -7361,16 +7466,16 @@ function gGeocode(q) {
   memo.set(key, p); p.catch(() => memo.delete(key)); return p;
 }
 // hotels, sights and stations near a point, in the shape osmNearby returns (no restaurants: the Google list covers food)
-const GN_MASK = 'places.id,places.displayName,places.location,places.types,places.accessibilityOptions,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri';
+const GN_MASK = 'places.id,places.displayName,places.location,places.types,places.accessibilityOptions,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.photos';
 const GN_SIGHT = [['museum', 'museum'], ['art_gallery', 'gallery'], ['zoo', 'zoo'], ['aquarium', 'aquarium'], ['amusement_park', 'theme park']];
 function gNearbyAll(lat, lon) {
-  const key = 'gn2:' + osmKey(lat, lon); // gn2: + price level const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
+  const key = 'gn3:' + osmKey(lat, lon); // gn3: + photos const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
   if (memo.has(key)) return memo.get(key);
   const q = (types, radius, near) => gFetch('https://places.googleapis.com/v1/places:searchNearby', { includedTypes: types, maxResultCount: 20, ...(near ? { rankPreference: 'DISTANCE' } : {}), locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius } } }, GN_MASK)
     .then(j => (j.places || []).filter(x => x.location && x.displayName && x.displayName.text).map(x => {
       const la = x.location.latitude, lo = x.location.longitude, name = x.displayName.text, ac = x.accessibilityOptions || {};
       return { name, lat: la, lon: lo, d: distM(lat, lon, la, lo), types: x.types || [], website: '', street: '', city: '', wheelchair: ac.wheelchairAccessibleEntrance ? 'yes' : '',
-        g: { gid: x.id, name, lat: la, lon: lo, rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', url: x.googleMapsUri || '' } };
+        g: { gid: x.id, name, lat: la, lon: lo, rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', url: x.googleMapsUri || '', ...gPhoto1(x) } };
     }));
   const dedupe = (arr, n) => { const seen = new Set(); return arr.filter(x => { const k = x.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); };
   const has = (x, ty) => x.types.includes(ty);

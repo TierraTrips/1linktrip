@@ -2467,3 +2467,134 @@ a.vbar-note { text-decoration: none; }
   .builder[data-set="1"] .pf-menu { right: 14px; }
   .builder[data-set="1"] .b-set, .builder[data-set="1"] .b-preview { grid-row: 2; }
 }
+
+/* ===== Option C (Dylan 12/22): Getting there, Where to stay, Places nearby, Things to do shown instead of described =====
+   A drawn map or the event's photo behind the section title (one real fact in a pill), picture cards for places (the place's
+   own Google photo, else a tile in its category color: never a stock photo for a real place), icon tiles for links. */
+.ev-sec.has-art { position: relative; overflow: hidden; }
+.sec-art { position: relative; height: 128px; margin: -20px -18px 0; overflow: hidden; background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.sec-art > .sa-map, .sec-art > .sa-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.sec-art.sa-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,30,33,.05) 25%, rgba(8,30,33,.6)); }
+.ev.dark .sec-art.sa-map > svg { filter: brightness(.62) saturate(.85); }
+.sa-pill { position: absolute; z-index: 2; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.94);
+  color: #0F4A50; font: 700 12.5px/1 var(--sans); box-shadow: 0 2px 10px rgba(0,0,0,.18); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.sa-pill[hidden] { display: none; }
+.sa-pill svg { width: 15px; height: 15px; color: #0B7A75; flex: none; }
+.sa-photo .sa-pill { background: rgba(10,32,36,.6); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: none; }
+.sa-photo .sa-pill svg { color: #fff; }
+/* the title sits on the picture's bottom edge: a white label on a map, white text on a photo */
+.ev-sec.has-art:not(.cx-col) > .sec-h { position: relative; z-index: 2; margin-top: -54px; margin-bottom: 18px; min-height: 42px; }
+.ev-sec.has-art:not(.cx-col) > .sec-h .cx-tt, .ev-sec.has-art:not(.cx-col) > .sec-h > :not(button):not(.th-hide) { background: var(--card); padding: 6px 12px 7px; border-radius: 12px; box-shadow: 0 4px 14px -6px rgba(8,30,33,.4); flex: 0 1 auto; }
+.ev-sec.has-art:not(.cx-col) > .sec-h::before { display: none; }
+.ev-sec.has-art:not(.cx-col) > .sec-h .cx-h { gap: 8px; }
+.ev-sec.has-art:not(.cx-col) > .sec-h .cx-h::after { content: ''; flex: 1 1 auto; order: 1; }
+.ev-sec.has-art:not(.cx-col) > .sec-h .cx-chev { order: 2; background: var(--card); border-radius: 50%; width: 36px; height: 36px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.ev-sec.has-art:not(.cx-col) > .sec-h .th-hide { background: var(--card); border-radius: 999px; min-height: 36px; padding: 0 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+#sec-stay:not(.cx-col) > .sec-h .cx-tt { background: none; box-shadow: none; padding: 0 2px; color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
+
+/* icon tiles: a link (or a fact) as an icon, a one-line label and the site under it */
+.row-link.tile, .tile { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--chip); text-decoration: none; color: var(--ink); min-width: 0; }
+.tile .tl-ib { flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--card); display: grid; place-items: center; color: var(--accent); }
+.tile .tl-ib svg { width: 19px; height: 19px; }
+.tile .tl-tx { display: grid; gap: 3px; min-width: 0; }
+.tile .tl-tx b { font: 700 .88rem/1.15 var(--sans); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.tile .tl-tx small { font: 600 .64rem/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.off { opacity: .62; } .tile.off .tl-ib { color: var(--muted); }
+.tiles2 { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles3 .row-link.tile { flex-direction: column; align-items: flex-start; gap: 8px; padding: 11px 10px; }
+.tiles3 .tile .tl-tx small { white-space: normal; line-height: 1.2; }
+[data-slot="stay-links"] { margin-top: 14px; }
+[data-slot="stay-links"] .add-trip { margin-top: 2px; }
+@media (max-width: 359px) { .tiles2 { grid-template-columns: 1fr; } }
+
+/* Getting there: Parking and Transit side by side as tiles; a part already booked is a tile with a check */
+#sec-travel > .sec-b { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+#sec-travel > .sec-b > * { grid-column: 1 / -1; min-width: 0; }
+#sec-travel > .sec-b > [data-mode="drive"]:not([hidden]) { margin-top: 14px; }
+#sec-travel > .sec-b > [data-mode="drive"]:not([hidden]):has(+ [data-mode="transit"]:not([hidden]) .tt-none), #sec-travel > .sec-b > [data-mode="transit"]:not([hidden]):has(.tt-none) + [data-mode="drive"]:not([hidden]) { grid-column: span 1; }
+#sec-travel > .sec-b > [data-mode="transit"]:has(.tt-none):not([hidden]) { grid-column: span 1; margin-top: 14px; }
+#sec-travel > .sec-b > [data-mode="transit"]:has(.tt-none) > .sub-h { display: none; }
+#sec-travel [data-mode="drive"] .row-links { display: block; }
+#sec-travel [data-mode="drive"] .row-link.tile, #sec-travel .tt-none { height: 100%; min-height: 60px; }
+.cx-part { gap: 0 10px; }
+.cx-part .cx-ib { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--chip); color: var(--accent); display: grid; place-items: center; }
+.cx-part .cx-ib svg { width: 19px; height: 19px; }
+.cx-part .cx-h { flex: 1 1 0; }
+.cx-part .cx-sum { padding-left: 46px; }
+.cx-part.cx-done { position: relative; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 5%, var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 16%, var(--line)); }
+.cx-part.cx-done .cx-ib { background: var(--accent); color: var(--on-accent, #fff); }
+.cx-part.cx-done .cx-t { font-size: 1.02rem; }
+.cx-part.cx-done .cx-sum { color: var(--muted); font-size: .84rem; font-weight: 600; padding-left: 46px; margin-top: -4px; }
+.cx-part.cx-done .cx-ib::after { content: '✓'; position: absolute; left: 36px; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: #1E8A4C; color: #fff; font: 800 11px/18px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--card); }
+.cx-part:not(.cx-done) + [data-mode] > .sub-h:first-child, .cx-part + [data-mode] > :first-child.sub-h { margin-top: 6px; }
+
+/* a card's picture: the photo over a tile in the category color (the tile shows when there is no photo) */
+.cim { position: relative; display: block; overflow: hidden; border-radius: 14px; background: color-mix(in srgb, var(--cc, #5C6370) 16%, var(--card)); color: var(--cc, #5C6370); }
+.cim > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.cim-t { position: absolute; inset: 0; display: grid; place-items: center; }
+.cim-t svg { width: 34%; max-width: 46px; height: auto; aspect-ratio: 1; color: var(--cc, #5C6370); opacity: .55; }
+.cim.has-ph .cim-t { display: none; }
+.ev.dark .cim { background: color-mix(in srgb, var(--cc, #5C6370) 30%, var(--card)); }
+
+/* Where to stay: a card per hotel, picture on the left with the distance on it */
+.plist.hcards { display: grid; gap: 10px; }
+.plist.hcards > li.hcard { position: relative; display: grid; grid-template-columns: 92px 1fr; column-gap: 12px; padding: 10px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--chip) 55%, var(--card)); align-items: start; min-height: 112px; }
+.plist.hcards > li.hcard.more { display: none; }
+.plist.hcards > li.more-li { padding: 2px 0 0; }
+.hcard > .cim { grid-column: 1; grid-row: 1; width: 92px; height: 92px; }
+.hcard > div { grid-column: 2; grid-row: 1; min-width: 0; }
+.hcard > div > b { font-size: 1rem; line-height: 1.2; }
+.hcard > div > span { display: block; margin-top: 2px; }
+.hcard > .dist { position: absolute; left: 15px; top: 66px; width: 82px; box-sizing: border-box; z-index: 1; padding: 4px 4px 3px; border-radius: 9px; background: rgba(10,32,36,.72); color: #fff; text-align: center;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: .78rem; line-height: 1.1; }
+.hcard > .dist small { color: rgba(255,255,255,.85); font-size: .64rem; }
+.hcard .mini { margin-top: 8px; }
+@media (min-width: 760px) { .plist.hcards { grid-template-columns: 1fr 1fr; } .plist.hcards > li.more-li { grid-column: 1 / -1; } }
+
+/* Places nearby: a grid of picture cards; open / closed and the star on the picture, the walk under it */
+.plist.places.pcards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+.plist.places.pcards > li { position: relative; display: block; padding: 0; border: 0; min-width: 0; container-type: inline-size; }
+.plist.places.pcards > li.more-li { grid-column: 1 / -1; container-type: normal; }
+.pcards .place-row { position: relative; display: flex; flex-direction: column; gap: 0; padding: 0; height: 100%; }
+.pcards .place-row > .cim { width: 100%; aspect-ratio: 16 / 11; flex: none; }
+.pcards .place-row > .cim:not(.has-ph) .cim-t svg { width: 30%; }
+.pcards .place-row > .cci { position: absolute; left: 7px; top: 7px; margin: 0; width: 26px; height: 26px; box-shadow: 0 0 0 2px #fff; }
+.pcards .place-row > .cci svg { width: 15px; height: 15px; }
+.pcards .place-row > div { padding: 7px 2px 0; gap: 1px; }
+.pcards .place-row > div > b { font-size: .95rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pcards .place-row > div > span { font-size: .8rem; }
+.pcards .place-row .rt small { font-size: .74rem; }
+.pcards .place-row .tags { margin-top: 3px; }
+.pcards .place-row > .dist { position: absolute; left: 6px; top: calc(100cqw * 11 / 16 - 30px); flex-direction: row; align-items: baseline; gap: 4px; padding: 5px 8px; border-radius: 999px; background: rgba(10,32,36,.72); color: #fff;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: .74rem; line-height: 1; max-width: calc(100% - 12px); white-space: nowrap; overflow: hidden; }
+.pcards .place-row > .dist small { color: rgba(255,255,255,.85); font-size: .66rem; }
+.pcards > li.has-star { display: block; }
+.pcards > li.has-star .star-b { position: absolute; right: 6px; top: 6px; width: 34px; height: 34px; background: rgba(255,255,255,.94); color: #0F4A50; font-size: 1.1rem; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.pcards > li.has-star .star-b.on { color: #E8A100; }
+@media (min-width: 560px) { .plist.places.pcards { grid-template-columns: repeat(3, 1fr); } }
+
+/* Things to do: picture cards in a mosaic, the name, rating and distance on the picture; Details / Website under it */
+.plist.scards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; grid-auto-flow: dense; }
+.plist.scards > li.scard { display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 0; gap: 6px; min-width: 0; }
+.plist.scards > li.scard.more { display: none; }
+.plist.scards > li.more-li { grid-column: 1 / -1; padding: 0; }
+.plist.scards > li.scard:first-child { grid-row: span 2; }
+.sc-pic { all: unset; box-sizing: border-box; display: block; cursor: pointer; flex: 1 1 auto; min-height: 120px; }
+.sc-pic > .cim { height: 100%; min-height: 120px; }
+.sc-pic > .cim::after { content: ''; position: absolute; inset: 35% 0 0 0; background: linear-gradient(180deg, transparent, rgba(8,30,33,.74)); }
+.sc-cap { position: absolute; left: 10px; right: 8px; bottom: 9px; z-index: 2; color: #fff; display: grid; gap: 4px; }
+.sc-cap strong { font: 600 1.02rem/1.08 var(--display, var(--brand, Georgia, serif)); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sc-cap small { font: 700 .72rem/1 var(--sans); opacity: .95; }
+.sc-cap i { font-style: normal; color: #F2B529; }
+.scard > div > .mini { margin-top: 0; }
+.scard > div > .mini .mini-b { padding: .28em .65em; }
+@media (min-width: 560px) { .plist.scards { grid-template-columns: repeat(3, 1fr); } }
+.plist .scard .sc-cap, .plist .scard .sc-cap small { color: #fff; }
+.g-attr.ph-by { font-size: .72rem; line-height: 1.35; }
+/* a sight without a photo: a solid tile in its category color, the icon in the corner, the text on it */
+.sc-pic > .cim:not(.has-ph) { background: color-mix(in srgb, var(--cc, #0B7A8A) 82%, #0A2024); }
+.sc-pic > .cim:not(.has-ph)::after { display: none; }
+.sc-pic > .cim:not(.has-ph) .cim-t { place-items: start; padding: 10px; }
+.sc-pic > .cim:not(.has-ph) .cim-t svg { width: 26px; color: #fff; opacity: .9; }
+.pcards .place-row > div { align-content: start; } .pcards .place-row .tags { align-self: start; }
