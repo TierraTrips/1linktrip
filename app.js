@@ -1417,12 +1417,52 @@ const thKey = (cfg) => 'thide:' + syncKey(cfg);
 const TH_SEL = { stay: '#sec-stay', airlines: '.airline-pick', counters: '.th-counters', hotels: '.th-hotels' };
 const thHideBtn = (id, what) => `<button type="button" class="th-hide" data-th-hide="${id}" aria-label="${esc(t('Hide') + ': ' + what)}">${t('Hide')}</button>`;
 const thHead = (id, h, what) => `<div class="th-row">${h}${thHideBtn(id, what)}</div>`;
+// The guest's flight on a real map (Dylan 12/23: "it can't be random/fake"): OpenStreetMap tiles (the ones the page's maps
+// already use), the great circle from their From airport to the arrival airport, both ends labelled. Only when From is a
+// known airport (its real coordinates); nothing otherwise. Drawn in a 640×280 frame that scales with the column; Mercator
+// at a fractional zoom fitted to the route, longitudes unwrapped so New York → Tokyo crosses the date line in one piece.
+// A short hop's near-straight line gets a slight lift so it reads as a flight; its two ends stay exact.
+const FM_W = 640, FM_H = 280, FM_PX = 92, FM_PY = 62;
+function flightMapHTML(oa, ap) {
+  if (!oa || !ap || ap.lat == null || ap.lon == null || oa[0] === ap.iata) return '';
+  const r = Math.PI / 180, vec = (la, lo) => [Math.cos(la * r) * Math.cos(lo * r), Math.cos(la * r) * Math.sin(lo * r), Math.sin(la * r)];
+  const A = vec(+oa[4], +oa[5]), B = vec(+ap.lat, +ap.lon); const d = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])));
+  if (!(d > 1e-5) || !isFinite(d)) return '';
+  const N = 64; let prev = +oa[5]; const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const f = i / N, a = Math.sin((1 - f) * d) / Math.sin(d), b = Math.sin(f * d) / Math.sin(d); const p = [0, 1, 2].map(k => a * A[k] + b * B[k]);
+    const la = Math.max(-85, Math.min(85, Math.atan2(p[2], Math.hypot(p[0], p[1])) / r)); let lo = Math.atan2(p[1], p[0]) / r; lo += 360 * Math.round((prev - lo) / 360); prev = lo;
+    const s = Math.sin(la * r); pts.push([(lo + 180) / 360 * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256]); // Mercator, zoom 0
+  }
+  const [x1, y1] = pts[0], [x2, y2] = pts[N]; const cl = Math.hypot(x2 - x1, y2 - y1) || 1e-9;
+  let dev = 0; pts.forEach(([x, y]) => { dev = Math.max(dev, Math.abs((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / cl); });
+  if (dev < 0.12 * cl) { let nx = (y2 - y1) / cl, ny = -(x2 - x1) / cl; if (ny > 0) { nx = -nx; ny = -ny; } const k = 0.12 * cl - dev; pts.forEach((p, i) => { const w = Math.sin(Math.PI * i / N) * k; p[0] += nx * w; p[1] += ny * w; }); }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const zf = Math.max(1.33, Math.min(10, Math.log2(Math.min((FM_W - 2 * FM_PX) / Math.max(bx1 - bx0, 1e-6), (FM_H - 2 * FM_PY) / Math.max(by1 - by0, 1e-6)))));
+  const zt = Math.round(zf), sc = 2 ** zf, T = 256 * 2 ** (zf - zt), n = 2 ** zt;
+  const x0 = (bx0 + bx1) / 2 * sc - FM_W / 2, y0 = Math.max(0, Math.min(256 * sc - FM_H, (by0 + by1) / 2 * sc - FM_H / 2));
+  const P = pts.map(([x, y]) => [x * sc - x0, y * sc - y0]); const pc = (v, of) => `${(v / of * 100).toFixed(2)}%`;
+  let img = '';
+  for (let tx = Math.floor(x0 / T); tx * T < x0 + FM_W; tx++) for (let ty = Math.floor(y0 / T); ty * T < y0 + FM_H; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    img += `<img src="https://tile.openstreetmap.org/${zt}/${((tx % n) + n) % n}/${ty}.png" alt="" draggable="false" loading="lazy" style="left:${pc(tx * T - x0, FM_W)};top:${pc(ty * T - y0, FM_H)};width:${pc(T + 0.5, FM_W)};height:${pc(T + 0.5, FM_H)}" onerror="this.remove()">`; }
+  const path = 'M' + P.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
+  // the label goes where the line isn't: above when the line leaves downward or flat, beside it (outer side) when it leaves
+  // upward at a slant, below when it leaves straight up (and there is room under it)
+  const side = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1]; if (dy >= -4) return p[1] < 44 ? 'below' : '';
+    if (Math.abs(dx) <= 0.3 * -dy && p[1] < FM_H - 100) return 'below'; const l = dx > 0 || (dx === 0 && p[0] > FM_W / 2); return l ? (p[0] < 90 ? 'right' : 'left') : (p[0] > FM_W - 90 ? 'left' : 'right'); };
+  const end = (p, q, code, cls) => { const sd = side(p, q); const x = sd === 'left' || sd === 'right' ? p[0] : Math.max(30, Math.min(FM_W - 30, p[0]));
+    return `<i class="fm-dot ${cls}" style="left:${pc(p[0], FM_W)};top:${pc(p[1], FM_H)}"></i><b class="fm-lbl ${cls}${sd ? ' ' + sd : ''}" style="left:${pc(x, FM_W)};top:${pc(p[1], FM_H)}">${esc(code)}</b>`; };
+  return `<div class="fm" role="img" aria-label="${esc(t('Flight map: {a} to {b}', { a: oa[0], b: ap.iata }))}"><div class="fm-tiles" aria-hidden="true">${img}</div>
+    <svg class="fm-arc" viewBox="0 0 ${FM_W} ${FM_H}" preserveAspectRatio="none" aria-hidden="true"><path class="fm-halo" d="${path}"/><path d="${path}"/></svg>
+    <div aria-hidden="true">${end(P[0], P[6], oa[0], 'from')}${end(P[N], P[N - 6], ap.iata, 'to')}</div><small class="fm-attr"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></small></div>`;
+}
 function flightsHTML(cfg, air, ap = chosenAirport(cfg, air)) {
   const tr = tripDates(cfg); const o = LS.get('origin'); const v = cfg.venue;
   if (!air.length && noFly(cfg)) { const to = v.city || placeLabel(v) || v.name; return `<h3 class="sub-h">${t('Flights')}</h3><div class="row-links">${bookExt('flights', 'gflights', { to, from: o, d1: tr.arrive, d2: tr.leave }, `${esc(t('Flights to {a}', { a: to }))} <small>Google Flights</small>`)}</div>`; }
   if (!air.length) return `<p class="muted">${t('No airports with scheduled flights within 220 km of the venue.')}</p>`;
   const multi = air.length > 1; const fold = multi && !!ap && !AP_OPEN.has(apKey(cfg)) && apSettled(cfg, air);
-  return `<h3 class="sub-h">${t(fold ? 'Flying into' : 'Nearest airports')}</h3><ul class="airports${fold ? ' ap-fold' : ''}">${(fold ? air.filter(a => a.iata === ap.iata) : air).map(a => { const on = ap && a.iata === ap.iata; return `<li class="${multi && on ? 'on' : ''}">
+  return `<h3 class="sub-h">${t(fold ? 'Flying into' : 'Nearest airports')}</h3>${ap && o ? flightMapHTML(airportByCode(o), ap) : ''}<ul class="airports${fold ? ' ap-fold' : ''}">${(fold ? air.filter(a => a.iata === ap.iata) : air).map(a => { const on = ap && a.iata === ap.iata; return `<li class="${multi && on ? 'on' : ''}">
     <div class="ap-code">${esc(a.iata)}</div>
     <div class="ap-info"><b>${esc(a.name)}</b><span>${esc(t('{d} from the venue', { d: fmtDist(a.d, v.cc) }))}${a.large ? '' : ' · ' + t('regional')}</span></div>
     <div class="btns">

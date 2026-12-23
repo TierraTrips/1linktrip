@@ -218,6 +218,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ev.dark .ap-code { filter: brightness(1.2); }
 .ap-info { display: flex; flex-direction: column; } .ap-info b { font-weight: 600; font-size: .95rem; } .ap-info span { color: var(--muted); font-size: .84rem; }
 .airports .btns { gap: 6px; margin-top: 6px; } .airports .btn { min-height: 36px; font-size: .84rem; padding: .3em .8em; background: var(--card); }
+/* the guest's flight on a real map (flightMapHTML): OpenStreetMap tiles, the great-circle arc, both airports labelled */
+.fm { position: relative; aspect-ratio: 640 / 280; margin: 0 0 10px; border-radius: 12px; overflow: hidden; background: #AAD3DF; box-shadow: inset 0 0 0 1px var(--line); isolation: isolate; }
+.fm-tiles { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+.fm-tiles img { position: absolute; max-width: none; display: block; filter: saturate(.55) contrast(.95); }
+.ev.dark .fm { background: #23363D; }
+.ev.dark .fm-tiles img { filter: saturate(.5) brightness(.62) contrast(1.05); }
+.fm-arc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fm-arc path { stroke: var(--route, #E35B47); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.fm-arc .fm-halo { stroke: rgba(255,255,255,.85); stroke-width: 6.5; }
+.fm-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--route, #E35B47), 0 1px 4px rgba(0,0,0,.3); }
+.fm-dot.to { background: var(--route, #E35B47); box-shadow: 0 0 0 3px #fff, 0 1px 4px rgba(0,0,0,.3); }
+.fm-lbl { position: absolute; transform: translate(-50%, calc(-100% - 11px)); padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.94); color: #0F4A50;
+  font: 700 12.5px/1 var(--mono); letter-spacing: .04em; box-shadow: 0 2px 10px rgba(0,0,0,.18); white-space: nowrap; }
+.fm-lbl.below { transform: translate(-50%, 11px); }
+.fm-lbl.left { transform: translate(calc(-100% - 12px), -50%); } .fm-lbl.right { transform: translate(12px, -50%); }
+.fm-attr { position: absolute; right: 6px; bottom: 4px; font-size: .6rem; line-height: 1.4; background: rgba(255,255,255,.8); padding: 0 4px; border-radius: 4px; }
+.fm-attr a { color: #41655F; text-decoration: none; }
 .row-links { display: grid; gap: 8px; }
 .row-link { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px; border-radius: 12px; background: var(--chip); text-decoration: none; font-weight: 600; font-size: .95rem; }
 .row-link small { font: 500 .72rem var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; text-align: right; }

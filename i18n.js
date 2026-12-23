@@ -153,3 +153,12 @@ window.EP_I18N = {"es":{"Apartments":"Apartamentos","Homes":"Casas","None nearby
   add('it', { 'Concert / Festival': 'Concerto / Festival', 'Race / Fitness': 'Gara / Fitness', 'Theater / Show': 'Teatro / Spettacolo', 'Celebration': 'Festa' });
   add('ja', { 'Concert / Festival': 'コンサート・フェス', 'Race / Fitness': 'レース・フィットネス', 'Theater / Show': '演劇・ショー', 'Celebration': 'お祝い' });
 })(window.EP_I18N);
+// Getting there: the flight map (Dylan 12/23)
+(function (I) { const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', { 'Flight map: {a} to {b}': 'Mapa del vuelo: de {a} a {b}' });
+  add('fr', { 'Flight map: {a} to {b}': 'Carte du vol : de {a} à {b}' });
+  add('pt', { 'Flight map: {a} to {b}': 'Mapa do voo: de {a} para {b}' });
+  add('de', { 'Flight map: {a} to {b}': 'Flugkarte: von {a} nach {b}' });
+  add('it', { 'Flight map: {a} to {b}': 'Mappa del volo: da {a} a {b}' });
+  add('ja', { 'Flight map: {a} to {b}': 'フライトマップ：{a}から{b}' });
+})(window.EP_I18N);
