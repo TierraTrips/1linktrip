@@ -162,3 +162,12 @@ window.EP_I18N = {"es":{"Apartments":"Apartamentos","Homes":"Casas","None nearby
   add('it', { 'Flight map: {a} to {b}': 'Mappa del volo: da {a} a {b}' });
   add('ja', { 'Flight map: {a} to {b}': 'フライトマップ：{a}から{b}' });
 })(window.EP_I18N);
+// Nearby map: the Saved chip shows only the guest's saved places (Dylan 12/23)
+(function (I) { const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', { '1 saved place': '1 lugar guardado', '{n} saved places': '{n} lugares guardados', 'Show all places': 'Ver todos los lugares' });
+  add('fr', { '1 saved place': '1 lieu enregistré', '{n} saved places': '{n} lieux enregistrés', 'Show all places': 'Voir tous les lieux' });
+  add('pt', { '1 saved place': '1 lugar salvo', '{n} saved places': '{n} lugares salvos', 'Show all places': 'Ver todos os lugares' });
+  add('de', { '1 saved place': '1 gespeicherter Ort', '{n} saved places': '{n} gespeicherte Orte', 'Show all places': 'Alle Orte zeigen' });
+  add('it', { '1 saved place': '1 luogo salvato', '{n} saved places': '{n} luoghi salvati', 'Show all places': 'Mostra tutti i luoghi' });
+  add('ja', { '1 saved place': '保存した場所 1件', '{n} saved places': '保存した場所 {n}件', 'Show all places': 'すべての場所を表示' });
+})(window.EP_I18N);

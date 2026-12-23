@@ -2615,3 +2615,11 @@ a.vbar-note { text-decoration: none; }
 .sc-pic > .cim:not(.has-ph) .cim-t { place-items: start; padding: 10px; }
 .sc-pic > .cim:not(.has-ph) .cim-t svg { width: 26px; color: #fff; opacity: .9; }
 .pcards .place-row > div { align-content: start; } .pcards .place-row .tags { align-self: start; }
+/* Nearby: the Saved chip (only the guest's saved places on the map and in the list); the category pick and the list's
+   search + filters wait until it is off */
+.ccb.sv-on .cc-chip[aria-pressed="true"]:not([data-sv-chip]) { background: var(--card, #fff); border-color: var(--line, var(--rule)); color: var(--ink); }
+.ccb.sv-on .cc-chip[aria-pressed="true"]:not([data-sv-chip]) small { color: var(--muted, var(--slate)); }
+.ccb.sv-on .cc-chip[aria-pressed="true"]:not([data-sv-chip]) .cci { background: var(--cc); }
+.ccb.sv-on .ccb-row2, .ccb.sv-on .ccb-pills { display: none; }
+.sv-chip { border-color: color-mix(in srgb, #E8A100 60%, var(--line, #ddd)); }
+.sv-chip .cci svg { width: 18px; height: 18px; }

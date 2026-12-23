@@ -5296,6 +5296,7 @@ function placesBar(cfg, data, art, box) {
       + ccChips({ key: 'cat', aria: t('Category'), value: f.cat, ph: t('Category'), cls: 'dd-cat', opts: PLACE_CATS.filter(([k]) => counts[k] || f.cat === k).map(([k, l]) => ({ v: k, l: t(l), ic: OSM_CC[k], n: counts[k] || 0 })) }),
     filt: ccFiltersBtn(pfActive(f), false),
     pills: ccPills(ps, 'data-pf-clear'), sheet: ccSheet(body, n === 1 ? t('Show 1 place') : t('Show {n} places', { n }), 'data-pf-clear') });
+  if (art._svSync) art._svSync();
 }
 function placesHTML(cfg, data, art) {
   const v = cfg.venue; const f = placeFilters(cfg, art); const all = allPlaces(data);
@@ -5549,7 +5550,7 @@ const osmIc = (x) => OSM_CC[x.cat] || OSM_CC[x.kind] || 'restaurants';
 function wireMap(cfg, art, opts) {
   let el = art.querySelector('[data-slot="map"]'); const v = cfg.venue; if (!el || !v) return;
   const T = cfg.tools; const st = { data: null, food: null, groups: {}, adapter: null, building: false, gmode: false, pins: [], poi: null, saved: [], hotels: [], area: null, areaFns: [] };
-  const drawPins = () => { const a = st.adapter; if (!a) return; a.pins(st.pins); if (st.poi) a.onPoi(st.poi); };
+  const drawPins = () => { const a = st.adapter; if (!a) return; a.pins(st.only ? [] : st.pins); if (st.poi) a.onPoi(st.poi); };
   // "Search this area": after any pan/zoom that moves the view away from the last searched area, a button offers to
   // search again inside what is on screen. Compared against the last search (not a flag set by code), so it can't get stuck.
   const wrap = el.closest('.map-wrap');
@@ -5560,7 +5561,7 @@ function wireMap(cfg, art, opts) {
   const onMoved = () => {
     const now = viewArea(); if (!now || !areaBtn) return;
     if (!st.area) { st.area = now; return; } // the first view after drawing is the starting area
-    areaBtn.hidden = !(st.areaFns.length && areaMoved(now, st.area));
+    areaBtn.hidden = !!st.only || !(st.areaFns.length && areaMoved(now, st.area));
   };
   if (areaBtn) areaBtn.onclick = () => { const now = viewArea(); if (!now) return; st.area = now; areaBtn.hidden = true; st.areaFns.forEach(fn => { try { fn(now); } catch { /* one list failing doesn't stop the others */ } }); };
   const draw = (a) => {
@@ -5574,7 +5575,7 @@ function wireMap(cfg, art, opts) {
     if (pts.length > 1) a.fit(pts);
     if (st.gmode) drawPins(); else if (st.data) layers();
     if (st.saved.length) a.savedPins(st.saved);
-    if (st.hotels.length) a.hotelPins(st.hotels);
+    if (st.hotels.length && !st.only) a.hotelPins(st.hotels);
     view(); // a view asked for before the map existed (the guest's hotel, a stop) is applied now
   };
   // the last view asked for: applied as soon as the map exists (Google Maps can take seconds on a phone)
@@ -5592,12 +5593,61 @@ function wireMap(cfg, art, opts) {
     const lg = art.querySelector('[data-slot="legend"]');
     lg.innerHTML = Object.entries(st.groups).map(([k, x]) => `<button class="chip on" data-layer="${k}" aria-pressed="true"><i style="background:${x.color}"></i>${x.label}</button>`).join('');
     lg.onclick = (e) => { const b = e.target.closest('[data-layer]'); if (!b) return; const l = st.groups[b.dataset.layer]; const on = !l.g.visible(); l.g.show(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+    if (st.only) apply();
     legend();
   };
+  // "Saved" (Dylan 12/23: "filter the saved for later on the map"): a chip first in the category row under the map. On, the
+  // map shows only the guest's saved places (every plan place with a position, saved for later or on a day; the venue and the
+  // event's own places stay) fitted to them, and the list under the map lists them; off puts the pins and the view back.
+  const apply = () => {
+    const a = st.adapter, on = !!st.only; if (a) {
+      Object.values(st.groups).forEach(x => { if (on) { if (x.was == null) x.was = x.g.visible(); x.g.show(false); } else if (x.was != null) { x.g.show(x.was); x.was = null; } });
+      if (a.pins && (st.gmode || st.pins.length)) a.pins(on ? [] : st.pins);
+      if (a.hotelPins && st.hotels.length) a.hotelPins(on ? [] : st.hotels);
+    }
+    const lg = art.querySelector('[data-slot="legend"]'); if (lg) lg.hidden = on;
+    if (on && areaBtn) areaBtn.hidden = true;
+    svList(); svChip();
+  };
+  const svChip = () => {
+    const box = art.querySelector('[data-slot="near-cc"] [data-ccb="near"]'); if (!box) return;
+    box.classList.toggle('sv-on', !!st.only); const host = box.querySelector('[data-ccb-row] [data-dd="cat"]') || box.querySelector('[data-ccb-row]'); if (!host) return;
+    const old = host.querySelector('[data-sv-chip]'), x0 = host.scrollLeft; if (old) old.remove();
+    const n = st.saved.length; if (!n) return;
+    host.insertAdjacentHTML('afterbegin', `<button type="button" class="cc-chip sv-chip" data-sv-chip aria-pressed="${!!st.only}" style="--cc:#A86F00"><span class="cci" style="--cc:#E8A100" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#fff"/></svg></span><span>${esc(t('Saved'))}</span><small>${n}</small></button>`);
+    if (host.hidden) host.hidden = false;
+    if (old) host.scrollLeft = x0; else { const p = host.querySelector('[aria-pressed="true"]'); if (p && (p.offsetLeft < host.scrollLeft || p.offsetLeft + p.offsetWidth > host.scrollLeft + host.clientWidth)) host.scrollLeft = p.offsetLeft - 12; } // the picked chip stays in view (as ccFill keeps it)
+  };
+  const svList = () => {
+    const food = art.querySelector('[data-slot="food"]'); if (!food) return; let box = art.querySelector('[data-sv-list]');
+    if (!st.only) { if (box) box.remove(); food.hidden = false; return; }
+    if (!box) { food.insertAdjacentHTML('beforebegin', '<div data-sv-list></div>'); box = art.querySelector('[data-sv-list]'); }
+    food.hidden = true; const n = st.saved.length;
+    const rows = st.saved.map((x, i) => ({ x, i, d: distM(v.lat, v.lon, x.lat, x.lon) })).sort((a, b) => a.d - b.d);
+    box.innerHTML = `<p class="pf-count muted small" role="status" aria-live="polite">${esc(n === 1 ? t('1 saved place') : t('{n} saved places', { n }))} · <button type="button" class="link" data-sv-off>${esc(t('Show all places'))}</button></p>
+      <ul class="plist rich places pcards">${rows.map(({ x, i, d }) => `<li><button type="button" class="place-row" data-sv-open="${i}">${cardImHTML(x.ic || 'pin', x.photo || '')}${ccIcon(x.ic || '')}<div><b>${esc(x.title)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</div><span class="dist">${esc(fmtDist(d, v.cc))}<small>${d < 2500 ? walkTxt(d) : esc(t('from the venue'))}</small></span></button></li>`).join('')}</ul>`;
+  };
+  const savedOnly = (on, keepView) => {
+    on = !!on && st.saved.length > 0; if (on === !!st.only) return; const a = st.adapter;
+    if (on) { const w = a && a.view ? a.view() : null; st.prev = w && isFinite(w.lat) ? { lat: w.lat, lon: w.lon, z: a.zoom() } : null; }
+    st.only = on; apply(); legend();
+    // a trip with several cities: fitted to the saved places in the city picked above the map (a city tab moves there, Saved stays on)
+    const here = ccCities(cfg).length > 1 ? st.saved.filter(x => x.ci === (art._stop || 0)) : [];
+    if (on) view({ pts: (here.length ? here : st.saved).map(x => [x.lat, x.lon]) }); else if (st.prev && !keepView) view(st.prev);
+    if (!on) st.prev = null;
+  };
+  art._svToggle = () => savedOnly(!st.only); art._svOff = (keep) => savedOnly(false, keep); art._svSync = svChip; art._svIsOn = () => !!st.only;
+  art._svOpen = (i) => { const x = st.saved[+i]; if (x && x.onClick) x.onClick(); };
+  if (!art._svWired) { art._svWired = true;
+    art.addEventListener('click', (e) => { if (e.target.closest('[data-sv-chip]')) art._svToggle(); else if (e.target.closest('[data-sv-off]')) art._svOff(); else { const b = e.target.closest('[data-sv-open]'); if (b) art._svOpen(b.dataset.svOpen); } });
+    // a category tap while Saved is on turns Saved off first; the (dimmed) current category then just comes back, not cleared
+    art.addEventListener('dd', (e) => { const { key, v } = e.detail; if (!art._svIsOn() || key !== 'cat' || !(e.target.closest && e.target.closest('[data-slot="near-cc"]'))) return;
+      art._svOff(); const o = [...e.target.querySelectorAll('[data-dd-v]')].find(x => x.dataset.ddV === v); if (key === 'cat' && o && o.getAttribute('aria-pressed') === 'true') e.stopPropagation(); }, true);
+  }
   // a tiny legend under the map, only while markers of more than one category are on it
   const legend = () => {
     const box = art.querySelector('[data-slot="map-cats"]'); if (!box) return;
-    const ks = new Set((st.gmode ? st.pins : st.data ? (st.food || st.data.food.slice(0, 25)).map(x => ({ ic: osmIc(x) })) : []).concat(st.saved).map(x => x.ic).filter(Boolean));
+    const ks = new Set((st.only ? [] : st.gmode ? st.pins : st.data ? (st.food || st.data.food.slice(0, 25)).map(x => ({ ic: osmIc(x) })) : []).concat(st.saved).map(x => x.ic).filter(Boolean));
     const order = CC_CATS.map(c => c[0]).filter(k => ks.has(k));
     box.innerHTML = order.length > 1 ? order.map(k => `<span>${ccIcon(k)}${esc(ccLabel(k))}</span>`).join('') : '';
   };
@@ -5620,12 +5670,12 @@ function wireMap(cfg, art, opts) {
   if (!art.querySelector('[data-panel="nearby"]')?.hidden) build();
   return {
     setData: (d) => { st.data = d; layers(); },
-    googleMode: () => { st.gmode = true; const lg = art.querySelector('[data-slot="legend"]'); if (lg) lg.innerHTML = ''; Object.values(st.groups).forEach(x => x.g.show(false)); legend(); },
+    googleMode: () => { st.gmode = true; const lg = art.querySelector('[data-slot="legend"]'); if (lg) lg.innerHTML = ''; Object.values(st.groups).forEach(x => { x.g.show(false); x.was = null; }); legend(); },
     osmMode: () => { st.gmode = false; st.pins = []; drawPins(); layers(); legend(); },
-    setPins: (items) => { st.pins = items; if (st.adapter && st.adapter.pins) st.adapter.pins(items); legend(); },
+    setPins: (items) => { st.pins = items; if (st.adapter && st.adapter.pins) st.adapter.pins(st.only ? [] : items); legend(); },
     onPoi: (fn) => { st.poi = fn; if (st.adapter) st.adapter.onPoi(fn); },
-    setSaved: (items) => { st.saved = items; if (st.adapter && st.adapter.savedPins) st.adapter.savedPins(items); legend(); },
-    setHotels: (items) => { st.hotels = items; if (st.adapter && st.adapter.hotelPins) st.adapter.hotelPins(items); },
+    setSaved: (items) => { st.saved = items; if (st.adapter && st.adapter.savedPins) st.adapter.savedPins(items); if (st.only && !items.length) savedOnly(false); else if (st.only) svList(); svChip(); legend(); },
+    setHotels: (items) => { st.hotels = items; if (st.adapter && st.adapter.hotelPins && !st.only) st.adapter.hotelPins(items); },
     fit: (pts) => view({ pts }),
     centerOn: (lat, lon, z) => view({ lat, lon, z: z || 15 }),
     setFood: (items) => { st.food = items; const g = st.groups.food; if (g) g.g.set(items.map(x => ({ lat: x.lat, lon: x.lon, title: x.name, ic: osmIc(x), onClick: () => art._openPlace && art._openPlace(placeKey(x)) }))); legend(); },
@@ -5633,7 +5683,7 @@ function wireMap(cfg, art, opts) {
     onArea: (fn) => { st.areaFns.push(fn); },
     searchedArea: (a) => { st.area = a; if (areaBtn) areaBtn.hidden = true; },
     _view: () => viewArea(),
-    focus: (p) => { if (p.lat == null) return; showTab(art, 'nearby', opts); view({ lat: p.lat, lon: p.lon, z: 17 }); el.scrollIntoView({ block: 'center' }); },
+    focus: (p) => { if (p.lat == null) return; if (st.only && !st.saved.some(x => Math.abs(x.lat - p.lat) < 1e-5 && Math.abs(x.lon - p.lon) < 1e-5)) savedOnly(false, true); showTab(art, 'nearby', opts); view({ lat: p.lat, lon: p.lon, z: 17 }); el.scrollIntoView({ block: 'center' }); },
   };
 }
 
@@ -6269,6 +6319,7 @@ function wireGPlaces(cfg, art, mapCtl, onFail) {
         + actChipsHTML(rows, f),
       filt: ccFiltersBtn(gpActive(f), !f.cat && !f.q),
       pills: gpPills(cfg, f), sheet: gpSheetHTML(cfg, f, n) });
+    if (art._svSync) art._svSync();
   };
   const render = () => { bodyEl.innerHTML = gpHTML(cfg, art, rows); renderBar(); foodPill(art, rows && (art._gp.cat || art._gp.q) ? gpFilter(rows, art._gp).length : null); try { pins(); } catch (e) { console.warn(e); } }; // a marker problem never empties the list
   const load = () => {
@@ -6466,7 +6517,7 @@ function wireTripCC(cfg, art, opts) {
 }
 function wirePlan(cfg, art, mapCtl) {
   const sec0 = art.querySelector('#sec-plan'); const body = sec0 && sec0.querySelector('.sec-b');
-  const pins = () => { if (mapCtl) mapCtl.setSaved(planLoad(cfg).filter(x => x.lat != null && !x.hotel).map(x => ({ lat: x.lat, lon: x.lon, title: x.name, ic: ccIk(ccCatOfPlan(x), x), onClick: () => openPlan(x) }))); };
+  const pins = () => { if (mapCtl) mapCtl.setSaved(planLoad(cfg).filter(x => x.lat != null && !x.hotel).map(x => ({ lat: x.lat, lon: x.lon, title: x.name, ic: ccIk(ccCatOfPlan(x), x), photo: ((x.photos || []).find(p => p && p.g) || {}).g || photoOf(x), sub: x.day ? t('In your plan: {d}', { d: dayLabel(cfg, x.day) }) : t('Saved for later'), ci: spotCity(cfg, x), onClick: () => openPlan(x) }))); };
   const openPlan = (x) => { if (x.src === 'g' && art._openGPlace) art._openGPlace(x.ref); else if (art._openPlace) art._openPlace(x.ref); };
   const render = () => { if (body) body.innerHTML = planHTML(cfg); art._renderSchedule && art._renderSchedule(); pins(); const sp = art.querySelector('#sec-spots .sec-b'); if (sp) sp.innerHTML = spotsHTML(cfg); art._hotelUI && art._hotelUI(); dsRefresh(art); };
   art._planChanged = render; pins();
