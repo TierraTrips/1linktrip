@@ -2413,7 +2413,7 @@ function travelTabHTML(cfg, air) {
   const parts = { fly: '<div data-slot="flights" data-mode="fly"></div>', train: hasTrains(v, cfg) ? '<div data-slot="trains" data-mode="train"></div>' : '', rental: '<div data-slot="rental" data-mode="rental"></div>',
     drive: `<div data-mode="drive"><h3 class="sub-h vh">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`,
     transit: `<div data-mode="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>` };
-  if (T.travel) out.push(secArt('travel', t('Getting there'), modeOrder(cfg).map(k => parts[k]).join('\n'), saRoute() + saPill('travel-pill', travelPill(cfg, air)), 'map'));
+  if (T.travel) out.push(sec('travel', t('Getting there'), modeOrder(cfg).map(k => parts[k]).join('\n'))); // plain header: the drawn map looked fake (Dylan 12/23)
   if (T.stay) out.push(secArt('stay', t('Where to stay'), `${roomBlockHTML(cfg)}
     <div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>
     <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`, saPhoto(cfg) + saPill('stay-pill'), 'photo'));
@@ -2435,7 +2435,7 @@ function nearbyTabHTML(cfg) {
   const T = cfg.tools; const out = [];
   if (T.nearby) out.push(sec('map', t('Map'), `<div class="map-off" data-slot="map-off"></div><div class="hotel-bar" data-slot="hotel"></div><div class="map-wrap"><div class="map" data-slot="map" role="region" aria-label="${t('Map of the venue and surroundings')}"></div><div class="map-key" data-slot="map-key"></div><div class="map-legend" data-slot="legend"></div></div>`));
   if (T.nearby) out.push(`<div class="ccb-wrap" data-slot="near-cc"><div class="map-cats" data-slot="map-cats" aria-hidden="true"></div></div>`); // city tabs, category chips, search + Filters: right under the map
-  if (T.nearby) out.push(secArt('food', t('Places nearby'), `<div data-slot="food">${loading(t('places to eat'))}</div>`, saPlaces() + saPill('food-pill'), 'map'));
+  if (T.nearby) out.push(sec('food', t('Places nearby'), `<div data-slot="food">${loading(t('places to eat'))}</div>`)); // plain header (Dylan 12/23)
   if (T.tours) out.push(sec('tours', t('Things to do'), toursHTML(cfg)));
   return out.join('');
 }
