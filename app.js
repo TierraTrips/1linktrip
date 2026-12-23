@@ -7507,7 +7507,8 @@ function gGeocode(q) {
 const GN_MASK = 'places.id,places.displayName,places.location,places.types,places.accessibilityOptions,places.rating,places.userRatingCount,places.priceLevel,places.googleMapsUri,places.photos';
 const GN_SIGHT = [['museum', 'museum'], ['art_gallery', 'gallery'], ['zoo', 'zoo'], ['aquarium', 'aquarium'], ['amusement_park', 'theme park']];
 function gNearbyAll(lat, lon) {
-  const key = 'gn3:' + osmKey(lat, lon); // gn3: + photos const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
+  const key = 'gn3:' + osmKey(lat, lon); // gn3: + photos
+  const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
   if (memo.has(key)) return memo.get(key);
   const q = (types, radius, near) => gFetch('https://places.googleapis.com/v1/places:searchNearby', { includedTypes: types, maxResultCount: 20, ...(near ? { rankPreference: 'DISTANCE' } : {}), locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius } } }, GN_MASK)
     .then(j => (j.places || []).filter(x => x.location && x.displayName && x.displayName.text).map(x => {
