@@ -97,6 +97,30 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   ok((await page.$eval('#it-kind', s => s.value)) === 'flight', 'flight card prefilled');
   ok((await kayak()).join() === 'TQO', 'adding a TQO flight sets Flying into TQO');
 
+  // From: a city name picks the city's main (busiest) airport; an exact code still picks that airport
+  const sr = await page.evaluate(() => Object.fromEntries(['Sydney', 'London', 'New York', 'Paris', 'Tokyo', 'Chicago', 'Washington', 'Los Angeles', 'Milan', 'LGW', 'WSI', 'MDW', 'lga']
+    .map(q => [q, (window.__ep.searchAirports(q)[0] || [])[0]])));
+  const want = { Sydney: ['SYD'], London: ['LHR'], 'New York': ['JFK'], Paris: ['CDG'], Tokyo: ['HND', 'NRT'], Chicago: ['ORD'], Washington: ['IAD', 'DCA'], 'Los Angeles': ['LAX'], Milan: ['MXP'], LGW: ['LGW'], WSI: ['WSI'], MDW: ['MDW'], lga: ['LGA'] };
+  Object.entries(want).forEach(([q, w]) => ok(w.includes(sr[q]), `From "${q}" → ${sr[q]} (want ${w.join(' or ')})`));
+
+  // From typed and left without picking a suggestion (blur): resolves like a pick; text that finds nothing clears it
+  await page.goto(BASE + '?demo=wedding#t=travel'); await page.waitForSelector('#ep-origin');
+  const from = async (q) => { await page.fill('#ep-origin', ''); await page.type('#ep-origin', q, { delay: 10 }); await page.waitForTimeout(150); await page.locator('#ep-origin').blur(); await page.waitForTimeout(400);
+    return page.evaluate(() => ({ saved: JSON.parse(localStorage.getItem('ep:origin') || 'null'), val: document.querySelector('#ep-origin').value, map: (document.querySelector('[data-slot="flights"] .fm') || { getAttribute: () => '' }).getAttribute('aria-label'),
+      links: [...document.querySelectorAll('[data-slot="flights"] a')].map(a => a.href).filter(h => /google\.com\/travel\/flights|kayak\./.test(h)) })); };
+  let f = await from('JFK');
+  ok(f.saved === 'JFK' && /JFK/.test(f.map), `typed JFK + blur → From JFK, map (${JSON.stringify(f.saved)}, ${f.map})`);
+  f = await from('Sydney');
+  ok(f.saved === 'SYD' && /\(SYD\)/.test(f.val) && /SYD/.test(f.map) && !/JFK/.test(f.map), `typed Sydney + blur → SYD replaces JFK (${f.saved}, "${f.val}", ${f.map})`);
+  ok(f.links.length > 0 && f.links.every(h => !/JFK/.test(h)), `flight links no longer use JFK (${f.links.length} links)`);
+  f = await from('zzqqxx');
+  ok(f.saved === null && !f.map, `nothing found + blur → From cleared, no map (${f.saved}, ${f.map})`);
+  // a tap on a suggestion still wins over the blur's own resolution
+  await page.fill('#ep-origin', ''); await page.type('#ep-origin', 'London', { delay: 10 }); await page.waitForTimeout(200);
+  await page.click('#ep-origin + .ac-list button:has-text("LGW")'); await page.waitForTimeout(400);
+  f = await page.evaluate(() => JSON.parse(localStorage.getItem('ep:origin') || 'null'));
+  ok(f === 'LGW', `typed London, tapped LGW → LGW (${f})`);
+
   await browser.close();
   console.log(fails.length ? `\n${fails.length} failed` : '\nall passed'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -526,16 +526,22 @@ const walkTxt = (m) => t('{n} min walk', { n: walkMin(m) });
 // Fly-into default. airports.js only knows large vs regional, and in places like the Riviera Maya three "large" airports
 // sit within 80 km (CZM 36 km, TQO 52 km, CUN 76 km from Xpu-Há) — the closest is an island and the smallest. So:
 // HUBS = the big passenger airports (about 10M+ passengers a year in published airport/ACI traffic figures; hand list,
-// Nov 2026 — a size signal, not a ranking). Among the airports within 1.5x the distance of the nearest large one, a hub
+// Nov 2026), listed busiest first by approximate 2023-24 passenger counts. defaultAirport uses only membership (a size
+// signal); searchAirports uses the order (HUB_RANK) so a city's main airport leads (LHR over LGW, SYD over WSI, ORD over
+// MDW). Among the airports within 1.5x the distance of the nearest large one, a hub
 // wins, then the nearest. Airports in ISLAND_APS (islands reached only by ferry or plane) are skipped as the default
 // unless the venue is on that island (its box: south, north, west, east) — then that airport is the default; they
 // still show in the list to pick.
-const HUBS = new Set(('ATL LAX ORD DFW DEN JFK SFO SEA LAS MCO EWR CLT PHX IAH MIA BOS MSP FLL DTW PHL LGA BWI SLC SAN IAD DCA MDW TPA BNA AUS HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW ' +
-  'YYZ YVR YUL YYC MEX CUN GDL MTY TIJ SJU PTY BOG MDE LIM SCL GRU GIG CGH BSB VCP EZE AEP ' +
-  'LHR LGW STN LTN MAN BHX EDI DUB CDG ORY NCE AMS FRA MUC DUS HAM BER CGN MAD BCN PMI AGP ALC VLC LPA TFS LIS OPO FCO MXP BGY VCE NAP BLQ ZRH GVA VIE BRU CPH OSL ARN HEL IST SAW AYT ATH PRG WAW BUD OTP KEF SVO DME VKO LED ' +
-  'TLV DXB AUH DOH JED RUH CAI JNB CPT ADD ' +
-  'HND NRT KIX ITM FUK CTS OKA ICN GMP CJU PUS PEK PKX PVG SHA CAN SZX CTU TFU KMG XIY CKG HGH NKG WUH CSX XMN HKG TPE SIN KUL BKK DMK HKT CGK DPS SUB MNL SGN HAN DEL BOM BLR MAA HYD CCU COK AMD ' +
-  'SYD MEL BNE PER AKL').split(' '));
+const HUB_LIST = ('ATL DXB DFW HND LHR DEN IST ORD DEL LAX PVG CAN ICN CDG SIN PEK AMS MAD BKK JFK SZX FRA CLT LAS MCO KUL ' +
+  'MIA CGK BCN TFU BOM HKG SEA PHX SFO DOH CKG PKX MNL EWR FCO JED SHA IAH HGH KMG XIY MEX YYZ TPE BOS LGW ' +
+  'GRU BOG MUC SAW SGN SYD BLR SVO CTU NRT AYT MSP RUH FLL MEL LIS DUB ORY LGA PMI DTW CUN VIE ATH KIX ZRH ' +
+  'PHL MAN CPH CJU DMK HAN NKG WUH CSX CAI STN MXP AUH XMN BWI IAD SLC DCA YVR SCL OSL LIM SAN TPA BER AGP ' +
+  'FUK HYD BNA BNE DPS BRU ARN CTS GMP MDW AUS YUL CGH MAA HNL OKA WAW LED CCU PDX DUS DME SUB JNB YYC AKL ' +
+  'GDL PTY ALC GVA HKT LTN DAL BGY BUD PUS PER STL OPO AEP OTP ITM RDU HOU MDE GIG BSB EDI NCE HAM LPA HEL ' +
+  'PRG TLV SMF MSY MTY ADD TIJ SJU BHX TFS NAP VKO SJC SNA MCI VCP EZE AMD OAK SAT RSW VLC VCE CPT COK CGN ' +
+  'BLQ KEF').split(' ');
+const HUBS = new Set(HUB_LIST);
+const HUB_RANK = new Map(HUB_LIST.map((c, i) => [c, i]));
 const ISLAND_APS = { CZM: [20.25, 20.62, -87.04, -86.70], ACK: [41.22, 41.33, -70.26, -69.95], BWK: [43.24, 43.42, 16.38, 16.89] };
 const apTier = (a) => HUBS.has(a.iata) ? 2 : a.large ? 1 : 0;
 const offIsland = (a, lat, lon) => { const b = ISLAND_APS[a.iata]; return !!b && !(lat >= b[0] && lat <= b[1] && lon >= b[2] && lon <= b[3]); };
@@ -576,9 +582,10 @@ function searchAirports(q) {
     const code = a[0].toLowerCase(), city = (a[2] || '').toLowerCase(), name = a[1].toLowerCase();
     let s = 0;
     if (code === q) s = 100; else if (city.startsWith(q)) s = 60; else if (name.startsWith(q)) s = 50; else if (city.includes(q) || name.includes(q)) s = 30;
-    if (s) res.push([s + (a[6] ? 10 : 0), a]);
+    if (s) res.push([s + (a[6] ? 10 : 0), HUB_RANK.has(a[0]) ? HUB_RANK.get(a[0]) : Infinity, a]);
   }
-  return res.sort((x, y) => y[0] - x[0]).slice(0, 6).map(x => x[1]);
+  // same match strength: the busier airport first (a city's main airport over its secondary ones), then data order
+  return res.sort((x, y) => y[0] - x[0] || (x[1] === y[1] ? 0 : x[1] < y[1] ? -1 : 1)).slice(0, 6).map(x => x[2]);
 }
 const airportByCode = (c) => (window.AIRPORTS || []).find(a => a[0] === c);
 
@@ -2445,7 +2452,6 @@ function tripBarHTML(cfg) {
   </div>`;
 }
 // the top pills: the arrival airport and its distance; the number of hotels / places in the list
-const travelPill = (cfg, air) => { const ap = cfg.venue && chosenAirport(cfg, air); return ap ? `${ccSvg('flight')}${esc(ap.iata)} · ${esc(fmtDist(ap.d, cfg.venue.cc))}` : ''; };
 function setPill(art, slot, html) { const p = art.querySelector(`[data-slot="${slot}"]`); if (!p) return; if (p.innerHTML !== html) p.innerHTML = html; p.hidden = !html; }
 function travelTabHTML(cfg, air) {
   const v = cfg.venue; const T = cfg.tools; const out = [];
@@ -2784,7 +2790,6 @@ function wireEvent(cfg, art, seq, air, opts) {
     if (ap) $$('[data-ap-sel]', art).forEach(s => { if (s.value !== ap.iata) s.value = ap.iata; });
     if (slot('tour-links')) slot('tour-links').innerHTML = tourLinks(cfg);
     if (art._osm && slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(art._osm, art));
-    setPill(art, 'travel-pill', travelPill(cfg, air));
     art._th && art._th();
     $$('[data-k]', art).forEach(i => { const tr = tripDates(cfg); if (document.activeElement !== i && tr[i.dataset.k] != null) i.value = tr[i.dataset.k]; });
     art._pack && art._pack();
@@ -2840,6 +2845,15 @@ function wireEvent(cfg, art, seq, air, opts) {
     list.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(list._res[+b.dataset.i]); });
     oi.addEventListener('keydown', (e) => { if (e.key === 'Enter' && list._res && list._res[0] && !list.hidden) { e.preventDefault(); pick(list._res[0]); } if (e.key === 'Escape') list.hidden = true; });
     oi.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 200));
+    // typed but not picked (blur / Tab / Go): the text resolves the way a pick would — "Name (XYZ)" keeps XYZ, anything
+    // else takes the search's first airport; text that finds none clears the saved From (no stale map or links). The list
+    // stays open here so a tap on a suggestion (which blurs the field first) still lands.
+    oi.addEventListener('change', () => {
+      const v = oi.value.trim(); const m = v.match(/\(([A-Za-z]{3})\)\s*$/); const byCode = m && airportByCode(m[1].toUpperCase());
+      const a = byCode || (v ? searchAirports(v.replace(/\(.*\)/, ''))[0] : null);
+      if (a) { if (LS.get('origin') !== a[0] || oi.value !== `${a[2] || a[1]} (${a[0]})`) { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; refreshTrip(); } }
+      else if (LS.get('origin')) { LS.del('origin'); refreshTrip(); }
+    });
   }
   refreshTrip(); applyModes();
 
@@ -12624,5 +12638,5 @@ function hhFieldsHTML(H, head) {
   return `<div class="hh-fd">${hd}${pids.map(pid => `<p class="hh-fdn">${esc(nm.get(pid) || '')}</p><dl>${fs.map(f => { const v = f.values.find(x => x.person_id === pid); return v ? `<div><dt>${esc(f.label)}</dt><dd>${esc(v.value)}</dd></div>` : ''; }).join('')}</dl>`).join('')}</div>`;
 }
 
-window.__ep = { ot: { roGuess, roParse, otOf, hhInfoHTML, otGuestNoRsvp, otYour, glTabList: () => glTabList(), modOn: (k) => modOn(k), OT_RACE, OT_CONF, OT_GUEST }, fd: { fdParseCSV, fdImport, fdEditDlg, fdImportDlg, fdCSV, hhFieldsHTML }, sh: { shSuggest, shEditDlg, shManifestHTML, shPrint, shCSV, hhShuttleHTML, shFromSug }, ar: { arRows, arFromTrips, arEditDlg, arCSV, hhTravelHTML, hhTravelSum, arShareMount }, iv: { ivRender, ivTexts, ivDefault, ivDate, ivPrepUpload, ivOpenBuilder, ivUploadDlg, ivTabHTML, ivLangs, ivTrailStep, IV_TPLS, ivPal }, lists: { B: () => B, G: () => G, setG: (g) => { G = g; }, ivBlank, buildForm, glMount, glPaint, conflictDlg, partName, glImportDlg, glEditDlg, stPickDlg, stEditDlg, stPrint, t, stLayout, stPlace, stAdd10, stFolded, FT: [FT_W, FT_H] }, cfgMerge3, cfgTakeTheirs, glParse, glGroupRows, joinFirst, rtHTML, rtPlain, rtParas, rtToTags, rtFromTags, rtModel, rtSer, rtRead, rtEdToggle, rtSelect, trWrap, trUnwrap, actKind, ACT_KINDS, gpFilter, actChipsHTML, tripCat, ovApply, ovPick, ovLoad, shareMerge, shareApply, shareData, orgBookingLine, guestView, schedIds, ccIcon, tSub, tSubOfText, ccIk, ccTrip, TRIP_CATS, legDirURL, schedFlightFix, schedZone, hfBadge, hfOfBk, hfOfEv, hostHotelHF, itinICS, freshEvent, rsvpOf, TYPES, rqParse, rqPack, airportChoices, airFor, homeCity, spotCity, spotsByCity, bkCity, bkClean, ccCities, sortStops, shiftDates, applyShifts, bkOffTrip, hotelsNow, hotelStops, stopSuspect, normalize, geocode, openDetail, dsHTML, schedEntries, sampleDropped, spanFixed, tripView, ccCatOfTypes, brandFromSite, brandFromPalette, imagePalette, aaAccent, contrast, closestFont, PAGE_BG, airlinesFor, airlinePickHTML, bkMatch, bkMerge, bkUpsert, bkDedupe, bkClean, hotelsNow, nameLike, startFromDocument, itinKeyOf: itinKey, flightArriveFix, flightAirports, apZone, acctSyncAll,  docItems, docApply, docsHTML, normFiles, shrinkPhoto, docPrepare, bookingFile, flightName, pickAirport, flightArrival, rentalHTML, flightsHTML, stayLinks, pageDelete, pageGone, goneGet, trashGet, pageSave, apKey, textFields, staleFields, translatedView, hashStr, planEdits, editRule, hotelBrand, hotelBookAction, AIRLINE_BOOK, carBrandURL, syncKey, aiEventToCfg, aiTidyLinks, aiItemsToBookings, pagesAll, DEMOS, gNearby, gMerge, gSameName, GKEY, ohOpenAt, filterPlaces, allPlaces, bookingLink, PROVIDERS, sb, makeSlug, parseGuestList, notReplied, SB_JS, parseReservation, osmQuery, classify, osmKey, OVERPASS, packEvent, unpackEvent, icsText, nearestAirports, weatherFor, nearby, L };
+window.__ep = { ot: { roGuess, roParse, otOf, hhInfoHTML, otGuestNoRsvp, otYour, glTabList: () => glTabList(), modOn: (k) => modOn(k), OT_RACE, OT_CONF, OT_GUEST }, fd: { fdParseCSV, fdImport, fdEditDlg, fdImportDlg, fdCSV, hhFieldsHTML }, sh: { shSuggest, shEditDlg, shManifestHTML, shPrint, shCSV, hhShuttleHTML, shFromSug }, ar: { arRows, arFromTrips, arEditDlg, arCSV, hhTravelHTML, hhTravelSum, arShareMount }, iv: { ivRender, ivTexts, ivDefault, ivDate, ivPrepUpload, ivOpenBuilder, ivUploadDlg, ivTabHTML, ivLangs, ivTrailStep, IV_TPLS, ivPal }, lists: { B: () => B, G: () => G, setG: (g) => { G = g; }, ivBlank, buildForm, glMount, glPaint, conflictDlg, partName, glImportDlg, glEditDlg, stPickDlg, stEditDlg, stPrint, t, stLayout, stPlace, stAdd10, stFolded, FT: [FT_W, FT_H] }, cfgMerge3, cfgTakeTheirs, glParse, glGroupRows, joinFirst, rtHTML, rtPlain, rtParas, rtToTags, rtFromTags, rtModel, rtSer, rtRead, rtEdToggle, rtSelect, trWrap, trUnwrap, actKind, ACT_KINDS, gpFilter, actChipsHTML, tripCat, ovApply, ovPick, ovLoad, shareMerge, shareApply, shareData, orgBookingLine, guestView, schedIds, ccIcon, tSub, tSubOfText, ccIk, ccTrip, TRIP_CATS, legDirURL, schedFlightFix, schedZone, hfBadge, hfOfBk, hfOfEv, hostHotelHF, itinICS, freshEvent, rsvpOf, TYPES, rqParse, rqPack, airportChoices, searchAirports, airFor, homeCity, spotCity, spotsByCity, bkCity, bkClean, ccCities, sortStops, shiftDates, applyShifts, bkOffTrip, hotelsNow, hotelStops, stopSuspect, normalize, geocode, openDetail, dsHTML, schedEntries, sampleDropped, spanFixed, tripView, ccCatOfTypes, brandFromSite, brandFromPalette, imagePalette, aaAccent, contrast, closestFont, PAGE_BG, airlinesFor, airlinePickHTML, bkMatch, bkMerge, bkUpsert, bkDedupe, bkClean, hotelsNow, nameLike, startFromDocument, itinKeyOf: itinKey, flightArriveFix, flightAirports, apZone, acctSyncAll,  docItems, docApply, docsHTML, normFiles, shrinkPhoto, docPrepare, bookingFile, flightName, pickAirport, flightArrival, rentalHTML, flightsHTML, stayLinks, pageDelete, pageGone, goneGet, trashGet, pageSave, apKey, textFields, staleFields, translatedView, hashStr, planEdits, editRule, hotelBrand, hotelBookAction, AIRLINE_BOOK, carBrandURL, syncKey, aiEventToCfg, aiTidyLinks, aiItemsToBookings, pagesAll, DEMOS, gNearby, gMerge, gSameName, GKEY, ohOpenAt, filterPlaces, allPlaces, bookingLink, PROVIDERS, sb, makeSlug, parseGuestList, notReplied, SB_JS, parseReservation, osmQuery, classify, osmKey, OVERPASS, packEvent, unpackEvent, icsText, nearestAirports, weatherFor, nearby, L };
 })();
