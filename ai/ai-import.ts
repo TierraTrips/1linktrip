@@ -67,7 +67,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       end_time: str("HH:MM 24-hour, or empty"),
       venue_name: str("Main venue or destination name, or empty"),
       venue_address: str("Street address or city, or empty"),
-      rsvp_url: str("RSVP link, or empty"),
+      rsvp_url: str("The page where guests RSVP or register, or empty. Never the site's homepage"),
       rsvp_by: str("YYYY-MM-DD, or empty"),
       dress_code: str("Dress code, or empty"),
       schedule: {
@@ -101,6 +101,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       },
       links: {
         type: "array",
+        description: "Usually empty. Only links guests need that no other field holds: at most one action (Register, Tickets, RSVP, Registry) pointing to its own page. Never the site's homepage (the page already links to the site), never another event, edition or city version, never a topic heading with no content (Speakers, FAQ, Travel, Venue). Put an agenda link in details.agenda_url, not here.",
         items: { type: "object", additionalProperties: false, required: ["label", "url"], properties: { label: str("Short label, e.g. Registry"), url: str("https URL") } },
       },
       details: {
@@ -135,7 +136,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       },
       extras: {
         type: "array",
-        description: "Other things guests need that have no field above, e.g. gear check, aid stations, time limits/cutoffs, corrals and waves, shuttles, age rules, accessibility, weather plan.",
+        description: "Other things guests need that have no field above, each with real information in text (never a heading with only a link), e.g. gear check, aid stations, time limits/cutoffs, corrals and waves, shuttles, age rules, accessibility, weather plan.",
         items: { type: "object", additionalProperties: false, required: ["label", "text", "url"], properties: { label: str("Short heading"), text: str("One to three sentences"), url: str("Link from the source, or empty") } },
       },
     },
@@ -316,6 +317,7 @@ Only record facts the source states; never invent dates, prices, codes, places, 
 Edition: first decide which edition the MAIN page is about (the upcoming one; its year is given as TARGET YEAR when known). Use only facts for that edition.
 Drop any fact that is explicitly tied to a different year (past results, an older course, last year's packet pickup). If a section's only information is from another year, leave it empty.
 Fill every section that matches the event type, using all the pages provided. URLs must be copied exactly from the text or from LINKS FOUND.
+Leave a field or list empty when the source has nothing for it. Never add a note, extra, section or link just to name a topic (Speakers, FAQ, Travel, Venue, Agenda) without its content, never link the site's homepage (the page already has it), and never link other events or editions on the same site.
 Call the provided tool exactly once with what you found.`;
 
 function isPublicHttpUrl(raw: string): URL | null {
@@ -524,6 +526,52 @@ export function fileBlocks(body: unknown): Anthropic.ContentBlockParam[] | Respo
 // translate without signing in: per address, per 10 minutes (best effort, per function instance), and per request
 const ANON_HITS = new Map<string, number[]>(); const ANON_MAX_CALLS = 30; const ANON_MAX_CHARS = 40_000;
 // Every answer carries the CORS headers for this request's Origin.
+// ---------- website imports: link-only entries carry no information, so only a few useful ones survive (Dylan 12/22) ----------
+// Dropped when an entry has no text and its link is the site's homepage, repeats another link, is another host (a sibling
+// subdomain = another event or edition; another domain only for one Register/Tickets/RSVP action), or is a second action;
+// an agenda link fills the conference agenda field; at most 3 link-only entries. The site (app.js aiTidyLinks) does the same.
+const ACTION_LABEL = /^(register|registration|rsvp|tickets?|get tickets|buy tickets|book tickets|sign up|registry)\b/i;
+const urlKey = (u: string) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./i, "") + x.pathname.replace(/\/+$/, "") + x.search).toLowerCase(); } catch { return ""; } };
+const regDomain = (h: string) => { const p = h.split("."); return p.slice(p.length > 2 && /^(co|com|org|net|ac|gov|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? -3 : -2).join("."); };
+// Dylan 12/22: "We're not trying to re-design their website. We're trying to make a complimentary travel website." A website
+// import keeps what a travelling guest needs; the event's own site (linked from the page) has the rest.
+const WEB_PROMPT = `This is the event's own website; the 1LinkTrip page links to it. We are not re-creating the website: the page is a companion for guests who travel to the event. Keep only key facts a travelling guest needs: dates, venue and address, schedule highlights, badge pickup or registration timing, ONE Register/Tickets link to its own page (rsvp_url), dress code, and at most 5 genuinely useful FAQs (ID requirements, age rules, bags, accessibility, getting there), most useful first.
+description: one or two plain sentences on what and where. Leave out marketing copy, speaker lists (details.speakers empty), sponsors and partners, programme or track descriptions, pricing tiers, and links to the site's own sections (Speakers, Agenda, FAQ, Venue, Sponsors, Press) or to other editions and events. links: usually empty. extras: at most 3, each a practical fact with its text.`;
+const TRAVEL_LABEL = /travel|hotel|accommodation|lodging|getting (there|here)|directions|transport|shuttle|parking|visa/i;
+const firstSentences = (t: string, n = 2) => { const p = t.trim().split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/); return p.length > n ? p.slice(0, n).join(" ") : t.trim(); };
+// deno-lint-ignore no-explicit-any
+export function tidyEventLinks(d: any, site: string): any {
+  let s: URL; try { s = new URL(site); } catch { return d; }
+  if (!d || typeof d !== "object") return d;
+  const host = s.hostname.toLowerCase().replace(/^www\./, "");
+  const home = new Set([urlKey(s.origin), urlKey(s.href)]);
+  const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+  const det = d.details && typeof d.details === "object" ? d.details : null; const conf = d.type === "Conference" && det;
+  const bad = (u: string, action: boolean) => { const h = hostOf(u); return !h || home.has(urlKey(u)) || (h !== host && (!action || regDomain(h) === regDomain(host))); };
+  if (typeof d.rsvp_url === "string" && d.rsvp_url && bad(d.rsvp_url, true)) d.rsvp_url = "";
+  if (conf && typeof det.agenda_url === "string" && det.agenda_url && bad(det.agenda_url, true)) det.agenda_url = ""; // homepage / sibling event, not an agenda platform
+  const seen = new Set<string>();
+  const extras = Array.isArray(d.extras) ? d.extras : []; const links = Array.isArray(d.links) ? d.links : [];
+  extras.forEach((x: { text?: string; url?: string }) => { if (x && String(x.text || "").trim() && x.url) seen.add(urlKey(x.url)); });
+  if (conf && det.agenda_url) seen.add(urlKey(det.agenda_url));
+  let action = !!d.rsvp_url; let kept = 0; const hasFaqs = Array.isArray(d.faqs) && d.faqs.length > 0;
+  const keep = (x: { label?: string; url?: string }) => {
+    const url = String(x && x.url || "").trim(); const label = String(x && x.label || "").trim(); if (!url || !label) return false;
+    const k = urlKey(url); const act = ACTION_LABEL.test(label);
+    if (seen.has(k) || bad(url, act) || (/^(faqs?|frequently asked)/i.test(label) && hasFaqs)) return false; // the answers are already in faqs
+    if (act) { if (action) return false; action = true; }
+    else if (!TRAVEL_LABEL.test(label) && !/agenda|schedule|programme?\b/i.test(label)) return false; // the site's own sections (Speakers, Sponsors…) stay on the site
+    if (conf && !det.agenda_url && /agenda|schedule|programme?\b/i.test(label) && hostOf(url) === host) { det.agenda_url = url; seen.add(k); return false; }
+    seen.add(k); if (kept >= 3) return false; kept++; return true;
+  };
+  d.links = links.filter(keep);
+  if (Array.isArray(d.faqs)) d.faqs = d.faqs.slice(0, 5);
+  if (typeof d.description === "string") d.description = firstSentences(d.description);
+  if (det && Array.isArray(det.speakers)) det.speakers = [];
+  d.extras = extras.filter((x: { label?: string; text?: string; url?: string }) => x && String(x.label || "").trim() && (String(x.text || "").trim() || keep(x))).slice(0, 3);
+  return d;
+}
+
 export async function handler(req: Request): Promise<Response> {
   const res = await route(req);
   for (const [k, v] of Object.entries(corsFor(req))) res.headers.set(k, v);
@@ -697,12 +745,12 @@ async function route(req: Request): Promise<Response> {
       system: SYSTEM,
       tools: [tool],
       tool_choice: { type: "tool", name: tool.name },
-      messages: [{ role: "user", content: `Today is ${today}.${sourceUrl ? ` Source URL: ${sourceUrl}` : ""}${EVENT_TYPES.includes(String(body.type)) ? ` The organizer says this event is a ${body.type}; use that type.` : ""}\n\n<source>\n${source}\n</source>` }],
+      messages: [{ role: "user", content: `Today is ${today}.${sourceUrl ? ` Source URL: ${sourceUrl}` : ""}${EVENT_TYPES.includes(String(body.type)) ? ` The organizer says this event is a ${body.type}; use that type.` : ""}${sourceUrl ? `\n${WEB_PROMPT}` : ""}\n\n<source>\n${source}\n</source>` }],
     });
     if (msg.stop_reason === "refusal") return json(422, { ok: false, error: "The model declined this content" });
     const call = msg.content.find((b) => b.type === "tool_use");
     if (!call || call.type !== "tool_use") return json(502, { ok: false, error: "No result" });
-    return json(200, { ok: true, kind, data: call.input, truncated, source: sourceUrl || null, pages });
+    return json(200, { ok: true, kind, data: kind === "event" && sourceUrl ? tidyEventLinks(call.input, sourceUrl) : call.input, truncated, source: sourceUrl || null, pages });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json(429, { ok: false, error: "Busy right now, try again in a minute" });
     if (e instanceof Anthropic.AuthenticationError) return json(503, { ok: false, error: "The ANTHROPIC_API_KEY secret is not valid" });

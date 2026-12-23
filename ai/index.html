@@ -84,7 +84,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       end_time: str(&quot;HH:MM 24-hour, or empty&quot;),
       venue_name: str(&quot;Main venue or destination name, or empty&quot;),
       venue_address: str(&quot;Street address or city, or empty&quot;),
-      rsvp_url: str(&quot;RSVP link, or empty&quot;),
+      rsvp_url: str(&quot;The page where guests RSVP or register, or empty. Never the site's homepage&quot;),
       rsvp_by: str(&quot;YYYY-MM-DD, or empty&quot;),
       dress_code: str(&quot;Dress code, or empty&quot;),
       schedule: {
@@ -118,6 +118,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       },
       links: {
         type: &quot;array&quot;,
+        description: &quot;Usually empty. Only links guests need that no other field holds: at most one action (Register, Tickets, RSVP, Registry) pointing to its own page. Never the site's homepage (the page already links to the site), never another event, edition or city version, never a topic heading with no content (Speakers, FAQ, Travel, Venue). Put an agenda link in details.agenda_url, not here.&quot;,
         items: { type: &quot;object&quot;, additionalProperties: false, required: [&quot;label&quot;, &quot;url&quot;], properties: { label: str(&quot;Short label, e.g. Registry&quot;), url: str(&quot;https URL&quot;) } },
       },
       details: {
@@ -152,7 +153,7 @@ const EVENT_TOOL: Anthropic.Tool = {
       },
       extras: {
         type: &quot;array&quot;,
-        description: &quot;Other things guests need that have no field above, e.g. gear check, aid stations, time limits/cutoffs, corrals and waves, shuttles, age rules, accessibility, weather plan.&quot;,
+        description: &quot;Other things guests need that have no field above, each with real information in text (never a heading with only a link), e.g. gear check, aid stations, time limits/cutoffs, corrals and waves, shuttles, age rules, accessibility, weather plan.&quot;,
         items: { type: &quot;object&quot;, additionalProperties: false, required: [&quot;label&quot;, &quot;text&quot;, &quot;url&quot;], properties: { label: str(&quot;Short heading&quot;), text: str(&quot;One to three sentences&quot;), url: str(&quot;Link from the source, or empty&quot;) } },
       },
     },
@@ -333,6 +334,7 @@ Only record facts the source states; never invent dates, prices, codes, places, 
 Edition: first decide which edition the MAIN page is about (the upcoming one; its year is given as TARGET YEAR when known). Use only facts for that edition.
 Drop any fact that is explicitly tied to a different year (past results, an older course, last year's packet pickup). If a section's only information is from another year, leave it empty.
 Fill every section that matches the event type, using all the pages provided. URLs must be copied exactly from the text or from LINKS FOUND.
+Leave a field or list empty when the source has nothing for it. Never add a note, extra, section or link just to name a topic (Speakers, FAQ, Travel, Venue, Agenda) without its content, never link the site's homepage (the page already has it), and never link other events or editions on the same site.
 Call the provided tool exactly once with what you found.`;
 
 function isPublicHttpUrl(raw: string): URL | null {
@@ -541,6 +543,52 @@ export function fileBlocks(body: unknown): Anthropic.ContentBlockParam[] | Respo
 // translate without signing in: per address, per 10 minutes (best effort, per function instance), and per request
 const ANON_HITS = new Map&lt;string, number[]&gt;(); const ANON_MAX_CALLS = 30; const ANON_MAX_CHARS = 40_000;
 // Every answer carries the CORS headers for this request's Origin.
+// ---------- website imports: link-only entries carry no information, so only a few useful ones survive (Dylan 12/22) ----------
+// Dropped when an entry has no text and its link is the site's homepage, repeats another link, is another host (a sibling
+// subdomain = another event or edition; another domain only for one Register/Tickets/RSVP action), or is a second action;
+// an agenda link fills the conference agenda field; at most 3 link-only entries. The site (app.js aiTidyLinks) does the same.
+const ACTION_LABEL = /^(register|registration|rsvp|tickets?|get tickets|buy tickets|book tickets|sign up|registry)\b/i;
+const urlKey = (u: string) =&gt; { try { const x = new URL(u); return (x.hostname.replace(/^www\./i, &quot;&quot;) + x.pathname.replace(/\/+$/, &quot;&quot;) + x.search).toLowerCase(); } catch { return &quot;&quot;; } };
+const regDomain = (h: string) =&gt; { const p = h.split(&quot;.&quot;); return p.slice(p.length &gt; 2 &amp;&amp; /^(co|com|org|net|ac|gov|edu)$/.test(p[p.length - 2]) &amp;&amp; p[p.length - 1].length === 2 ? -3 : -2).join(&quot;.&quot;); };
+// Dylan 12/22: &quot;We're not trying to re-design their website. We're trying to make a complimentary travel website.&quot; A website
+// import keeps what a travelling guest needs; the event's own site (linked from the page) has the rest.
+const WEB_PROMPT = `This is the event's own website; the 1LinkTrip page links to it. We are not re-creating the website: the page is a companion for guests who travel to the event. Keep only key facts a travelling guest needs: dates, venue and address, schedule highlights, badge pickup or registration timing, ONE Register/Tickets link to its own page (rsvp_url), dress code, and at most 5 genuinely useful FAQs (ID requirements, age rules, bags, accessibility, getting there), most useful first.
+description: one or two plain sentences on what and where. Leave out marketing copy, speaker lists (details.speakers empty), sponsors and partners, programme or track descriptions, pricing tiers, and links to the site's own sections (Speakers, Agenda, FAQ, Venue, Sponsors, Press) or to other editions and events. links: usually empty. extras: at most 3, each a practical fact with its text.`;
+const TRAVEL_LABEL = /travel|hotel|accommodation|lodging|getting (there|here)|directions|transport|shuttle|parking|visa/i;
+const firstSentences = (t: string, n = 2) =&gt; { const p = t.trim().split(/(?&lt;=[.!?])\s+(?=[A-Z0-9&quot;“])/); return p.length &gt; n ? p.slice(0, n).join(&quot; &quot;) : t.trim(); };
+// deno-lint-ignore no-explicit-any
+export function tidyEventLinks(d: any, site: string): any {
+  let s: URL; try { s = new URL(site); } catch { return d; }
+  if (!d || typeof d !== &quot;object&quot;) return d;
+  const host = s.hostname.toLowerCase().replace(/^www\./, &quot;&quot;);
+  const home = new Set([urlKey(s.origin), urlKey(s.href)]);
+  const hostOf = (u: string) =&gt; { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, &quot;&quot;); } catch { return &quot;&quot;; } };
+  const det = d.details &amp;&amp; typeof d.details === &quot;object&quot; ? d.details : null; const conf = d.type === &quot;Conference&quot; &amp;&amp; det;
+  const bad = (u: string, action: boolean) =&gt; { const h = hostOf(u); return !h || home.has(urlKey(u)) || (h !== host &amp;&amp; (!action || regDomain(h) === regDomain(host))); };
+  if (typeof d.rsvp_url === &quot;string&quot; &amp;&amp; d.rsvp_url &amp;&amp; bad(d.rsvp_url, true)) d.rsvp_url = &quot;&quot;;
+  if (conf &amp;&amp; typeof det.agenda_url === &quot;string&quot; &amp;&amp; det.agenda_url &amp;&amp; bad(det.agenda_url, true)) det.agenda_url = &quot;&quot;; // homepage / sibling event, not an agenda platform
+  const seen = new Set&lt;string&gt;();
+  const extras = Array.isArray(d.extras) ? d.extras : []; const links = Array.isArray(d.links) ? d.links : [];
+  extras.forEach((x: { text?: string; url?: string }) =&gt; { if (x &amp;&amp; String(x.text || &quot;&quot;).trim() &amp;&amp; x.url) seen.add(urlKey(x.url)); });
+  if (conf &amp;&amp; det.agenda_url) seen.add(urlKey(det.agenda_url));
+  let action = !!d.rsvp_url; let kept = 0; const hasFaqs = Array.isArray(d.faqs) &amp;&amp; d.faqs.length &gt; 0;
+  const keep = (x: { label?: string; url?: string }) =&gt; {
+    const url = String(x &amp;&amp; x.url || &quot;&quot;).trim(); const label = String(x &amp;&amp; x.label || &quot;&quot;).trim(); if (!url || !label) return false;
+    const k = urlKey(url); const act = ACTION_LABEL.test(label);
+    if (seen.has(k) || bad(url, act) || (/^(faqs?|frequently asked)/i.test(label) &amp;&amp; hasFaqs)) return false; // the answers are already in faqs
+    if (act) { if (action) return false; action = true; }
+    else if (!TRAVEL_LABEL.test(label) &amp;&amp; !/agenda|schedule|programme?\b/i.test(label)) return false; // the site's own sections (Speakers, Sponsors…) stay on the site
+    if (conf &amp;&amp; !det.agenda_url &amp;&amp; /agenda|schedule|programme?\b/i.test(label) &amp;&amp; hostOf(url) === host) { det.agenda_url = url; seen.add(k); return false; }
+    seen.add(k); if (kept &gt;= 3) return false; kept++; return true;
+  };
+  d.links = links.filter(keep);
+  if (Array.isArray(d.faqs)) d.faqs = d.faqs.slice(0, 5);
+  if (typeof d.description === &quot;string&quot;) d.description = firstSentences(d.description);
+  if (det &amp;&amp; Array.isArray(det.speakers)) det.speakers = [];
+  d.extras = extras.filter((x: { label?: string; text?: string; url?: string }) =&gt; x &amp;&amp; String(x.label || &quot;&quot;).trim() &amp;&amp; (String(x.text || &quot;&quot;).trim() || keep(x))).slice(0, 3);
+  return d;
+}
+
 export async function handler(req: Request): Promise&lt;Response&gt; {
   const res = await route(req);
   for (const [k, v] of Object.entries(corsFor(req))) res.headers.set(k, v);
@@ -714,12 +762,12 @@ async function route(req: Request): Promise&lt;Response&gt; {
       system: SYSTEM,
       tools: [tool],
       tool_choice: { type: &quot;tool&quot;, name: tool.name },
-      messages: [{ role: &quot;user&quot;, content: `Today is ${today}.${sourceUrl ? ` Source URL: ${sourceUrl}` : &quot;&quot;}${EVENT_TYPES.includes(String(body.type)) ? ` The organizer says this event is a ${body.type}; use that type.` : &quot;&quot;}\n\n&lt;source&gt;\n${source}\n&lt;/source&gt;` }],
+      messages: [{ role: &quot;user&quot;, content: `Today is ${today}.${sourceUrl ? ` Source URL: ${sourceUrl}` : &quot;&quot;}${EVENT_TYPES.includes(String(body.type)) ? ` The organizer says this event is a ${body.type}; use that type.` : &quot;&quot;}${sourceUrl ? `\n${WEB_PROMPT}` : &quot;&quot;}\n\n&lt;source&gt;\n${source}\n&lt;/source&gt;` }],
     });
     if (msg.stop_reason === &quot;refusal&quot;) return json(422, { ok: false, error: &quot;The model declined this content&quot; });
     const call = msg.content.find((b) =&gt; b.type === &quot;tool_use&quot;);
     if (!call || call.type !== &quot;tool_use&quot;) return json(502, { ok: false, error: &quot;No result&quot; });
-    return json(200, { ok: true, kind, data: call.input, truncated, source: sourceUrl || null, pages });
+    return json(200, { ok: true, kind, data: kind === &quot;event&quot; &amp;&amp; sourceUrl ? tidyEventLinks(call.input, sourceUrl) : call.input, truncated, source: sourceUrl || null, pages });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json(429, { ok: false, error: &quot;Busy right now, try again in a minute&quot; });
     if (e instanceof Anthropic.AuthenticationError) return json(503, { ok: false, error: &quot;The ANTHROPIC_API_KEY secret is not valid&quot; });
@@ -728,7 +776,8 @@ async function route(req: Request): Promise&lt;Response&gt; {
   }
 }
 
-// Supabase runs this file as the function; tests import it with AI_IMPORT_TEST=1 and call the helpers directly.
-if (!Deno.env.get(&quot;AI_IMPORT_TEST&quot;)) Deno.serve(handler);
+// Supabase runs this file as the function; tests import it with AI_IMPORT_TEST=1 and call the helpers directly, and the
+// inbound function bundles it and calls handler() in process (ai/inbound-env.ts sets __AI_IMPORT_EMBEDDED first).
+if (!Deno.env.get(&quot;AI_IMPORT_TEST&quot;) &amp;&amp; !(globalThis as Record&lt;string, unknown&gt;).__AI_IMPORT_EMBEDDED) Deno.serve(handler);
 </textarea>
 <script>b.onclick=async()=>{try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}b.textContent='Copied ✓'}</script></body></html>

@@ -7443,8 +7443,39 @@ function fitTripDate(start, end, d, strict = true) {
 }
 const isoTime = (s) => /^\d{2}:\d{2}$/.test(s || '') ? s : '';
 const httpsUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
-// the function's event JSON → a 1LinkTrip config (venue resolved separately)
-function aiEventToCfg(d) {
+// Website imports: an entry with no text is only a link, so only a few useful ones stay (Dylan 12/22: "if the website lacks
+// some information, don't fill it with blank info"). Dropped: the site's homepage (the page already links it), a link another
+// entry already has, another host (a sibling subdomain is another event or edition; another domain only for one
+// Register/Tickets/RSVP action), a second action; an agenda link fills the conference's agenda field; at most 3 link-only.
+// ai-import does the same on its side (tidyEventLinks); this also covers older deployed versions.
+const AI_ACTION = /^(register|registration|rsvp|tickets?|get tickets|buy tickets|book tickets|sign up|registry)\b/i;
+const AI_TRAVEL = /travel|hotel|accommodation|lodging|getting (there|here)|directions|transport|shuttle|parking|visa/i;
+const aiUrlKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./i, '') + x.pathname.replace(/\/+$/, '') + x.search).toLowerCase(); } catch { return ''; } };
+const aiRegDomain = (h) => { const p = h.split('.'); return p.slice(p.length > 2 && /^(co|com|org|net|ac|gov|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? -3 : -2).join('.'); };
+function aiTidyLinks(notes, site, X) {
+  let s; try { s = new URL(site); } catch { return notes; }
+  const host = s.hostname.toLowerCase().replace(/^www\./, ''); const home = new Set([aiUrlKey(s.origin), aiUrlKey(s.href)]);
+  const hostOf2 = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+  const bad = (u, act) => { const h = hostOf2(u); return !h || home.has(aiUrlKey(u)) || (h !== host && (!act || aiRegDomain(h) === aiRegDomain(host))); };
+  if (X && X.agenda && bad(X.agenda, true)) delete X.agenda; // the homepage or a sibling event isn't an agenda; an agenda on its own platform is
+  const homeAct = (n) => n.url && AI_ACTION.test(n.label) && home.has(aiUrlKey(n.url)); // "RSVP · Reply by …" to the homepage keeps its text, not the link
+  notes = notes.map(n => n.text && homeAct(n) ? { ...n, url: '' } : n);
+  const seen = new Set(notes.filter(n => n.text && n.url).map(n => aiUrlKey(n.url)));
+  if (X && X.agenda) seen.add(aiUrlKey(X.agenda));
+  let action = notes.some(n => n.text && n.url && AI_ACTION.test(n.label)); let kept = 0; const hasFaqs = notes.filter(n => n.text && !n.url).length >= 2;
+  return notes.filter(n => {
+    if (n.text || /^Room block/.test(n.label)) return true; // a room block's own booking link is the point
+    if (!n.url) return false;
+    const k = aiUrlKey(n.url); const act = AI_ACTION.test(n.label);
+    if (seen.has(k) || bad(n.url, act) || (/^(faqs?|frequently asked)/i.test(n.label) && hasFaqs)) return false; // the answers are already on the page
+    if (act) { if (action) return false; action = true; }
+    else if (!AI_TRAVEL.test(n.label) && !/agenda|schedule|programme?\b/i.test(n.label)) return false; // the site's own sections (Speakers, Sponsors…) stay on the site
+    if (X && !X.agenda && /agenda|schedule|programme?\b/i.test(n.label) && hostOf2(n.url) === host) { X.agenda = n.url; seen.add(k); return false; }
+    seen.add(k); if (kept >= 3) return false; kept++; return true;
+  });
+}
+// the function's event JSON → a 1LinkTrip config (venue resolved separately); site = the website it was read from
+function aiEventToCfg(d, site) {
   const type = TYPES.includes(d.type) ? d.type : 'Party'; const c = freshEvent(type);
   c.title = cleanText(d.title, 80); c.tagline = cleanText(d.tagline, 140); c.host = cleanText(d.host, 120);
   c.description = String(d.description || '').replace(/<[^>]*>/g, '').slice(0, 3000).trim();
@@ -7452,7 +7483,9 @@ function aiEventToCfg(d) {
   const ed = isoDay(d.end_date); if (ed && ed >= c.start.slice(0, 10)) c.end = ed + (isoTime(d.end_time) && hasTime(c.start) ? 'T' + d.end_time : '');
   const trip = d.type === 'Trip';
   c.schedule = (d.schedule || []).slice(0, 80).map(x => ({ date: trip ? fitTripDate(c.start, c.end, isoDay(x.date)) : isoDay(x.date) || c.start.slice(0, 10), time: isoTime(x.time), title: cleanText(x.title, 120), note: cleanText(x.note, 200), ...(PLAN_KINDS[x.kind] ? { kind: x.kind } : {}) })).filter(x => x.title);
-  c.notes = (d.faqs || []).slice(0, 30).map(x => ({ label: cleanText(x.question, 120), text: cleanText(x.answer, 600), url: '' })).filter(x => x.label)
+  // a website import is a travel companion, not a copy of the site (Dylan 12/22): a short description, a few FAQs and extras, no speaker list
+  if (site) { const ps = c.description.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/); if (ps.length > 2) c.description = ps.slice(0, 2).join(' '); }
+  c.notes = (d.faqs || []).slice(0, site ? 5 : 30).map(x => ({ label: cleanText(x.question, 120), text: cleanText(x.answer, 600), url: '' })).filter(x => x.label)
     .concat((d.links || []).slice(0, 20).map(x => ({ label: cleanText(x.label, 80), text: '', url: httpsUrl(x.url) })).filter(x => x.label && x.url));
   const w = {}; const hb = (d.hotel_blocks || [])[0];
   if (type === 'Wedding') {
@@ -7501,7 +7534,9 @@ function aiEventToCfg(d) {
   if (!['Race', 'Concert', 'Sporting event', 'Conference', 'Performance', 'Hyrox'].includes(type)) { // other types: parking and bag rules as notes
     if (D.parking) c.notes.push({ label: 'Parking', text: tx(D.parking), url: '' }); if (D.bag_policy) c.notes.push({ label: 'Bag policy', text: tx(D.bag_policy), url: '' });
   }
-  (d.extras || []).slice(0, 20).forEach(x => { const label = tx(x.label, 80); if (label) c.notes.push({ label, text: tx(x.text, 600), url: httpsUrl(x.url) }); });
+  if (site && type === 'Conference') delete X.speakers;
+  (d.extras || []).slice(0, site ? 3 : 20).forEach(x => { const label = tx(x.label, 80); if (label) c.notes.push({ label, text: tx(x.text, 600), url: httpsUrl(x.url) }); });
+  if (site) c.notes = aiTidyLinks(c.notes, site, type === 'Conference' ? X : null);
   return c;
 }
 // start/finish and pickup places get map pins when they can be found
@@ -7531,7 +7566,7 @@ async function startFromWebsite(url, msgEl, type) {
   const j = await aiImport(type ? { url, type } : { url });
   // a category the organizer picked wins over the model's guess
   if (type && TYPES.includes(type)) { j.data = j.data || {}; if (j.data.type !== type) { j.data.type = type; } }
-  const cfg = aiEventToCfg(j.data || {});
+  const cfg = aiEventToCfg(j.data || {}, url);
   if (!cfg.title) cfg.title = hostOf(url);
   cfg.site = url; if (document.querySelector('[data-su-tonly]:checked')) cfg.travelOnly = true; // the event's own site: linked from the page (travel-only pages lead with it)
   say('Finding the venue…');
@@ -12395,5 +12430,5 @@ function hhFieldsHTML(H, head) {
   return `<div class="hh-fd">${hd}${pids.map(pid => `<p class="hh-fdn">${esc(nm.get(pid) || '')}</p><dl>${fs.map(f => { const v = f.values.find(x => x.person_id === pid); return v ? `<div><dt>${esc(f.label)}</dt><dd>${esc(v.value)}</dd></div>` : ''; }).join('')}</dl>`).join('')}</div>`;
 }
 
-window.__ep = { ot: { roGuess, roParse, otOf, hhInfoHTML, otGuestNoRsvp, otYour, glTabList: () => glTabList(), modOn: (k) => modOn(k), OT_RACE, OT_CONF, OT_GUEST }, fd: { fdParseCSV, fdImport, fdEditDlg, fdImportDlg, fdCSV, hhFieldsHTML }, sh: { shSuggest, shEditDlg, shManifestHTML, shPrint, shCSV, hhShuttleHTML, shFromSug }, ar: { arRows, arFromTrips, arEditDlg, arCSV, hhTravelHTML, hhTravelSum, arShareMount }, iv: { ivRender, ivTexts, ivDefault, ivDate, ivPrepUpload, ivOpenBuilder, ivUploadDlg, ivTabHTML, ivLangs, ivTrailStep, IV_TPLS, ivPal }, lists: { B: () => B, G: () => G, setG: (g) => { G = g; }, ivBlank, buildForm, glMount, glPaint, conflictDlg, partName, glImportDlg, glEditDlg, stPickDlg, stEditDlg, stPrint, t, stLayout, stPlace, stAdd10, stFolded, FT: [FT_W, FT_H] }, cfgMerge3, cfgTakeTheirs, glParse, glGroupRows, joinFirst, rtHTML, rtPlain, rtParas, rtToTags, rtFromTags, rtModel, rtSer, rtRead, rtEdToggle, rtSelect, trWrap, trUnwrap, actKind, ACT_KINDS, gpFilter, actChipsHTML, tripCat, ovApply, ovPick, ovLoad, shareMerge, shareApply, shareData, orgBookingLine, guestView, schedIds, ccIcon, tSub, tSubOfText, ccIk, ccTrip, TRIP_CATS, legDirURL, schedFlightFix, schedZone, hfBadge, hfOfBk, hfOfEv, hostHotelHF, itinICS, freshEvent, rsvpOf, TYPES, rqParse, rqPack, airportChoices, airFor, homeCity, spotCity, spotsByCity, bkCity, bkClean, ccCities, sortStops, shiftDates, applyShifts, bkOffTrip, hotelsNow, hotelStops, stopSuspect, normalize, geocode, openDetail, dsHTML, schedEntries, sampleDropped, spanFixed, tripView, ccCatOfTypes, brandFromSite, brandFromPalette, imagePalette, aaAccent, contrast, closestFont, PAGE_BG, airlinesFor, airlinePickHTML, bkMatch, bkMerge, bkUpsert, bkDedupe, bkClean, hotelsNow, nameLike, startFromDocument, itinKeyOf: itinKey, flightArriveFix, flightAirports, apZone, acctSyncAll,  docItems, docApply, docsHTML, normFiles, shrinkPhoto, docPrepare, bookingFile, flightName, pickAirport, flightArrival, rentalHTML, flightsHTML, stayLinks, pageDelete, pageGone, goneGet, trashGet, pageSave, apKey, textFields, staleFields, translatedView, hashStr, planEdits, editRule, hotelBrand, hotelBookAction, AIRLINE_BOOK, carBrandURL, syncKey, aiEventToCfg, aiItemsToBookings, pagesAll, DEMOS, gNearby, gMerge, gSameName, GKEY, ohOpenAt, filterPlaces, allPlaces, bookingLink, PROVIDERS, sb, makeSlug, parseGuestList, notReplied, SB_JS, parseReservation, osmQuery, classify, osmKey, OVERPASS, packEvent, unpackEvent, icsText, nearestAirports, weatherFor, nearby, L };
+window.__ep = { ot: { roGuess, roParse, otOf, hhInfoHTML, otGuestNoRsvp, otYour, glTabList: () => glTabList(), modOn: (k) => modOn(k), OT_RACE, OT_CONF, OT_GUEST }, fd: { fdParseCSV, fdImport, fdEditDlg, fdImportDlg, fdCSV, hhFieldsHTML }, sh: { shSuggest, shEditDlg, shManifestHTML, shPrint, shCSV, hhShuttleHTML, shFromSug }, ar: { arRows, arFromTrips, arEditDlg, arCSV, hhTravelHTML, hhTravelSum, arShareMount }, iv: { ivRender, ivTexts, ivDefault, ivDate, ivPrepUpload, ivOpenBuilder, ivUploadDlg, ivTabHTML, ivLangs, ivTrailStep, IV_TPLS, ivPal }, lists: { B: () => B, G: () => G, setG: (g) => { G = g; }, ivBlank, buildForm, glMount, glPaint, conflictDlg, partName, glImportDlg, glEditDlg, stPickDlg, stEditDlg, stPrint, t, stLayout, stPlace, stAdd10, stFolded, FT: [FT_W, FT_H] }, cfgMerge3, cfgTakeTheirs, glParse, glGroupRows, joinFirst, rtHTML, rtPlain, rtParas, rtToTags, rtFromTags, rtModel, rtSer, rtRead, rtEdToggle, rtSelect, trWrap, trUnwrap, actKind, ACT_KINDS, gpFilter, actChipsHTML, tripCat, ovApply, ovPick, ovLoad, shareMerge, shareApply, shareData, orgBookingLine, guestView, schedIds, ccIcon, tSub, tSubOfText, ccIk, ccTrip, TRIP_CATS, legDirURL, schedFlightFix, schedZone, hfBadge, hfOfBk, hfOfEv, hostHotelHF, itinICS, freshEvent, rsvpOf, TYPES, rqParse, rqPack, airportChoices, airFor, homeCity, spotCity, spotsByCity, bkCity, bkClean, ccCities, sortStops, shiftDates, applyShifts, bkOffTrip, hotelsNow, hotelStops, stopSuspect, normalize, geocode, openDetail, dsHTML, schedEntries, sampleDropped, spanFixed, tripView, ccCatOfTypes, brandFromSite, brandFromPalette, imagePalette, aaAccent, contrast, closestFont, PAGE_BG, airlinesFor, airlinePickHTML, bkMatch, bkMerge, bkUpsert, bkDedupe, bkClean, hotelsNow, nameLike, startFromDocument, itinKeyOf: itinKey, flightArriveFix, flightAirports, apZone, acctSyncAll,  docItems, docApply, docsHTML, normFiles, shrinkPhoto, docPrepare, bookingFile, flightName, pickAirport, flightArrival, rentalHTML, flightsHTML, stayLinks, pageDelete, pageGone, goneGet, trashGet, pageSave, apKey, textFields, staleFields, translatedView, hashStr, planEdits, editRule, hotelBrand, hotelBookAction, AIRLINE_BOOK, carBrandURL, syncKey, aiEventToCfg, aiTidyLinks, aiItemsToBookings, pagesAll, DEMOS, gNearby, gMerge, gSameName, GKEY, ohOpenAt, filterPlaces, allPlaces, bookingLink, PROVIDERS, sb, makeSlug, parseGuestList, notReplied, SB_JS, parseReservation, osmQuery, classify, osmKey, OVERPASS, packEvent, unpackEvent, icsText, nearestAirports, weatherFor, nearby, L };
 })();
