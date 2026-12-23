@@ -5606,6 +5606,7 @@ function wireMap(cfg, art, opts) {
       if (a.hotelPins && st.hotels.length) a.hotelPins(on ? [] : st.hotels);
     }
     const lg = art.querySelector('[data-slot="legend"]'); if (lg) lg.hidden = on;
+    if (wrap) wrap.classList.toggle('sv-on', on); // the map key (Your hotel, Hotel) is about pins that are hidden now
     if (on && areaBtn) areaBtn.hidden = true;
     svList(); svChip();
   };

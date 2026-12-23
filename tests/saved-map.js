@@ -68,6 +68,7 @@ const planChanged = (page, src) => page.evaluate((src) => { const el = [...docum
     const g1 = await page.evaluate(() => window.__gmap.c);
     ok(Math.abs(g1.lat - (38.7075 + 0.003 + 0.002)) < 2e-3, `google: map fitted to the saved places (${g1.lat.toFixed(4)})`);
     const list = await page.evaluate(() => ({ food: document.querySelector('[data-slot="food"]').hidden, rows: [...document.querySelectorAll('[data-sv-list] .place-row b')].map(b => b.textContent), head: document.querySelector('[data-sv-list] .pf-count').textContent, search: getComputedStyle(document.querySelector('[data-ccb="near"] .ccb-row2')).display }));
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('[data-slot="map-key"]')).display === 'none'), 'google: the map key (Your hotel / Hotel) is hidden while Saved is on');
     ok(list.food && list.rows.join() === 'Tasca 1,Tasca 3' && /2 saved places/.test(list.head) && list.search === 'none', `google: list under the map = the saved places (${JSON.stringify(list)})`);
     await page.click('[data-sv-chip]'); await page.waitForTimeout(300);
     const back = await on(); const c2 = await page.evaluate(() => ({ ...window.__gmap.c, z: window.__gmap.z }));

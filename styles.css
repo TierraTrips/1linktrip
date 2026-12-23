@@ -2623,3 +2623,4 @@ a.vbar-note { text-decoration: none; }
 .ccb.sv-on .ccb-row2, .ccb.sv-on .ccb-pills { display: none; }
 .sv-chip { border-color: color-mix(in srgb, #E8A100 60%, var(--line, #ddd)); }
 .sv-chip .cci svg { width: 18px; height: 18px; }
+.map-wrap.sv-on .map-key { display: none; }
