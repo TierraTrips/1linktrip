@@ -124,3 +124,14 @@ window.EP_I18N = {"es":{"Set as my hotel":"Elegir como mi hotel","Other hotel…
   add('it', {"Attendees and speakers, agenda, badges, airport pickups": "Partecipanti e relatori, programma, badge, navette dall’aeroporto", "Runners, waves, race weekend, volunteers, shuttles": "Corridori, onde, weekend di gara, volontari, navette", "See a sample event from the organizer’s side: travel first (where people come from, arrivals, hotels), plus the features each kind of event needs. No sign-up; changes stay in your browser.": "Guarda un evento di esempio dal lato organizzatore: prima il viaggio (da dove arrivano le persone, arrivi, hotel), poi le funzioni che servono a ogni tipo di evento. Senza registrazione; le modifiche restano nel tuo browser."});
   add('ja', {"Attendees and speakers, agenda, badges, airport pickups": "参加者と登壇者、プログラム、名札、空港送迎", "Runners, waves, race weekend, volunteers, shuttles": "ランナー、ウェーブ、大会の週末、ボランティア、送迎", "See a sample event from the organizer’s side: travel first (where people come from, arrivals, hotels), plus the features each kind of event needs. No sign-up; changes stay in your browser.": "主催者側から見たサンプルイベントです。まず旅行（参加者の出発地、到着、ホテル）、そのうえでイベントの種類ごとに必要な機能。登録不要で、変更はこのブラウザ内だけに残ります。"});
 })(window.EP_I18N);
+
+// The new home, "What are you planning?" (Dylan 12/22)
+(function (I) {
+  const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', { 'Paste a website link': 'Pega el enlace de un sitio web', 'or pick a type': 'o elige un tipo', 'For planners': 'Para organizadores' });
+  add('fr', { 'Paste a website link': 'Collez le lien d’un site web', 'or pick a type': 'ou choisissez un type', 'For planners': 'Pour les organisateurs' });
+  add('pt', { 'Paste a website link': 'Cole o link de um site', 'or pick a type': 'ou escolha um tipo', 'For planners': 'Para organizadores' });
+  add('de', { 'Paste a website link': 'Link zu einer Website einfügen', 'or pick a type': 'oder einen Typ wählen', 'For planners': 'Für Planer' });
+  add('it', { 'Paste a website link': 'Incolla il link di un sito', 'or pick a type': 'o scegli un tipo', 'For planners': 'Per gli organizzatori' });
+  add('ja', { 'Paste a website link': 'ウェブサイトのリンクを貼り付け', 'or pick a type': 'または種類を選ぶ', 'For planners': 'プランナー向け' });
+})(window.EP_I18N);

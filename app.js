@@ -1657,57 +1657,97 @@ async function copy(text) {
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(t('Link copied')); } catch { toast(t('Copy failed. Select the link and copy it.')); } ta.remove(); }
 }
 
-// ---------- landing ----------
+// ---------- landing: the "What are you planning?" home (new design, Dylan 12/22) ----------
+// A full-bleed type photo to the top of the phone; start from a website or a document (the AI import, same as setup);
+// or pick a type and go on to its name and date (setup step 1). My pages, What your guests get, examples, language below.
+const HM = { pick: '' }; let HM_PICK = ''; // HM_PICK: a type handed to setup (#setup opens at step 1 with it)
+const HM_IC = { web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+  doc: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>',
+  share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+  weather: '<path d="M7 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17 18z"/>',
+  pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  plane: '<path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-1 1z"/>',
+  route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+  hotel: '<path d="M4 21V5l8-2v18M12 8h8v13M8 8v.01M8 12v.01M8 16v.01M16 12v.01M16 16v.01"/>',
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 21V3c-2 1.5-3 4-3 7v3h3"/>',
+  todo: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8.5 9h7M8.5 12.5h5"/>',
+  mytrip: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8 12l2.5 2.5L16 9"/>' };
+const hmIc = (k) => `<svg class="hm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${HM_IC[k]}</svg>`;
+const HM_GET = [['weather', 'Weather', 'The forecast for your dates.'], ['pin', 'Map', 'The venue and what’s around it.'], ['plane', 'Flights', 'The nearest airports and fares.'],
+  ['route', 'Getting around', 'Directions, transit, rideshare and rental cars.'], ['hotel', 'Hotels', 'Places to stay near the venue.'], ['food', 'Food', 'Restaurants and bars in the area.'],
+  ['todo', 'Things to do', 'Tours, sights and activities.'], ['note', 'Event details', 'RSVP, dress code, packet pickup and more.'], ['mytrip', 'Full itinerary', 'Their bookings and your schedule in one place.']];
+const hmPhoto = (type) => type ? suPhoto(type) : 'img/types/trip.webp';
+// the dark top while the home is on screen (Safari's top edge and the status bar tint to the photo), the usual paper elsewhere
+function homeChrome() {
+  const on = !!document.querySelector('#app > .land.home'); const tc = document.querySelector('meta[name=theme-color]');
+  if (tc) tc.content = on ? '#16323B' : '#EDF4F1';
+  document.documentElement.classList.toggle('on-home', on); document.body.classList.toggle('on-home', on);
+}
+new MutationObserver(homeChrome).observe(document.getElementById('app'), { childList: true });
 function renderLanding() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = '1LinkTrip — ' + t('one link for your guests’ whole trip');
-  const draft = LS.get('draft');
+  const pick = HM.pick; const brandOn = LS.get('aiBrand') !== false;
   $('#app').innerHTML = `
-  <main class="land home">
-    <header class="land-top"><a class="brand" href="#">${BRAND}</a><span class="land-nav"><a class="link" href="#mine">${t(LS.get('signedIn') ? 'My pages' : 'Sign in')}</a><button type="button" class="btn sm" id="share-app" aria-label="${t('Share')}"><svg class="share-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg><span class="share-lbl">${t('Share')}</span></button><a class="btn primary top-cta" href="#setup" aria-hidden="true" tabindex="-1">${t('Create a page')}</a></span></header>
-    <section class="land-hero">
-      <div class="land-copy">
-        <h1>${t('One link for your guests’ whole trip.')}</h1>
-        <p class="lede">${t('Add your event and venue. Guests get your schedule, directions and places to stay.')}</p>
-        <div class="btns"><a class="btn primary big" id="hero-cta" href="#setup">${t('Create a page')}</a></div>
-        <p class="muted small">${t('Free, no account needed.')} <a class="link" href="#examples">${t('See examples')}</a></p>
+  <main class="land home hm">
+    <div class="hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
+      <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><a class="hm-pill" href="#mine">${t(LS.get('signedIn') ? 'My pages' : 'Sign in')}</a>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
+      <h1>${t('What are you planning?')}</h1></div>
+    <div class="hm-main">
+      <div class="hm-start">
+        <div class="hm-paste"><form class="hm-in" data-hm-url-form novalidate>${hmIc('web')}<input id="hm-url" type="url" inputmode="url" placeholder="${esc(t('Paste a website link'))}" aria-label="${esc(t('Event website'))}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="btn primary" data-hm-go>${t('Fill in')}</button></form>
+          <div class="hm-sws"><label class="hm-sw"><input type="checkbox" data-hm-brand${brandOn ? ' checked' : ''}><span class="hm-tg" aria-hidden="true"></span>${t('Use the site’s colors and logo')}</label><label class="hm-sw"><input type="checkbox" data-su-tonly data-hm-tonly><span class="hm-tg" aria-hidden="true"></span>${t('Just for travel')}</label></div>
+          <p class="hint hm-msg" data-hm-ai-msg role="status" aria-live="polite"></p><div data-hm-ai-signin></div></div>
+        <div class="hm-doc"><label class="hm-drop" data-hm-drop><input type="file" id="hm-doc-file" accept="application/pdf,.pdf,image/*" hidden>${hmIc('doc')}<b>${t('Upload a document')}</b><small>${t('Choose a PDF or photo')}</small></label>
+          <p class="hint hm-msg" data-hm-doc-msg role="status" aria-live="polite"></p><div data-hm-doc-signin></div></div>
       </div>
-    </section>
-    ${myPagesHTML()}
-    <section class="land-what">
-      <h2>${t('What your guests get')}</h2>
-      <dl>
-        <div><dt>${t('Weather')}</dt><dd>${t('The forecast for your dates.')}</dd></div>
-        <div><dt>${t('Map')}</dt><dd>${t('The venue and what’s around it.')}</dd></div>
-        <div><dt>${t('Flights')}</dt><dd>${t('The nearest airports and fares.')}</dd></div>
-        <div><dt>${t('Getting around')}</dt><dd>${t('Directions, transit, rideshare and rental cars.')}</dd></div>
-        <div><dt>${t('Hotels')}</dt><dd>${t('Places to stay near the venue.')}</dd></div>
-        <div><dt>${t('Food')}</dt><dd>${t('Restaurants and bars in the area.')}</dd></div>
-        <div><dt>${t('Things to do')}</dt><dd>${t('Tours, sights and activities.')}</dd></div>
-        <div><dt>${t('Event details')}</dt><dd>${t('RSVP, dress code, packet pickup and more.')}</dd></div>
-        <div><dt>${t('Full itinerary')}</dt><dd>${t('Their bookings and your schedule in one place.')}</dd></div>
-      </dl>
-    </section>
+      <div class="hm-or">${t('or pick a type')}</div>
+      <div class="hm-types">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="hm-chip ${pick === type ? 'on' : ''}" aria-pressed="${pick === type}" data-hm-type="${esc(type)}"><img src="${suPhoto(type, true)}" alt="" width="44" height="44" decoding="async">${esc(t(label))}</button>`).join('')}</div>
+      <div class="hm-next"><button type="button" class="btn primary big" data-hm-next ${pick ? '' : 'disabled'}>${t('Next')}</button></div>
+      ${myPagesHTML()}
+      <section class="hm-get" id="hm-get"><h2>${t('What your guests get')}</h2>
+        <ul>${HM_GET.map(([k, l, d]) => `<li>${hmIc(k)}<b>${t(l)}</b><span>${t(d)}</span></li>`).join('')}</ul></section>
+      <footer class="hm-foot"><span class="muted">${t('Free, no account needed.')}</span><a href="#examples">${t('Examples')}</a><a href="#planners">${t('For planners')}</a>
+        <label class="hm-lang">${t('Language')} <select data-hm-lang>${LANGS.map(([k, n]) => `<option value="${k}" lang="${k}" ${k === LANG ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></footer>
+    </div>
   </main>`;
   wireLanding(); wireHomeHeader();
 }
-// One "Create a page" at a time: the header button shows only while the hero button is scrolled off-screen.
-// The header turns sticky with a bottom rule once the page scrolls (styles in home.css).
-let homeIO = null;
-function homeScroll() { const top = $('.land.home .land-top'); if (top) top.classList.toggle('scrolled', scrollY > 4); }
-addEventListener('scroll', homeScroll, { passive: true });
 function wireHomeHeader() {
-  if (homeIO) { homeIO.disconnect(); homeIO = null; }
   $('#share-app')?.addEventListener('click', async () => { // share 1LinkTrip itself (installed home-screen app has no browser share icon)
     const url = siteBase();
     if (navigator.share) { try { await navigator.share({ title: '1LinkTrip', text: 'One link for your guests’ whole trip.', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     copy(url);
   });
-  const top = $('.land.home .land-top'), cta = top && top.querySelector('.top-cta'), hero = $('#hero-cta'); if (!cta || !hero) return;
-  const set = (show) => { top.classList.toggle('show-cta', show); cta.setAttribute('aria-hidden', show ? 'false' : 'true'); cta.tabIndex = show ? 0 : -1; };
-  if (!('IntersectionObserver' in window)) { set(true); return; }
-  homeIO = new IntersectionObserver((es) => set(!es[es.length - 1].isIntersecting), { rootMargin: `-${top.offsetHeight}px 0px 0px 0px`, threshold: 0 });
-  homeIO.observe(hero); homeScroll();
+}
+// a type picked on the home: the photo and the pill change; Next opens setup at name and date
+function hmPick(type) {
+  HM.pick = HM.pick === type ? '' : type;
+  $$('.hm-chip').forEach(x => { const on = x.dataset.hmType === HM.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  const nb = $('[data-hm-next]'); if (nb) nb.disabled = !HM.pick;
+  const img = $('.hm-ph'); if (img) img.src = hmPhoto(HM.pick);
+}
+// Start from a website / a document: the same AI import as setup step 0 (sign-in first; setup resumes it after)
+async function hmUrlGo() {
+  const inp = $('#hm-url'); const msg = $('[data-hm-ai-msg]'); const url = normSite(inp ? inp.value : '');
+  if (!url) { msg.textContent = t('That doesn’t look like a website link.'); if (inp) inp.focus(); return; }
+  const btn = $('[data-hm-go]'); btn.disabled = true;
+  try { await startFromWebsite(url, msg, HM.pick || ''); }
+  catch (e) {
+    btn.disabled = false;
+    if (e.signin) { LS.set('pendingAiUrl', url); LS.set('pendingAiType', HM.pick || ''); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-hm-ai-signin]').innerHTML = signInFormHTML(''); return; }
+    msg.textContent = e.message || t('Couldn’t read that site.');
+  }
+}
+async function hmDocGo(file) {
+  const msg = $('[data-hm-doc-msg]'); const drop = $('[data-hm-drop]'); if (drop) drop.classList.add('busy');
+  try { await startFromDocument(file, msg, HM.pick || ''); }
+  catch (e) {
+    if (drop) drop.classList.remove('busy');
+    if (e.signin) { LS.set('pendingAiDoc', HM.pick || '-'); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-hm-doc-signin]').innerHTML = signInFormHTML(''); return; }
+    msg.textContent = e.message || t('Couldn’t read that file.'); toast(t('Couldn’t read that file:') + ' ' + (e.message || t('try again')));
+  }
 }
 // ---------- viewer ----------
 // ---------- builder ----------
@@ -1915,7 +1955,7 @@ function renderBroken() {
 let LANG = 'en';
 const I18N = window.EP_I18N || {};
 // the organizer's own screens (landing, setup, editor, My pages) follow the phone/browser language when it's an interface language
-const uiLang = () => (navigator.languages || [navigator.language || 'en']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => LOCALES[x]) || 'en';
+const uiLang = () => (LOCALES[LS.get('uiLang')] && LS.get('uiLang')) || (navigator.languages || [navigator.language || 'en']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => LOCALES[x]) || 'en';
 const t = (s, vars) => { let r = (I18N[LANG] && I18N[LANG][s]) || s; if (vars) r = r.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''); return r; };
 // a word that needs its own translation in one place ("Guests" the tab, not the head count): key "Guests (tab)", English as is
 const tCtx = (ctx, s) => (I18N[LANG] && I18N[LANG][s + ' (' + ctx + ')']) || t(s);
@@ -3703,6 +3743,7 @@ function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = t('Create a page') + ' · 1LinkTrip';
   SU = { step: 0, cfg: freshEvent('Party'), results: [], q: '', msg: '' }; LS.del('draftHosted'); LS.set('draftId', newPid());
+  if (HM_PICK) { const ty = HM_PICK; HM_PICK = ''; Object.assign(SU, { pick: ty, aiType: ty, cfg: freshEvent(ty), typed: true, step: 1, fromHome: true }); } // a type picked on the home: on to name and date
   B = { cfg: SU.cfg, venueResults: [] };
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
   suRender();
@@ -3784,7 +3825,7 @@ document.addEventListener('click', (e) => {
   else if (d.su === 'ai-go') suAIGo();
   else if (d.su === 'doc-open') { const f = $('.su-doc-form'); f.hidden = !f.hidden; $('.su-ai-form').hidden = true; if (!f.hidden) { SU.aiType = SU.pick || ''; suAIHint(); } }
   else if (d.si === 'send') signInSubmit($('.setup'));
-  else if (d.su === 'back') { SU.step = Math.max(0, SU.step - 1); suRender(); }
+  else if (d.su === 'back') { if (SU.step === 1 && SU.fromHome) { location.hash = '#'; return; } SU.step = Math.max(0, SU.step - 1); suRender(); }
   else if (d.su === 'skip') { c.venue = null; SU.step = 3; suRender(); }
   else if (d.su === 'next') { if (!b.disabled) { SU.step++; suRender(); } }
   else if (d.su === 'search') suSearch();
@@ -5530,6 +5571,24 @@ function samplesHTML() {
 }
 function wireLanding() {
   const m = $('.land'); if (!m) return;
+  // the new home: types, Next, start from a website or a document, sign-in for the import, language
+  m.addEventListener('click', (e) => {
+    const ty = e.target.closest('[data-hm-type]'); if (ty) { hmPick(ty.dataset.hmType); return; }
+    if (e.target.closest('[data-hm-next]')) { if (HM.pick) { HM_PICK = HM.pick; location.hash = '#setup'; } return; }
+    const sio = e.target.closest('[data-si-oauth]'); if (sio) { oauthSignIn(sio.dataset.siOauth); LS.set('afterSignIn', '#setup'); return; }
+    const si = e.target.closest('[data-si]'); if (si && si.dataset.si === 'send') { signInSubmit(si.closest('[data-hm-ai-signin], [data-hm-doc-signin]'), () => LS.set('afterSignIn', '#setup')); return; }
+  });
+  m.addEventListener('submit', (e) => { if (e.target.matches('[data-hm-url-form]')) { e.preventDefault(); hmUrlGo(); } });
+  m.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.matches('[data-hm-brand]')) LS.set('aiBrand', el.checked);
+    else if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
+    else if (el.matches('[data-hm-lang]')) { LS.set('uiLang', el.value); renderLanding(); $('[data-hm-lang]')?.focus(); }
+  });
+  const dz = $('[data-hm-drop]', m); if (dz) {
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); }); dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) hmDocGo(f); });
+  }
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-mp-del]'); if (!b) return; const x = pagesAll().find(p => p.pid === b.dataset.mpDel); if (!x) return;
     const name = (x.cfg && x.cfg.title) || t('Untitled');
@@ -5544,7 +5603,7 @@ function wireLanding() {
 // the account's pages arrived or changed (sync on open / sign-in): refresh whatever list is on screen
 addEventListener('ep-pages', () => {
   const land = $('.land.home');
-  if (land) { const h = myPagesHTML(), sec = $('#my-pages', land); if (sec) { if (h) sec.outerHTML = h; else sec.remove(); } else if (h) $('.land-hero', land)?.insertAdjacentHTML('afterend', h); }
+  if (land) { const h = myPagesHTML(), sec = $('#my-pages', land); if (sec) { if (h) sec.outerHTML = h; else sec.remove(); } else if (h) $('#hm-get', land)?.insertAdjacentHTML('beforebegin', h); }
   // a guest page that turns out to be this account's own (pages arrived from the account): reopen it as the owner's page
   const v = $('.viewer .vbar a[href^="#edit="]'); const slug = locQ().get('e');
   if (v && slug && !$('#sheet[open], dialog.ds-sheet[open]') && pagesAll().some(p => p.hosted && p.hosted.slug === slug)) route();
@@ -11769,7 +11828,7 @@ function route() {
   if (h.startsWith('ex=')) { const e = window.EXAMPLES[h.slice(3)]; if (e) return renderViewer(normalize(clone(e)), { exampleId: h.slice(3), tab }); return renderBroken(); }
   if (h.startsWith('edit=')) { const c = unpackEvent(h.slice(5)); if (c) { delete c.ek; delete c._ek; return renderBuilder(c, t('Editing a copy. The original link won’t change.')); } return renderBroken(); }
   if (h.startsWith('edit-ex=')) { const e = window.EXAMPLES[h.slice(8)]; if (e) return renderBuilder(clone(e), t('Copy of an example. Tap Share to get your own link.')); }
-  if (h === 'examples') { SU = null; return renderExamples(); }
+  if (h === 'examples' || h === 'planners') { SU = null; renderExamples(); if (h === 'planners') $('#for-planners')?.scrollIntoView(); return; }
   if (h === 'setup') return renderSetup();
   if (h === 'new') { const d = LS.get('draft'); return d && d.title ? renderBuilder(d, null, LS.get('draftHosted'), LS.get('draftId') || undefined) : renderSetup(); }
   if (h.startsWith('page=')) { const x = pagesAll().find(p => p.pid === h.slice(5)); if (x) { window.__ownTab = tab || ''; return renderBuilder(x.cfg, null, x.hosted, x.pid); } }
