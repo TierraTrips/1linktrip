@@ -3,6 +3,9 @@
 //   owner's More (⋯) signed out: Sign in → the sign-in screen;  signed in: "Signed in as <email>" + Sign out
 //   My pages         signed in: the email and a Sign out button
 // Sign out (from any of them) ends the session, clears the flag and lands on the home page, signed out, no reload.
+// New page always starts clean (12/24, "It's opening up as Maya and Theo wedding when I try to create new event"):
+// a left-over draft, an old untimed or expired pending import / publish never reopens or re-imports a past page; a
+// fresh pending import resumes only right after the sign-in it asked for; the old page stays in My pages.
 // The Supabase client is a stand-in (session kept in localStorage 'fake-session'); nothing goes to the network. 390px.
 //
 //   python3 -m http.server 8782 --bind 127.0.0.1 &  BASE=http://127.0.0.1:8782/ node tests/account-menu.js
@@ -98,6 +101,51 @@ function fakeSupabase(email) {
   await p.evaluate(() => localStorage.setItem('ep:signedIn', 'true')); await p.reload();
   await p.waitForFunction(() => /Sign in/.test(document.querySelector('[data-hm-acct]')?.textContent || ''));
   ok(!(await signedOutState()).flag, 'stale flag: cleared, header shows Sign in');
+
+  // ---- New page starts clean, whatever this device has left over ----
+  const imports = []; await p.route('**/functions/v1/ai-import', r => { if (r.request().method() === 'POST') imports.push(r.request().postData() || ''); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'test stub' }) }); });
+  const MAYA = { type: 'Wedding', title: 'Maya & Theo', start: '2027-06-12', end: '2027-06-13', site: 'https://mayaandtheo.example' };
+  const leftovers = (extra) => p.evaluate(([cfg, extra]) => {
+    localStorage.clear(); const S = (k, v) => localStorage.setItem('ep:' + k, JSON.stringify(v));
+    localStorage.setItem('fake-session', '1'); S('signedIn', true); S('aiReady', { t: Date.now(), ok: true });
+    S('pages', [{ pid: 'pmaya', cfg, url: '', hosted: null, updated: Date.now() }]); S('draft', cfg); S('draftId', 'pmaya'); S('draftHosted', { id: 'x', slug: 'maya-theo', owner: 'u', pub: false });
+    Object.entries(extra).forEach(([k, v]) => S(k, v));
+  }, [MAYA, extra]);
+  const setupClean = async (label) => {
+    await p.waitForSelector('.setup .su-main'); await p.waitForTimeout(700);
+    const st = await p.evaluate(() => { const g = (k) => JSON.parse(localStorage.getItem('ep:' + k) || 'null'); return { draft: g('draft'), id: g('draftId'), hosted: g('draftHosted'), pages: g('pages') || [], pu: g('pendingAiUrl'), pt: g('pendingAiType'), title: document.querySelector('#su-title')?.value || '' }; });
+    ok(!st.draft || !/Maya/.test(st.draft.title || ''), `${label}: the setup draft is not Maya & Theo`);
+    ok(st.id && st.id !== 'pmaya' && !st.hosted, `${label}: a new page id, not the old page's (${st.id})`);
+    ok(st.pages.some(x => x.pid === 'pmaya' && /Maya/.test(x.cfg.title)), `${label}: the old page is still in My pages`);
+    ok(!/Maya/.test(st.title) && !(await p.$('.builder')), `${label}: setup, not the old page's builder`);
+    return st;
+  };
+  // 1. My pages → New page, with a left-over draft + an old untimed pending import and afterSignIn from a failed sign-in
+  await leftovers({ pendingAiUrl: 'https://mayaandtheo.example', pendingAiType: 'Wedding', afterSignIn: '#setup' });
+  await p.goto(BASE + '#mine'); await p.waitForSelector('.mine-nav a[href="#setup"]'); await p.click('.mine-nav a[href="#setup"]');
+  let s1 = await setupClean('My pages → New page'); ok(!s1.pu && !s1.pt, 'old untimed pending import dropped');
+  ok(imports.length === 0, 'no import ran (old pending import not resumed)');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/new-page-clean-390.png` });
+  // 2. home: pick a type, Next → setup step 1 with an empty name
+  await leftovers({}); await p.goto(BASE + '#'); await p.waitForSelector('[data-hm-type]'); await p.click('[data-hm-type="Wedding"]'); await p.click('[data-hm-next]');
+  await setupClean('home → type → Next'); ok(await p.$eval('#su-title', i => i.value === ''), 'home Next: the name starts empty');
+  // 3. an expired timed pending import, opening #setup directly
+  await leftovers({ pendingAiUrl: { url: 'https://mayaandtheo.example', type: 'Wedding', at: Date.now() - 2 * 3600e3 } }); await p.goto(BASE + '#setup'); await p.reload();
+  await setupClean('expired pending import'); ok(imports.length === 0, 'expired pending import: no import');
+  // 4. a fresh pending import but no sign-in just happened: not resumed
+  await leftovers({ pendingAiUrl: { url: 'https://mayaandtheo.example', type: 'Wedding', at: Date.now() } }); await p.goto(BASE + '#setup'); await p.reload();
+  await setupClean('fresh pending, no sign-in'); ok(imports.length === 0, 'fresh pending import without its sign-in: no import');
+  // 5. a stale sign-in return: old pending import / publish, then the user signs in from elsewhere → no Maya
+  await leftovers({ pendingAiUrl: 'https://mayaandtheo.example', afterSignIn: '#setup', pendingPublish: { cfg: MAYA, hosted: null } });
+  await p.goto(BASE + '#access_token=x&type=magiclink'); await p.waitForSelector('.setup .su-main, .mine-h, .mine-in'); await p.waitForTimeout(800);
+  ok(!(await p.$('.builder')) && imports.length === 0, 'sign-in return with an old pending publish / import: no Maya page, no import');
+  ok(!(await p.evaluate(() => localStorage.getItem('ep:pendingPublish'))), 'old pending publish dropped');
+  // 6. the import that asked for the sign-in, back within 30 minutes: resumes
+  await leftovers({ pendingAiUrl: { url: 'https://new-event.example', type: 'Party', at: Date.now() - 60e3 }, afterSignIn: '#setup' });
+  await p.goto(BASE + '#access_token=x&type=magiclink'); await p.waitForSelector('.setup .su-main');
+  await p.waitForFunction(() => document.querySelector('#su-ai-url')?.value === 'https://new-event.example', null, { timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  ok(imports.length === 1 && imports[0].includes('new-event.example'), `fresh import right after its sign-in: resumed (${imports.length})`);
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();

@@ -1893,7 +1893,7 @@ async function hmUrlGo() {
   try { await startFromWebsite(url, msg, HM.pick || ''); }
   catch (e) {
     btn.disabled = false;
-    if (e.signin) { LS.set('pendingAiUrl', url); LS.set('pendingAiType', HM.pick || ''); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-hm-ai-signin]').innerHTML = signInFormHTML(''); return; }
+    if (e.signin) { pendSet('pendingAiUrl', { url, type: HM.pick || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-hm-ai-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that site.');
   }
 }
@@ -1902,7 +1902,7 @@ async function hmDocGo(file) {
   try { await startFromDocument(file, msg, HM.pick || ''); }
   catch (e) {
     if (drop) drop.classList.remove('busy');
-    if (e.signin) { LS.set('pendingAiDoc', HM.pick || '-'); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-hm-doc-signin]').innerHTML = signInFormHTML(''); return; }
+    if (e.signin) { pendSet('pendingAiDoc', { type: HM.pick || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-hm-doc-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that file.'); toast(t('Couldn’t read that file:') + ' ' + (e.message || t('try again')));
   }
 }
@@ -3951,7 +3951,8 @@ function suHero() {
 function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = t('Create a page') + ' · 1LinkTrip';
-  SU = { step: 0, cfg: freshEvent('Party'), results: [], q: '', msg: '' }; LS.del('draftHosted'); LS.set('draftId', newPid());
+  SU = { step: 0, cfg: freshEvent('Party'), results: [], q: '', msg: '' }; pagesAll(); LS.del('draft'); LS.del('draftHosted'); LS.set('draftId', newPid()); // a clean page; the last one stays in My pages
+  LS.del('pendingAiType'); ['pendingAiUrl', 'pendingAiDoc'].forEach(k => { const v = LS.get(k); if (!v || typeof v !== 'object' || !(v.at > Date.now() - PEND_MS)) LS.del(k); }); // old untimed / expired imports
   if (HM_PICK) { const ty = HM_PICK; HM_PICK = ''; Object.assign(SU, { pick: ty, aiType: ty, cfg: pickEvent(ty), typed: true, step: 1, fromHome: true }); } // a type picked on the home: on to name and date
   B = { cfg: SU.cfg, venueResults: [] };
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
@@ -4005,8 +4006,11 @@ function suRender() {
     dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); }); dz.addEventListener('dragleave', () => dz.classList.remove('over'));
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) suDocGo(f); });
   } }
+  const resume = n === 0 ? SU_RESUME : null; SU_RESUME = null; // only right after the sign-in that import asked for
   if (n === 0) aiReady().then(ok => { const el = $('[data-su-ai]'); if (el && ok) el.hidden = false;
-    const pd = LS.get('pendingAiDoc'); if (ok && pd && el) { LS.del('pendingAiDoc'); el.querySelector('.su-doc-form').hidden = false; SU.pick = SU.aiType = pd === '-' ? '' : pd; $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); $('[data-su-doc-msg]').textContent = t('Signed in. Choose your document again.'); } const pend = LS.get('pendingAiUrl'); if (ok && pend && el) { LS.del('pendingAiUrl'); sbUser().then(u => { if (!u) return; el.querySelector('.su-ai-form').hidden = false; $('#su-ai-url').value = pend; SU.pick = SU.aiType = LS.get('pendingAiType') || ''; LS.del('pendingAiType'); $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); suAIGo(); }).catch(() => {}); } });
+    const R = resume; if (!(ok && R && el)) return;
+    if (R.doc) { el.querySelector('.su-doc-form').hidden = false; SU.pick = SU.aiType = R.doc.type || ''; $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); $('[data-su-doc-msg]').textContent = t('Signed in. Choose your document again.'); return; }
+    if (R.url) sbUser().then(u => { if (!u || !SU || !$('#su-ai-url')) return; el.querySelector('.su-ai-form').hidden = false; $('#su-ai-url').value = R.url; SU.pick = SU.aiType = R.utype || ''; $$('.su-type').forEach(x => { const on = x.dataset.suType === SU.aiType; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); const nb = $('[data-su="next0"]'); if (nb) nb.disabled = !SU.pick; suAIHint(); suHero(); suAIGo(); }).catch(() => {}); });
   placeAutocomplete($('#su-q'), { bias: () => null, onPick: (id, tok) => gpVenue(id, tok).then(r => {
     if (!SU) return; const cc = SU.cfg; cc.venue = { name: r.name, address: r.address, lat: r.lat, lon: r.lon, city: r.city, region: r.region, country: r.country, cc: r.cc }; SU.q = r.name; SU.results = []; SU.msg = '';
     suRender(); lookupTZ(r.lat, r.lon).then(tz => { cc.tz = tz; LS.set('draft', cc); }).catch(() => {});
@@ -4712,6 +4716,13 @@ async function signInSubmit(root, after) {
   try { if (after) after(); await sendMagicLink(email); LS.set('signinEmail', email); root.querySelector('.signin').outerHTML = `<div class="signin sent"><p><b>${t('Check your email.')}</b> ${esc(t('We sent a sign-in link to {e}. Open it on this device to finish.', { e: email }))}</p><button type="button" class="link" data-si="retry">${t('Use a different email')}</button></div>`; }
   catch (e) { btn.disabled = false; hint.textContent = /rate|too many|seconds/i.test(e.message || '') ? t('Sign-in email limit reached for now. Use Continue with Google, or try the email link again in an hour.') : t('Couldn’t send the link.') + ' ' + (e.message || t('Try again.')); }
 }
+// a step waiting on a sign-in (an import, Share, Save): kept 30 minutes with its time, taken once, then forgotten. An old
+// one (a failed sign-in long ago, or the older untimed form) is dropped, so it can never reopen or re-import a past page
+// (12/24: "It's opening up as Maya and Theo wedding when I try to create new event").
+const PEND_MS = 30 * 60 * 1000;
+function pendSet(k, v) { LS.set(k, { ...v, at: Date.now() }); }
+function pendTake(k) { const v = LS.get(k); LS.del(k); return v && typeof v === 'object' && v.at > Date.now() - PEND_MS && v.at <= Date.now() + 60000 ? v : null; }
+let SU_RESUME = null; // set by authReturn for #setup: the import that asked for the sign-in
 async function authReturn() {
   $('#app').innerHTML = `<main class="land"><section class="broken"><h1>${t('Signing you in…')}</h1></section></main>`;
   let session = null;
@@ -4722,11 +4733,13 @@ async function authReturn() {
   const pp = LS.get('pendingPlanner'); LS.del('pendingPlanner'); // signed in from a co-planner invite: join, then open the page
   if (pp && pp.tok && SLUG_RE.test(pp.slug || '')) { await plannerJoin(pp.tok); history.replaceState(null, '', siteBase() + '?e=' + pp.slug); return route(); }
   const sync = acctSyncAll(); // this device's pages join the account
-  const ps = LS.get('pendingSave'); LS.del('pendingSave');
+  const ps = pendTake('pendingSave');
   if (ps && ps.packed) { history.replaceState(null, '', siteBase() + '#e=' + ps.packed); route(); return saveLongToMine(ps.packed, $('[data-save-mine]')); }
-  const p = LS.get('pendingPublish'); LS.del('pendingPublish');
-  if (p && p.cfg) { LS.set('draft', p.cfg); LS.set('draftHosted', p.hosted || null); history.replaceState(null, '', siteBase() + '#new'); renderBuilder(p.cfg, null, p.hosted || null, LS.get('draftId') || undefined); publish({ host: true }); return; }
+  const p = pendTake('pendingPublish'); // the page it was for (its own pid), never whatever page is open now
+  if (p && p.cfg) { const pid = p.pid || newPid(); LS.set('draft', p.cfg); LS.set('draftHosted', p.hosted || null); LS.set('draftId', pid); history.replaceState(null, '', siteBase() + '#page=' + pid); renderBuilder(p.cfg, null, p.hosted || null, pid); publish({ host: true }); return; }
   const back = LS.get('afterSignIn'); LS.del('afterSignIn');
+  const pu = pendTake('pendingAiUrl'), pd = pendTake('pendingAiDoc'); // an import that asked for this sign-in: resumed on #setup, else dropped
+  SU_RESUME = back === '#setup' && (pu || pd) ? { url: pu && pu.url, utype: pu && pu.type, doc: pd } : null;
   if (back && back !== '#mine' && /^#(mine|new|setup|page=[\w-]+$|guests\/[0-9a-f-]{36}$)/.test(back)) { history.replaceState(null, '', siteBase() + back); return route(); }
   if (back && /^\?e=[a-z0-9-]+(#t=[a-z]+)?$/.test(back)) { history.replaceState(null, '', siteBase() + back); return route(); } // a guest signed in on a hosted page
   history.replaceState(null, '', siteBase() + '#mine'); await sync; renderMine('');
@@ -4890,7 +4903,7 @@ async function pnSyncOwn(c) {
 async function saveLongToMine(packed, btn) {
   const cfg = unpackEvent(packed); if (!cfg) return;
   let user = null; try { user = await sbUser(); } catch { /* below */ }
-  if (!user) { LS.del('signedIn'); return signInDlg('Sign in to save', () => LS.set('pendingSave', { packed })); }
+  if (!user) { LS.del('signedIn'); return signInDlg('Sign in to save', () => pendSet('pendingSave', { packed })); }
   if (btn) btn.disabled = true;
   try {
     const own = ownLongPage(cfg, packed); let pid = own && own.pid;
@@ -5040,13 +5053,13 @@ function wirePubHost() {
   const dlg = $('#pub'); if (!dlg || dlg._host) return; dlg._host = true;
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ph],[data-si],[data-si-oauth]'); if (!b) return;
-    if (b.dataset.siOauth) oauthSignIn(b.dataset.siOauth, () => LS.set('pendingPublish', { cfg: B.cfg, hosted: B.hosted }));
+    if (b.dataset.siOauth) oauthSignIn(b.dataset.siOauth, () => pendSet('pendingPublish', { cfg: B.cfg, hosted: B.hosted, pid: B.pid }));
     if (b.dataset.ph === 'go') hostNow();
     if (b.dataset.ph === 'long') shareLong();
-    if (b.dataset.si === 'send') signInSubmit(dlg, () => LS.set('pendingPublish', { cfg: B.cfg, hosted: B.hosted }));
+    if (b.dataset.si === 'send') signInSubmit(dlg, () => pendSet('pendingPublish', { cfg: B.cfg, hosted: B.hosted, pid: B.pid }));
     if (b.dataset.si === 'retry') { B.pub = { state: 'signin' }; renderPubHost(); }
   });
-  dlg.addEventListener('keydown', (e) => { if (e.target.id === 'si-email' && e.key === 'Enter') { e.preventDefault(); signInSubmit(dlg, () => LS.set('pendingPublish', { cfg: B.cfg, hosted: B.hosted })); } });
+  dlg.addEventListener('keydown', (e) => { if (e.target.id === 'si-email' && e.key === 'Enter') { e.preventDefault(); signInSubmit(dlg, () => pendSet('pendingPublish', { cfg: B.cfg, hosted: B.hosted, pid: B.pid })); } });
 }
 // a shared page: its link, at the top of the form
 function renderHostNote() {
@@ -7934,7 +7947,7 @@ async function suDocGo(file) {
   try { await startFromDocument(file, msg, SU && SU.aiType); }
   catch (e) {
     if (drop) drop.classList.remove('busy');
-    if (e.signin) { LS.set('pendingAiDoc', (SU && SU.aiType) || '-'); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-su-doc-signin]').innerHTML = signInFormHTML(''); return; }
+    if (e.signin) { pendSet('pendingAiDoc', { type: (SU && SU.aiType) || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-su-doc-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that file.'); toast(t('Couldn’t read that file:') + ' ' + (e.message || t('try again')));
   }
 }
@@ -7949,7 +7962,7 @@ async function suAIGo() {
   try { await startFromWebsite(url, msg, SU && SU.aiType); }
   catch (e) {
     btn.disabled = false;
-    if (e.signin) { LS.set('pendingAiUrl', url); LS.set('pendingAiType', (SU && SU.aiType) || ''); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-su-ai-signin]').innerHTML = signInFormHTML(''); return; }
+    if (e.signin) { pendSet('pendingAiUrl', { url, type: (SU && SU.aiType) || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-su-ai-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that site.');
   }
 }
