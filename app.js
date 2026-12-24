@@ -3105,7 +3105,7 @@ function renderViewer(cfg, { exampleId, tab } = {}) {
   // the short link that always shows the latest version; other guests see the page as before
   const own = exampleId ? null : ownLongPage(cfg, packed);
   const canSave = !exampleId && SB && (own || LS.get('signedIn'));
-  $('#app').innerHTML = `<div class="viewer"><div class="vbar"><a class="brand sm" href="#">${BRAND}</a>${exampleId ? `<a class="vbar-note" href="${esc(location.origin + APP_ROOT)}#examples">← ${t('Examples')}</a>` : ''}${canSave ? `<button type="button" class="btn sm primary" data-save-mine>${t('Save to My pages')}</button>` : vbarEditHTML(editHref, exampleId ? t('Customize this') : t('Edit a copy'))}</div><div id="ev-root"></div></div>`;
+  $('#app').innerHTML = `<div class="viewer"><div class="vbar">${vbarBackHTML(exampleId)}${canSave ? `<button type="button" class="btn sm primary" data-save-mine>${t('Save to My pages')}</button>` : vbarEditHTML(editHref, exampleId ? t('Customize this') : t('Edit a copy'))}</div><div id="ev-root"></div></div>`;
   $('.vbar').insertAdjacentHTML('beforeend', langPillsHTML(cfg) + langSelectHTML(cfg));
   requestAnimationFrame(pillInView);
   $('[data-save-mine]')?.addEventListener('click', (e) => saveLongToMine(packed, e.currentTarget));
@@ -3137,6 +3137,7 @@ function renderBuilder(cfg, source, hosted, pid) {
         <div class="pf-foot"><a class="brand sm" href="${esc(homeHref())}" aria-label="${esc(t('Home'))}">${BRAND}</a><div class="b-save" data-save role="status" aria-live="polite"></div></div>
       </div>
     </header>
+    ${ORG ? '' : `<a class="pf-b pf-back" href="${esc(exitTo().href)}">${BACK_IC}<span>${esc(exitTo().label)}</span></a>`}
     <div class="b-set" id="b-set"><div class="b-set-h"><b>${t('Page settings')}</b><button type="button" class="btn sm" data-act="settings">${t('Done')}</button></div><form class="b-form" autocomplete="off" onsubmit="return false">${source ? `<p class="b-note">${esc(source)}</p>` : ''}</form></div>
     <div class="b-preview"><div class="b-frame" id="preview"></div></div>
   </div>
@@ -4295,6 +4296,18 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
 const siteBase = () => location.origin + APP_ROOT + (ORG ? ORG.q : ''); // the app itself (a /<name> address is a page, not the app); a demo stays a demo
 // the logo: the real home page from anywhere (a demo, a ?e= or /<name> address); inside the app it stays a hash link
 const homeHref = () => (ORG || location.search || PATH ? location.origin + APP_ROOT : '#');
+// the way out of a page, one tap at the top left (Dylan 12/24: "hard to navigate out of a trip"). A plain link, not
+// history.back(): a shared link or the installed app has no history to go back to. Signed in: My pages; pages on this
+// device only: their list on the home page (#my-pages); no pages at all: home.
+const appHref = (h) => (ORG || location.search || PATH ? location.origin + APP_ROOT : '') + h;
+const BACK_IC = '<svg class="bk-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>';
+function exitTo() { const on = acctOn(), has = on || pagesAll().length > 0; return { has, href: appHref(on ? '#mine' : has ? '#my-pages' : '#'), label: has ? t('My pages') : t('Home') }; }
+// a guest page's top left: back to the examples (an example), to My pages (someone with pages), else the logo, home
+function vbarBackHTML(exampleId) {
+  if (exampleId) return `<a class="btn sm vbar-back" href="${esc(location.origin + APP_ROOT)}#examples" aria-label="${esc(t('Examples'))}">${BACK_IC}<span>${t('Examples')}</span></a>`;
+  const x = exitTo();
+  return x.has ? `<a class="btn sm vbar-back" href="${esc(x.href)}" aria-label="${esc(x.label)}">${BACK_IC}<span>${esc(x.label)}</span></a>` : `<a class="brand sm vbar-home" href="${esc(x.href)}" aria-label="${esc(t('Home'))}">${BACK_IC}${BRAND}</a>`;
+}
 // a hosted page's link: the pretty one when the page has a name, else ?e=<slug> (a demo's: its guest-side example)
 const shortURL = (slug) => ORG ? location.origin + APP_ROOT + '?demo=' + ORG.k : pnName(slug) ? siteBase() + pnName(slug) : `${siteBase()}?e=${slug}`;
 const linkText = (slug) => ORG ? location.host + APP_ROOT + '?demo=' + ORG.k : pnName(slug) ? location.host + APP_ROOT + pnName(slug) : '?e=' + slug;
@@ -4425,7 +4438,7 @@ const fmtStamp = (iso) => { try { return new Intl.DateTimeFormat(LOCALES[LANG] |
 // ---------- guest side: a hosted page ----------
 async function renderHosted(slug, tab) {
   LANG = pickLang(); document.documentElement.lang = LANG;
-  $('#app').innerHTML = `<div class="viewer"><div class="vbar"><a class="brand sm" href="#">${BRAND}</a></div><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
+  $('#app').innerHTML = `<div class="viewer"><div class="vbar">${vbarBackHTML()}</div><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
   let row = null; const nmP = PATH && PATH.slug === slug ? null : pnFetchFor(slug); // its pretty link, for the share sheet
   try { row = await fetchHosted(slug); }
   catch { return hostedProblem(t('Couldn’t load this page. Check your connection and try again.'), true); }
@@ -4472,7 +4485,7 @@ async function renderHosted(slug, tab) {
   }
   if (shArrived && !cfg.demoTrip) { const k = syncKey(cfg); const was = LS.get('shIn:' + k); if (was && was !== sq) shareUnfollow(cfg); if ((LS.get('shOut:' + k) || {}).tok !== sq) LS.set('shIn:' + k, sq); }
   if (LS.get('shIn:' + syncKey(cfg))) { await shareFollow(cfg, hosted, shArrived); if (shArrived && !tab && cfg.tools && cfg.tools.mytrip && tabsFor(cfg).some(x => x[0] === 'mytrip')) tab = 'mytrip'; }
-  $('.vbar').insertAdjacentHTML('beforeend', `${LS.get('signedIn') && !hosted.hh ? `<a class="btn sm vbar-mine" href="${esc(location.origin + APP_ROOT)}#mine">${t('My pages')}</a>` : ''}${langPillsHTML(cfg)}${langSelectHTML(cfg)}${vbarEditHTML(`#edit=${packEvent(cfg)}`, t('Edit a copy'))}`);
+  $('.vbar').insertAdjacentHTML('beforeend', `${langPillsHTML(cfg)}${langSelectHTML(cfg)}${vbarEditHTML(`#edit=${packEvent(cfg)}`, t('Edit a copy'))}`);
   requestAnimationFrame(pillInView);
   if (row.published === false) $('.viewer').insertAdjacentHTML('beforeend', `<div class="own-stale" role="status"><span>${t('Only you can see this page.')}</span></div>`);
   guestRender(cfg, $('#ev-root'), { tab, hosted, shareUrl: hosted.url });
@@ -12164,7 +12177,7 @@ function stWire() {
 // /<name>: ask the server which page it is (bg = the page is already open from this device's memory: only correct it)
 async function pathResolve(bg) {
   const P = PATH; if (!P || !P.name) return;
-  if (!bg) $('#app').innerHTML = `<div class="viewer"><div class="vbar"><a class="brand sm" href="${esc(siteBase())}">${BRAND}</a></div><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
+  if (!bg) $('#app').innerHTML = `<div class="viewer"><div class="vbar">${vbarBackHTML()}</div><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
   let r = null, ok = false;
   try { const x = await rest('rpc/page_name_resolve', { method: 'POST', body: { nm: P.name } }); ok = Array.isArray(x); r = ok && x[0] && SLUG_RE.test(x[0].slug || '') ? x[0] : null; } catch { /* below */ }
   if (ok && !r && acctOn()) { // the signed-in organizer's own page that isn't shared yet
@@ -12210,6 +12223,7 @@ function route() {
   if (h.startsWith('page=')) { const x = pagesAll().find(p => p.pid === h.slice(5)); if (x) { window.__ownTab = tab || ''; return renderBuilder(x.cfg, null, x.hosted, x.pid); } }
   if (h.startsWith('dup=')) { const x = pagesAll().find(p => p.pid === h.slice(4)); if (x) { const pid = newPid(); history.replaceState(null, '', siteBase() + '#page=' + pid); return renderBuilder(duplicateCfg(x.cfg), t('This is a copy. Tap Share to get its own link.'), null, pid); } }
   SU = null; renderLanding();
+  if (h === 'my-pages') { const sec = $('#my-pages'); if (sec) requestAnimationFrame(() => sec.scrollIntoView()); } // "‹ My pages" with no account: this device's list
 }
 
 window.addEventListener('hashchange', route);

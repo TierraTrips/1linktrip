@@ -130,7 +130,7 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
       for (const k of ['conference', 'race', 'wedding']) {
         await page.goto(`${BASE}?demo=${k}`); await page.waitForSelector('.ev-tabs', { timeout: 30000 }); await page.waitForTimeout(300);
         const t4 = await inView(page, '.ev-tabs [data-tab-go]'); ok(t4.length === 4 && t4.every(x => x[1]), `${L} ${k}: the 4 guest tabs in sight (${t4.map(x => x[0]).join(' · ')})`);
-        ok(await page.$eval('.vbar a.vbar-note', a => /#examples$/.test(a.href) && /Examples/.test(a.textContent)).catch(() => false), `${L} ${k}: ← Examples`);
+        ok(await page.$eval('.vbar a.vbar-back', a => /#examples$/.test(a.href) && /Examples/.test(a.textContent)).catch(() => false), `${L} ${k}: ‹ Examples`);
       }
       await ctx.close(); }
     // ---------- travel-only page ----------
