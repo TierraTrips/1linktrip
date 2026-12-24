@@ -199,3 +199,11 @@ html.on-home, body.on-home { background: #16323B; }
   .su-main:not(.su-spot) { padding-top: calc(18px + env(safe-area-inset-top)); }
   .su-hero { padding-top: calc(14px + env(safe-area-inset-top)); }
 }
+
+/* account (12/24): My pages + an account button; its menu says who is signed in, with Sign out */
+.hm-acct { position: relative; display: flex; align-items: center; gap: inherit; }
+.hm-acct-m { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: min(290px, calc(100vw - 24px)); background: #fff; color: var(--ink, #1d2a2e);
+  border-radius: 16px; padding: 12px; box-shadow: 0 18px 40px -14px rgba(8,30,33,.5); }
+.hm-acct-m[hidden] { display: none; }
+.hm-acct-m .acct-row { flex-direction: column; align-items: stretch; }
+.hm-acct-m .acct-out { width: 100%; }

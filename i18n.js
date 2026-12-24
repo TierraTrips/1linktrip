@@ -171,3 +171,12 @@ window.EP_I18N = {"es":{"Apartments":"Apartamentos","Homes":"Casas","None nearby
   add('it', { '1 saved place': '1 luogo salvato', '{n} saved places': '{n} luoghi salvati', 'Show all places': 'Mostra tutti i luoghi' });
   add('ja', { '1 saved place': '保存した場所 1件', '{n} saved places': '保存した場所 {n}件', 'Show all places': 'すべての場所を表示' });
 })(window.EP_I18N);
+// Sign in / Sign out from the home header, the owner's More menu and My pages (12/24)
+(function (I) { const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', { 'Account': 'Cuenta', 'Signed in as': 'Sesión iniciada como', 'Signed in': 'Sesión iniciada', 'Signed out': 'Sesión cerrada' });
+  add('fr', { 'Account': 'Compte', 'Signed in as': 'Connecté en tant que', 'Signed in': 'Connecté', 'Signed out': 'Déconnecté' });
+  add('pt', { 'Account': 'Conta', 'Signed in as': 'Conectado como', 'Signed in': 'Conectado', 'Signed out': 'Você saiu' });
+  add('de', { 'Account': 'Konto', 'Signed in as': 'Angemeldet als', 'Signed in': 'Angemeldet', 'Signed out': 'Abgemeldet' });
+  add('it', { 'Account': 'Account', 'Signed in as': 'Accesso effettuato come', 'Signed in': 'Accesso effettuato', 'Signed out': 'Disconnesso' });
+  add('ja', { 'Account': 'アカウント', 'Signed in as': 'サインイン中：', 'Signed in': 'サインイン中', 'Signed out': 'サインアウトしました' });
+})(window.EP_I18N);

@@ -1826,6 +1826,23 @@ function homeChrome() {
   document.documentElement.classList.toggle('on-home', on); document.body.classList.toggle('on-home', on);
 }
 new MutationObserver(homeChrome).observe(document.getElementById('app'), { childList: true });
+// the home header: Sign in (signed out); My pages and an account button whose menu says who is signed in, with Sign out
+const PERSON_IC = '<svg class="hm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6"/></svg>';
+function hmAcctHTML() {
+  if (!SB || !LS.get('signedIn')) return `<a class="hm-pill" href="#mine">${t('Sign in')}</a>`;
+  return `<a class="hm-pill" href="#mine">${t('My pages')}</a><button type="button" class="hm-ib hm-acct-b" data-hm-acct-b aria-expanded="false" aria-controls="hm-acct-m" aria-label="${esc(t('Account'))}" title="${esc(t('Account'))}">${PERSON_IC}</button><div class="hm-acct-m" id="hm-acct-m" hidden><div data-hm-acct-row></div></div>`;
+}
+function hmAcctWire() {
+  const w = $('[data-hm-acct]'); if (!w) return;
+  const row = $('[data-hm-acct-row]', w); if (!row) return;
+  acctPaint(row).then(u => { if (u === null && w.isConnected) w.innerHTML = hmAcctHTML(); }).catch(() => {}); // the session ended elsewhere: Sign in
+}
+function hmAcctMenu(on) { const m = $('#hm-acct-m'), b = $('[data-hm-acct-b]'); if (!m || !b) return; m.hidden = !on; b.setAttribute('aria-expanded', String(!!on)); }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-hm-acct-b]')) { hmAcctMenu($('#hm-acct-m').hidden); return; }
+  if (!e.target.closest('#hm-acct-m')) hmAcctMenu(false);
+});
+document.addEventListener('keydown', (e) => { const m = $('#hm-acct-m'); if (e.key === 'Escape' && m && !m.hidden) { hmAcctMenu(false); $('[data-hm-acct-b]')?.focus(); } });
 function renderLanding() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = '1LinkTrip — ' + t('one link for your guests’ whole trip');
@@ -1833,7 +1850,7 @@ function renderLanding() {
   $('#app').innerHTML = `
   <main class="land home hm">
     <div class="hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
-      <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><a class="hm-pill" href="#mine">${t(LS.get('signedIn') ? 'My pages' : 'Sign in')}</a>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
+      <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
       <div class="hm-start">
@@ -1852,7 +1869,7 @@ function renderLanding() {
         <label class="hm-lang">${t('Language')} <select data-hm-lang>${LANGS.map(([k, n]) => `<option value="${k}" lang="${k}" ${k === LANG ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></footer>
     </div>
   </main>`;
-  wireLanding(); wireHomeHeader(); wireHmStrip();
+  wireLanding(); wireHomeHeader(); wireHmStrip(); hmAcctWire();
 }
 function wireHomeHeader() {
   $('#share-app')?.addEventListener('click', async () => { // share 1LinkTrip itself (installed home-screen app has no browser share icon)
@@ -3134,6 +3151,7 @@ function renderBuilder(cfg, source, hosted, pid) {
       <div class="pf-menu" id="pf-menu" hidden>
         <div class="onp-bar"><label class="tool onp-tg"><input type="checkbox" data-guest-tg><span class="sw" aria-hidden="true"></span>${t('Preview as guest')}</label></div>
         <nav class="pf-links" data-pf-links></nav>
+        ${ORG || !SB ? '' : '<div class="pf-acct" data-pf-acct></div>'}
         <div class="pf-foot"><a class="brand sm" href="${esc(homeHref())}" aria-label="${esc(t('Home'))}">${BRAND}</a><div class="b-save" data-save role="status" aria-live="polite"></div></div>
       </div>
     </header>
@@ -3209,12 +3227,12 @@ function pfLinksHTML() {
 }
 function pfMenu(on) {
   const m = $('#pf-menu'), b = $('[data-pf-menu]'); if (!m || !b) return;
-  if (on) { const nav = m.querySelector('[data-pf-links]'); if (nav) nav.innerHTML = pfLinksHTML(); paintPvLang(); }
+  if (on) { const nav = m.querySelector('[data-pf-links]'); if (nav) nav.innerHTML = pfLinksHTML(); paintPvLang(); acctPaint(m.querySelector('[data-pf-acct]')).then(u => { if (u === null && nav && nav.isConnected) nav.innerHTML = pfLinksHTML(); }).catch(() => {}); }
   m.hidden = !on; b.setAttribute('aria-expanded', String(!!on)); $('.b-top')?.classList.toggle('pf-open', !!on);
 }
 function pfWire(bl) {
   const top = $('.b-top', bl);
-  top.addEventListener('click', (e) => { if (e.target.closest('[data-pf-menu]')) pfMenu($('#pf-menu').hidden); else if (e.target.closest('.pf-links a')) pfMenu(false); });
+  top.addEventListener('click', (e) => { if (e.target.closest('[data-pf-menu]')) pfMenu($('#pf-menu').hidden); else if (e.target.closest('.pf-links a, .pf-acct a')) pfMenu(false); });
   if (!document._pfDoc) { document._pfDoc = true;
     document.addEventListener('click', (e) => { const m = $('#pf-menu'); if (m && !m.hidden && !e.target.closest('.b-top')) { e.preventDefault(); e.stopPropagation(); pfMenu(false); } }, true); // a tap outside only closes the menu
     document.addEventListener('keydown', (e) => { const m = $('#pf-menu'); if (e.key === 'Escape' && m && !m.hidden) { pfMenu(false); $('[data-pf-menu]')?.focus(); } }); }
@@ -5038,6 +5056,32 @@ function renderHostNote() {
   if (n) { if (n.querySelector('[data-pn].open') && n.contains(document.activeElement)) return; n.outerHTML = html; } else f.insertAdjacentHTML('afterbegin', html);
 }
 
+// ---------- account: Sign in / Sign out where people look for it (12/24, "I can't sign in or out easily") ----------
+// The home page header, the owner's page More menu and My pages. One sign-out for all three: save the open page,
+// end the session on this device, then the home page, signed out, with no reload.
+async function signOut() {
+  try { if (B && B.pushT) await acctPushNow(); } catch { /* the page stays saved on this device */ }
+  try { const c = await sb(); const r = await c.auth.signOut({ scope: 'local' }); if (r && r.error) localStorage.removeItem('ep-auth'); } // offline: drop the stored session anyway
+  catch { try { localStorage.removeItem('ep-auth'); } catch { /* fine */ } }
+  LS.del('signedIn'); LS.del('draftHosted');
+  history.pushState(null, '', siteBase()); window.scrollTo(0, 0); route();
+  toast(t('Signed out'));
+}
+// signed in (email, '' while it loads): who, and Sign out; signed out (null): Sign in, to the sign-in screen
+function acctRowHTML(email) {
+  if (email == null) return `<a class="btn sm primary acct-in" href="#mine">${t('Sign in')}</a>`;
+  return `<div class="acct-row"><span class="acct-who">${email ? `${t('Signed in as')} <b>${esc(email)}</b>` : t('Signed in')}</span><button type="button" class="btn sm acct-out" data-acct-out>${t('Sign out')}</button></div>`;
+}
+async function acctPaint(el) { // the flag at once, then the session's email (or Sign in, if the session is gone)
+  if (!el) return; if (!SB || ORG) { el.innerHTML = ''; return; }
+  const on = !!LS.get('signedIn'); el.innerHTML = acctRowHTML(on ? '' : null); if (!on) return null;
+  let u; try { u = await sbUser(); } catch { return; } // sign-in couldn't load (offline): leave it as it is
+  if (!u) LS.del('signedIn');
+  if (el.isConnected) el.innerHTML = acctRowHTML(u ? (u.email || '') : null);
+  return u;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-acct-out]'); if (!b || b.disabled) return; e.preventDefault(); b.disabled = true; signOut(); });
+
 // ---------- organizer: My pages, replies, updates ----------
 async function renderMine(id, notice) {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr'; document.title = t('My pages') + ' · 1LinkTrip';
@@ -5064,7 +5108,7 @@ async function renderMine(id, notice) {
   const plIds = !plq.error && Array.isArray(plq.data) ? plq.data.filter(x => x.accepted_at).map(x => x.event_id) : [];
   if (plIds.length) { const { data: pr } = await c.from('events').select('id,slug,config,published,updated_at').in('id', plIds); (pr || []).forEach(r => { if (!data.some(x => x.id === r.id)) data.push({ ...r, planner: true }); }); data.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))); }
   const invites = pend && !pend.error ? pend.data || [] : [];
-  shell(`<div class="mine-h"><h1>${t('My pages')}</h1><span class="muted small">${esc(user.email || '')} · <button type="button" class="link" data-mine="signout">${t('Sign out')}</button></span></div>
+  shell(`<div class="mine-h"><h1>${t('My pages')}</h1><div class="mine-acct">${acctRowHTML(user.email || '')}</div></div>
     ${invites.length ? `<section class="mine-sec mine-inv"><h2>${t('Invitations to plan')}</h2><ul class="mine-list">${invites.map(v => `<li><div><b>${esc(v.title || t('Untitled'))}</b></div><div class="btns"><button type="button" class="btn sm primary" data-mine-join="${esc(v.token)}">${t('Join')}</button><button type="button" class="btn sm ghost" data-mine-decline="${esc(v.token)}">${t('Decline')}</button></div></li>`).join('')}</ul></section>` : ''}
     <section data-slot="mine-inbox"></section>
     ${data.length ? `<ul class="mine-list">${data.map(r => { const cfg = spanFixed(normalize(r.config)); return `<li><div><b>${esc(cfg.title || t('Untitled'))}</b><span>${esc(cfg.start ? dateRange(cfg.start, cfg.end) : '')}${r.published ? '' : ' · ' + t('not shared')}${r.planner ? ' · ' + t('co-planner') : ''}</span>${r.published ? `<a class="mono small" href="${esc(shortURL(r.slug))}" target="_blank" rel="noopener noreferrer">${esc(linkText(r.slug))}</a>` : ''}</div><div class="btns"><button type="button" class="btn sm primary" data-mine-edit="${esc(r.id)}">${t('Open')}</button><a class="btn sm" href="#mine/${esc(r.id)}">${t('Replies and updates')}</a>${r.published ? `<button type="button" class="btn sm ghost" data-mine-copy="${esc(r.slug)}">${t('Copy link')}</button>` : ''}${r.planner ? `<button type="button" class="btn sm ghost" data-mine-leave="${esc(r.id)}" aria-label="${esc(t('Leave {n}', { n: cfg.title || t('Untitled') }))}">${t('Leave')}</button>` : `<button type="button" class="btn sm ghost" data-mine-del="${esc(r.id)}" aria-label="${esc(t('Delete {n}', { n: cfg.title || t('Untitled') }))}">${t('Delete')}</button>`}</div></li>`; }).join('')}</ul>` : `<p class="lede">${t('No short links yet. Make a page, tap Share, then Get a short link.')}</p><a class="btn primary" href="#setup">${t('Make a page')}</a>`}<section data-slot="mine-trash"></section>`);
@@ -5078,7 +5122,6 @@ async function renderMine(id, notice) {
   }).catch(() => {});
   $('.mine').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mine === 'signout') { await c.auth.signOut({ scope: 'local' }); LS.del('signedIn'); LS.del('draftHosted'); location.hash = '#'; }
     if (b.dataset.trash) { b.disabled = true; if (await trashTap(b.dataset.trash)) { await renderMine(''); toast(t('Restored')); } else b.disabled = false; return; }
     if (b.dataset.mineCopy) copy(shortURL(b.dataset.mineCopy));
     if (b.dataset.mineJoin) { b.disabled = true; if (await plannerJoin(b.dataset.mineJoin)) renderMine(''); else b.disabled = false; }

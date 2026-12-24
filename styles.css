@@ -2636,3 +2636,16 @@ a.vbar-note { text-decoration: none; }
 .sv-chip { border-color: color-mix(in srgb, #E8A100 60%, var(--line, #ddd)); }
 .sv-chip .cci svg { width: 18px; height: 18px; }
 .map-wrap.sv-on .map-key { display: none; }
+
+/* account (12/24): who is signed in and Sign out, or Sign in: My pages, the owner's More menu, the home header */
+.acct-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.acct-who { font-size: .9rem; color: var(--slate); overflow-wrap: anywhere; min-width: 0; }
+.acct-who b { color: var(--ink, inherit); font-weight: 600; }
+.acct-out { flex: none; }
+.pf-acct { padding: 8px 6px; border-top: 1px solid var(--rule, #E1E4EA); }
+.pf-acct:empty { display: none; }
+.pf-acct .acct-row { justify-content: space-between; }
+.pf-acct .acct-in { display: flex; justify-content: center; }
+.mine-acct { display: flex; }
+.pf-links:empty + .pf-acct { border-top: 0; }
+.mine-acct { margin-bottom: 10px; }
