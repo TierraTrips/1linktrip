@@ -2377,6 +2377,17 @@ a.vbar-note { text-decoration: none; }
 .b-top.pf-hide + .pf-back { transform: translateY(calc(-100% - 24px)); opacity: 0; pointer-events: none; }
 @media (min-width: 760px) { .pf-b.pf-back { top: 7px; } }
 @media print { .pf-back { display: none; } }
+.ab-chip { position: fixed; z-index: 1000; bottom: calc(84px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px);
+  display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; border-radius: 999px; background: rgba(255,255,255,.96); color: #14302F; box-shadow: 0 6px 22px -8px rgba(0,0,0,.45); font: 500 14px/1.25 var(--sans); }
+.ab-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.ab-t { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ab-chip button { flex: none; border: 0; cursor: pointer; font: inherit; min-height: 32px; border-radius: 999px; }
+.ab-off { padding: 0 12px; background: #14302F; color: #fff; font-weight: 650 !important; }
+.ab-x { width: 32px; background: transparent; color: #5A716E; font-size: 20px !important; line-height: 1; }
+.ab-x:hover { background: #EEF3F2; }
+@media (min-width: 760px) { .ab-chip { bottom: 20px; } }
+@media print { .ab-chip { display: none; } }
+.brand-m .ab-tg { margin-bottom: 14px; }
 .vbar .vbar-mine { white-space: nowrap; }
 .org-nav a.org-back { opacity: .7; }
 @media (max-width: 480px) { .gl-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

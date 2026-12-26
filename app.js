@@ -1737,6 +1737,8 @@ async function copy(text) {
 // or pick a type and go on to its name and date (setup step 1). My pages, What your guests get, examples, language below.
 const HM = { pick: '' }; let HM_PICK = ''; // HM_PICK: a type handed to setup (#setup opens at step 1 with it)
 const HM_IC = { web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+  clip: '<path d="M20.5 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.6a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"/>',
+  go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   doc: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>',
   share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',
   weather: '<path d="M7 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17 18z"/>',
@@ -1846,7 +1848,7 @@ document.addEventListener('keydown', (e) => { const m = $('#hm-acct-m'); if (e.k
 function renderLanding() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
   document.title = '1LinkTrip — ' + t('one link for your guests’ whole trip');
-  const pick = HM.pick; const brandOn = LS.get('aiBrand') !== false;
+  const pick = HM.pick;
   $('#app').innerHTML = `
   <main class="land home hm">
     <div class="hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
@@ -1854,11 +1856,8 @@ function renderLanding() {
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
       <div class="hm-start">
-        <div class="hm-paste"><form class="hm-in" data-hm-url-form novalidate>${hmIc('web')}<input id="hm-url" type="url" inputmode="url" placeholder="${esc(t('Paste a website link'))}" aria-label="${esc(t('Event website'))}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="btn primary" data-hm-go>${t('Fill in')}</button></form>
-          <div class="hm-sws"><label class="hm-sw"><input type="checkbox" data-hm-brand${brandOn ? ' checked' : ''}><span class="hm-tg" aria-hidden="true"></span>${t('Use the site’s colors and logo')}</label><label class="hm-sw"><input type="checkbox" data-su-tonly data-hm-tonly><span class="hm-tg" aria-hidden="true"></span>${t('Just for travel')}</label></div>
-          <p class="hint hm-msg" data-hm-ai-msg role="status" aria-live="polite"></p><div data-hm-ai-signin></div></div>
-        <div class="hm-doc"><label class="hm-drop" data-hm-drop><input type="file" id="hm-doc-file" accept="application/pdf,.pdf,image/*" hidden>${hmIc('doc')}<b>${t('Upload a document')}</b><small>${t('Choose a PDF or photo')}</small></label>
-          <p class="hint hm-msg" data-hm-doc-msg role="status" aria-live="polite"></p><div data-hm-doc-signin></div></div>
+        <div class="hm-paste" data-hm-drop><form class="hm-in" data-hm-url-form novalidate><label class="hm-clip" title="${esc(t('Add a file'))}"><input type="file" id="hm-doc-file" accept="application/pdf,.pdf,image/*" hidden><span class="sr">${t('Add a file')}</span>${hmIc('clip')}</label><input id="hm-url" type="text" inputmode="url" enterkeyhint="go" placeholder="${esc(t('Paste a link or add a file'))}" aria-label="${esc(t('A website link, or add a PDF or photo'))}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="btn primary hm-go" data-hm-go aria-label="${esc(t('Fill in'))}" title="${esc(t('Fill in'))}">${hmIc('go')}</button></form>
+          <p class="hint hm-msg" data-hm-ai-msg data-hm-doc-msg role="status" aria-live="polite"></p><div data-hm-ai-signin data-hm-doc-signin></div></div>
       </div>
       <div class="hm-or">${t('or pick a type')}</div>
       <div class="hm-types">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="hm-chip ${pick === type ? 'on' : ''}" aria-pressed="${pick === type}" data-hm-type="${esc(type)}"><img src="${suPhoto(type, true)}" alt="" width="44" height="44" decoding="async">${esc(t(label))}</button>`).join('')}</div>
@@ -1887,21 +1886,26 @@ function hmPick(type) {
 }
 // Start from a website / a document: the same AI import as setup step 0 (sign-in first; setup resumes it after)
 async function hmUrlGo() {
-  const inp = $('#hm-url'); const msg = $('[data-hm-ai-msg]'); const url = normSite(inp ? inp.value : '');
+  const inp = $('#hm-url'); const msg = $('[data-hm-ai-msg]'); const raw = (inp ? inp.value : '').trim();
+  if (!raw) { msg.textContent = t('Paste a website link, or add a PDF or photo.'); if (inp) inp.focus(); return; }
+  const url = /\s/.test(raw) ? '' : normSite(raw);
   if (!url) { msg.textContent = t('That doesn’t look like a website link.'); if (inp) inp.focus(); return; }
-  const btn = $('[data-hm-go]'); btn.disabled = true;
-  try { await startFromWebsite(url, msg, HM.pick || ''); }
+  const btn = $('[data-hm-go]'); btn.disabled = true; $('[data-hm-drop]')?.classList.add('busy');
+  try { await startFromWebsite(url, msg, HM.pick || '', { brand: true }); }
   catch (e) {
-    btn.disabled = false;
+    btn.disabled = false; $('[data-hm-drop]')?.classList.remove('busy');
     if (e.signin) { pendSet('pendingAiUrl', { url, type: HM.pick || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours.'); $('[data-hm-ai-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that site.');
   }
 }
+// one box, three ways in: a typed or pasted link (Fill in), a file from the clip, a file dropped or pasted on the box
+const hmFileOf = (list) => [...(list || [])].find(f => f && f.size) || null;
 async function hmDocGo(file) {
   const msg = $('[data-hm-doc-msg]'); const drop = $('[data-hm-drop]'); if (drop) drop.classList.add('busy');
-  try { await startFromDocument(file, msg, HM.pick || ''); }
+  const inp = $('#hm-url'); if (inp) { inp.value = ''; inp.placeholder = cleanText(file.name || '', 60) || t('Your document'); }
+  try { await startFromDocument(file, msg, HM.pick || '', { brand: true }); }
   catch (e) {
-    if (drop) drop.classList.remove('busy');
+    if (drop) drop.classList.remove('busy'); if (inp) inp.placeholder = t('Paste a link or add a file');
     if (e.signin) { pendSet('pendingAiDoc', { type: HM.pick || '' }); LS.set('afterSignIn', '#setup'); msg.textContent = t('Sign in first, so imports stay yours. Then choose the file again.'); $('[data-hm-doc-signin]').innerHTML = signInFormHTML(''); return; }
     msg.textContent = e.message || t('Couldn’t read that file.'); toast(t('Couldn’t read that file:') + ' ' + (e.message || t('try again')));
   }
@@ -3156,6 +3160,7 @@ function renderBuilder(cfg, source, hosted, pid) {
       </div>
     </header>
     ${ORG ? '' : `<a class="pf-b pf-back" href="${esc(exitTo().href)}">${BACK_IC}<span>${esc(exitTo().label)}</span></a>`}
+    <div class="ab-slot" data-ab-slot>${abChipHTML()}</div>
     <div class="b-set" id="b-set"><div class="b-set-h"><b>${t('Page settings')}</b><button type="button" class="btn sm" data-act="settings">${t('Done')}</button></div><form class="b-form" autocomplete="off" onsubmit="return false">${source ? `<p class="b-note">${esc(source)}</p>` : ''}</form></div>
     <div class="b-preview"><div class="b-frame" id="preview"></div></div>
   </div>
@@ -3296,7 +3301,7 @@ const preview = debounce(() => { const p = $('#preview'); if (!p) return; const 
   if (pl) { const was = LANG; LANG = pl; try { renderEvent(translatedView(B.cfg, pl), p, { preview: true, shareUrl: shareURL(B.cfg), tab, onpage: false, src: B.cfg }); } finally { LANG = was; } }
   else renderEvent(B.cfg, p, { preview: true, shareUrl: shareURL(B.cfg), tab, onpage: onpOn() });
   sc.scrollTop = y; }, 350);
-function changed(rebuild) { if (B) { B.touched = true; B.seq = (B.seq || 0) + 1; } saveStatus('saving'); savedraft(); preview(); if (B && (B.cfg.langs || []).length) autoTranslate(); if (rebuild) { if (B.card) renderSheet(); else buildForm(); } }
+function changed(rebuild) { if (B) { B.touched = true; B.seq = (B.seq || 0) + 1;  abPaint(); } saveStatus('saving'); savedraft(); preview(); if (B && (B.cfg.langs || []).length) autoTranslate(); if (rebuild) { if (B.card) renderSheet(); else buildForm(); } }
 
 const fieldWrapRaw = (text, html, id) => `<div class="field"><label${id ? ` for="${id}"` : ''}>${esc(text)}</label>${html}</div>`; // text: already translated
 const fieldWrap = (label, html, id) => fieldWrapRaw(t(label), html, id);
@@ -5975,13 +5980,13 @@ function wireLanding() {
   m.addEventListener('submit', (e) => { if (e.target.matches('[data-hm-url-form]')) { e.preventDefault(); hmUrlGo(); } });
   m.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.matches('[data-hm-brand]')) LS.set('aiBrand', el.checked);
-    else if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
+    if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
     else if (el.matches('[data-hm-lang]')) { LS.set('uiLang', el.value); renderLanding(); $('[data-hm-lang]')?.focus(); }
   });
   const dz = $('[data-hm-drop]', m); if (dz) {
     dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); }); dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) hmDocGo(f); });
+    dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); const f = hmFileOf(e.dataTransfer && e.dataTransfer.files); if (f) hmDocGo(f); else { const u = e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')); if (u) { $('#hm-url').value = u.trim().split(/\s+/)[0]; hmUrlGo(); } } });
+    $('#hm-url', dz)?.addEventListener('paste', (e) => { const f = hmFileOf(e.clipboardData && e.clipboardData.files); if (f) { e.preventDefault(); hmDocGo(f); } });
   }
   m.addEventListener('click', async (e) => {
     const tb = e.target.closest('[data-trash]'); if (tb) { tb.disabled = true; if (await trashTap(tb.dataset.trash)) { renderLanding(); toast(t('Restored')); } else tb.disabled = false; return; }
@@ -7887,11 +7892,11 @@ function aiPickType(pick, d) {
   if (PICK_GROUP.Music.includes(d.type) && isoDay(d.start_date)) d.type = musicType(isoDay(d.start_date), isoDay(d.end_date));
   return PICK_GROUP.Music.includes(d.type) ? 'music' : pick === 'Party' && PICK_GROUP.Party.includes(d.type) ? 'party' : '';
 }
-async function startFromWebsite(url, msgEl, type) {
+async function startFromWebsite(url, msgEl, type, opts = {}) {
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
   // the site's own colors, font and logo (ai-import "brand"), read alongside when the box is ticked and the function supports it
-  const brandP = LS.get('aiBrand') === false ? Promise.resolve(null) : aiModes().then(m => m.includes('brand') ? aiImport({ mode: 'brand', url }) : null).catch(() => null);
+  const brandP = !opts.brand && LS.get('aiBrand') === false ? Promise.resolve(null) : aiModes().then(m => m.includes('brand') ? aiImport({ mode: 'brand', url }) : null).catch(() => null);
   const j = await aiImport(type && !PICK_GROUP[type] ? { url, type } : { url });
   // a category the organizer picked wins over the model's guess (a group tile: the model's type within it, else the tile's own)
   j.data = j.data || {}; const auto = aiPickType(type, j.data);
@@ -7903,8 +7908,10 @@ async function startFromWebsite(url, msgEl, type) {
   if (v) { cfg.venue = { name: v.name, address: v.address, lat: v.lat, lon: v.lon, city: v.city, region: v.region, country: v.country, cc: v.cc }; try { cfg.tz = await lookupTZ(v.lat, v.lon); } catch { /* floating */ } }
   say('Pinning the start, finish and other places…'); await aiPinPlaces(cfg).catch(() => {});
   const bj = await brandP; const bp = bj && brandFromSite(bj.data, cfg.theme);
+  const prev = { theme: { ...cfg.theme }, logo: cfg.logo || '' };
   if (bp) { cfg.theme = { ...cfg.theme, accent: bp.accent, mode: bp.mode, font: bp.font }; if (bp.logo) cfg.logo = bp.logo; }
   const pid = newPid(); LS.set('draft', cfg); LS.set('draftHosted', null); LS.set('draftId', pid); pageSave(pid, { cfg });
+  if (bp) abSet(pid, { src: hostOf(url).replace(/^www\./, ''), on: true, theme: { accent: bp.accent, mode: bp.mode, font: bp.font }, logo: bp.logo || '', prev });
   SU = null; history.replaceState(null, '', siteBase() + '#page=' + pid);
   renderBuilder(cfg, `Filled in from ${hostOf(url)}${bp ? ', in its colors' : ''}. Check every detail before you publish.`, null, pid);
 }
@@ -7921,11 +7928,13 @@ function suAIHTML() {
 }
 // "Start from a document": the same reader as Upload a document in the builder (ai-import mode doc), filling a new page
 // (type, title, dates, venue or route, schedule, notes, sections), then on to the builder like Start from a website.
-async function startFromDocument(file, msgEl, type) {
+async function startFromDocument(file, msgEl, type, opts = {}) {
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
-  if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error('Use a PDF or a photo.');
+  if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error(t('Use a PDF or a photo.'));
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
   say('Reading your document and filling in your page…');
+  // the document's own colors (its first page / the photo, read on the phone), alongside the import; the page opens in them
+  const brandP = opts.brand || LS.get('aiBrand') !== false ? docBrand(file) : Promise.resolve(null);
   const part = await bookingFile(file);
   const j = await aiImport({ mode: 'doc', files: [part], ...(type && TYPES.includes(type) && !PICK_GROUP[type] ? { type } : {}) });
   const d = j.data || {}; const auto = aiPickType(type, d); const typ = TYPES.includes(d.type) ? d.type : 'Party';
@@ -7938,7 +7947,10 @@ async function startFromDocument(file, msgEl, type) {
   if (!cfg.title.trim()) cfg.title = cleanText(d.title, 80) || cleanText((file.name || '').replace(/\.\w+$/, '').replace(/[_-]+/g, ' '), 80) || 'My trip';
   if (cfg.venue && !cfg.tz) { try { cfg.tz = await lookupTZ(cfg.venue.lat, cfg.venue.lon); } catch { /* floating */ } }
   await aiPinPlaces(cfg).catch(() => {});
+  const prev = { theme: { ...cfg.theme }, logo: cfg.logo || '' }; const bp = await brandP;
+  if (bp) { const accent = aaAccent(bp.raw, cfg.theme.mode); if (accent.toLowerCase() !== String(cfg.theme.accent).toLowerCase()) { cfg.theme = { ...cfg.theme, accent }; } else bp.same = true; bp.accent = accent; }
   const pid = newPid(); LS.set('draft', cfg); LS.set('draftHosted', null); LS.set('draftId', pid); pageSave(pid, { cfg });
+  if (bp && !bp.same) abSet(pid, { src: cleanText((file.name || '').replace(/\.\w+$/, ''), 40) || t('your document'), on: true, theme: { ...cfg.theme }, logo: '', prev });
   SU = null; history.replaceState(null, '', siteBase() + '#page=' + pid);
   renderBuilder(cfg, `Filled in from ${cleanText(file.name || 'your document', 80)}. Check every detail before you publish.`, null, pid);
 }
@@ -10100,6 +10112,48 @@ function brandUndo() {
   cfg.theme = { ...st.undo.theme }; if (st.undo.logo) cfg.logo = st.undo.logo; else delete cfg.logo; loadFont(cfg.theme.font);
   B.customColor = !COLOR_NAME[cfg.theme.accent.toLowerCase()]; st.undo = null; st.applied = false; st.msg = t('Back to your previous design.'); changed(true);
 }
+// The import's own brand, on by default (Dylan 12/26): a page started from a website or a document opens in its colors and
+// logo, with a chip on the page to turn that off (and the same switch at the top of Match your brand in Settings).
+// Kept per page on this device: { src, on, theme: the brand's { accent, mode, font }, logo, prev: { theme, logo } before it }.
+// It stays offered only while the page still shows one of the two looks (someone who picks their own colors has moved on).
+const abAll = () => { const a = LS.get('autoBrand'); return a && typeof a === 'object' ? a : {}; };
+function abSet(pid, r) { const a = abAll(); if (r) a[pid] = r; else delete a[pid]; const ks = Object.keys(a); if (ks.length > 40) delete a[ks[0]]; LS.set('autoBrand', a); }
+function abRec() {
+  if (!B || !B.pid) return null; const r = abAll()[B.pid]; if (!r || !r.theme || !r.prev) return null;
+  const now = String((B.cfg.theme || {}).accent || '').toLowerCase(); const want = String((r.on ? r.theme : r.prev.theme).accent || '').toLowerCase();
+  return now === want ? r : null;
+}
+const abLabel = (r) => r.logo ? t('Using {n}’s colors and logo', { n: r.src }) : t('Using {n}’s colors', { n: r.src });
+function abChipHTML() {
+  const r = abRec(); if (!r || !r.on || r.hide) return '';
+  return `<div class="ab-chip" role="group" aria-label="${esc(abLabel(r))}"><span class="ab-dot" style="background:${esc(r.theme.accent)}" aria-hidden="true"></span><span class="ab-t">${esc(abLabel(r))}</span><button type="button" class="ab-off" data-ab="off">${t('Turn off')}</button><button type="button" class="ab-x" data-ab="hide" aria-label="${esc(t('Dismiss'))}" title="${esc(t('Dismiss'))}">×</button></div>`;
+}
+function abPaint() { const s = document.querySelector('[data-ab-slot]'); if (s) s.innerHTML = abChipHTML(); }
+function abSwitch(on) {
+  const r = abAll()[B && B.pid]; if (!r) return; const cfg = B.cfg;
+  if (on) { cfg.theme = { ...cfg.theme, ...r.theme }; if (r.logo) cfg.logo = r.logo; }
+  else { cfg.theme = { ...r.prev.theme }; if (r.prev.logo) cfg.logo = r.prev.logo; else delete cfg.logo; }
+  loadFont(cfg.theme.font); B.customColor = !COLOR_NAME[String(cfg.theme.accent).toLowerCase()];
+  r.on = !!on; abSet(B.pid, r); changed(true); abPaint();
+}
+if (!document._abWired) {
+  document._abWired = true;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-ab]'); if (!b || !B) return;
+    if (b.dataset.ab === 'off') { abSwitch(false); toastAction(t('Back to the standard colors.'), t('Undo'), () => abSwitch(true)); }
+    else if (b.dataset.ab === 'hide') { const r = abAll()[B.pid]; if (r) { r.hide = true; abSet(B.pid, r); } abPaint(); }
+  });
+  document.addEventListener('change', (e) => { const i = e.target; if (B && i.matches && i.matches('[data-ab-tg]')) abSwitch(i.checked); });
+}
+// a document's colors: its first page (PDF) or the photo, shrunk and clustered like an uploaded screenshot; null when plain
+async function docBrand(file) {
+  try {
+    const bm = await ivBitmap(file); const k = Math.min(1, 120 / Math.max(bm.width, bm.height)); const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); if (bm.close) bm.close();
+    return brandFromPalette(imagePalette(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height), { font: '' });
+  } catch { return null; }
+}
 function brandHTML(c) {
   const st = (B && B.brand) || { url: '' }; const p = st.prop;
   const prev = p ? (() => {
@@ -10117,7 +10171,8 @@ function brandHTML(c) {
     ${p.logo ? `<label class="chk"><input type="checkbox" data-brand-logo ${p.useLogo !== false ? 'checked' : ''}> ${t('Use the logo')}</label>` : ''}
     <div class="btns"><button type="button" class="btn primary sm" data-brand="apply">${t('Apply')}</button><button type="button" class="btn sm ghost" data-brand="cancel">${t('Cancel')}</button></div>`;
   })() : '';
-  return `<div class="field brand-m" data-brand-box><label for="d-brand-url">${t('Match your brand')}</label>
+  const ab = abRec();
+  return `<div class="field brand-m" data-brand-box>${ab ? `<label class="tool to-sw ab-tg"><input type="checkbox" data-ab-tg${ab.on ? ' checked' : ''}><span class="sw" aria-hidden="true"></span><span><b>${esc(abLabel(ab))}</b><small>${t('Turn off for the standard 1LinkTrip colors.')}</small></span></label>` : ''}<label for="d-brand-url">${t('Match your brand')}</label>
     <p class="hint">${t('Paste your website, or upload your logo or a screenshot. You’ll see the colors and font before anything changes.')}</p>
     ${SB ? `<div class="search"><input id="d-brand-url" type="url" inputmode="url" placeholder="https://yourwebsite.com" autocomplete="off" data-brand-url value="${esc(st.url || '')}"><button type="button" class="btn${st.busy ? ' busy' : ''}" data-brand="go" ${st.busy ? 'disabled' : ''}>${t('Get colors')}</button></div>` : ''}
     <div class="brand-up"><label class="btn sm file-pick">${t('Upload logo or screenshot')}<input type="file" accept="image/*" data-brand-file hidden></label></div>

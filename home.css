@@ -23,30 +23,22 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-main { max-width: 1040px; margin: 0 auto; padding: 0 max(40px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left)); }
 
 /* start from a website (paste) or a document (upload): the first thing under the photo */
-.hm-start { position: relative; z-index: 3; margin-top: -78px; display: grid; grid-template-columns: 1fr 250px; gap: 12px; align-items: stretch; }
-.hm-paste, .hm-doc { background: #fff; border-radius: 22px; padding: 12px; box-shadow: 0 30px 50px -28px rgba(8,40,42,.6); min-width: 0; }
-.hm-doc { display: flex; flex-direction: column; }
+.hm-start { position: relative; z-index: 3; margin: -78px auto 0; max-width: 720px; }
+.hm-paste { background: #fff; border-radius: 22px; padding: 12px; box-shadow: 0 30px 50px -28px rgba(8,40,42,.6); min-width: 0; }
 .hm-in { display: flex; align-items: center; gap: 12px; height: 64px; border-radius: 14px; border: 1.5px solid #CFDCD9; padding: 0 8px 0 18px; margin: 0; }
 .hm-in:focus-within { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(15,74,80,.12); }
 .hm-in > .hm-ic { width: 24px; height: 24px; color: var(--route-ink); }
 .hm-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 500 20px/1 var(--sans); color: var(--ink); padding: 0; }
 .hm-in input::placeholder { color: #7D9592; }
 .hm-in .btn { min-height: 50px; padding: 0 24px; font-size: 17px; border-radius: 11px; flex: none; }
-.hm-sws { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 12px 6px 2px; }
-.hm-sw { display: inline-flex; gap: 9px; align-items: center; font: 600 14.5px/1.2 var(--sans); color: var(--slate); cursor: pointer; }
-.hm-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.hm-tg { display: inline-block; width: 40px; height: 24px; border-radius: 12px; background: #C9D8D5; position: relative; flex: none; transition: background .2s; }
-.hm-tg::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .2s; }
-.hm-sw input:checked + .hm-tg { background: #0B7A75; } .hm-sw input:checked + .hm-tg::after { left: 19px; }
-.hm-sw input:focus-visible + .hm-tg { outline: 2.5px solid var(--gate); outline-offset: 2px; }
+.hm-in .hm-go { width: 50px; padding: 0; justify-content: center; } .hm-go .hm-ic { width: 24px; height: 24px; stroke-width: 2.2; margin: auto; }
+.hm-clip { flex: none; width: 40px; height: 40px; margin-left: -8px; border-radius: 10px; display: grid; place-items: center; color: var(--route-ink); cursor: pointer; }
+.hm-clip:hover, .hm-clip:focus-within { background: #E3F1EF; } .hm-clip .hm-ic { width: 24px; height: 24px; }
+.hm-clip .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hm-paste.over .hm-in { border-color: var(--forest); border-style: dashed; background: #E3F1EF; }
+.hm-paste.busy .hm-in { opacity: .6; pointer-events: none; }
 .hm-msg { margin: 8px 6px 0; font-size: .9rem; color: var(--slate); } .hm-msg:empty { display: none; }
-.hm-paste .signin, .hm-doc .signin { margin: 10px 6px 4px; }
-.hm-drop { flex: 1; width: 100%; min-height: 110px; border: 2px dashed #B9CCC8; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  font: 650 17px/1.1 var(--sans); color: var(--forest); cursor: pointer; text-align: center; padding: 8px; }
-.hm-drop:hover, .hm-drop.over, .hm-drop:focus-within { border-color: var(--forest); background: #E3F1EF; }
-.hm-drop .hm-ic { width: 30px; height: 30px; color: var(--route-ink); }
-.hm-drop small { font: 400 13.5px/1.2 var(--sans); color: var(--slate); }
-.hm-drop.busy { opacity: .6; pointer-events: none; }
+.hm-paste .signin { margin: 10px 6px 4px; }
 
 /* or pick a type */
 .hm-or { display: flex; align-items: center; gap: 16px; margin: 30px 0 14px; font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--slate); }
@@ -167,11 +159,9 @@ html.on-home, body.on-home { background: #16323B; }
   .hm-hide-s { display: none; }
   .hm-hero h1 { font-size: 40px; bottom: 96px; }
   .hm-main { padding: 0 max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
-  .hm-start { grid-template-columns: 1fr; margin-top: -76px; gap: 10px; }
-  .hm-paste, .hm-doc { padding: 10px; border-radius: 20px; }
-  .hm-in { height: 56px; padding: 0 6px 0 14px; gap: 10px; } .hm-in input { font-size: 17px; } .hm-in .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
-  .hm-sws { flex-direction: column; gap: 10px; padding: 12px 4px 4px; }
-  .hm-drop { flex-direction: row; min-height: 58px; font-size: 16px; gap: 10px; } .hm-drop .hm-ic { width: 22px; height: 22px; } .hm-drop small { display: none; }
+  .hm-start { margin-top: -76px; }
+  .hm-paste { padding: 10px; border-radius: 20px; }
+  .hm-in { height: 56px; padding: 0 6px 0 14px; gap: 10px; } .hm-in input { font-size: 17px; } .hm-in .btn { min-height: 44px; padding: 0 16px; font-size: 16px; } .hm-in .hm-go { width: 44px; padding: 0; }
   .hm-or { margin: 24px 0 12px; }
   .hm-types { grid-template-columns: 1fr 1fr; gap: 8px; } .hm-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hm-chip { height: 52px; font-size: 14.5px; } .hm-chip img { width: 40px; height: 40px; }
