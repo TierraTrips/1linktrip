@@ -120,10 +120,12 @@ const meteo = (r) => { const u = new URL(r.request().url()); const a = u.searchP
     ok(!(await page.$('.ev-panel[data-panel="travel"] .tb-buf')), 'no "day before / after" note on a trip');
     const tr = await txt(page, '.ev-panel[data-panel="travel"]');
     ok(!(await page.$('.ev-panel[data-panel="travel"] [data-slot="hotels"]')) && !/Hotels near the venue/.test(tr), 'Travel: no "Hotels near the venue" on a trip');
-    ok(!(await page.$('.ev-panel[data-panel="travel"] [data-slot="transit"]')) && !(await page.$('.ev-panel[data-panel="travel"] [data-tp-part="drive"]')), 'Travel: no stations / parking around the venue point');
-    ok(/6 of 6 booked/.test(await txt(page, '[data-tp-it="stay"]')) && /Booked/i.test(await txt(page, '[data-tp-it="stay"] [data-tp-st]')), `Place to stay: the stops' booked hotels (${await txt(page, '[data-tp-it="stay"] .tp-h')})`);
-    await page.click('[data-tp-tog="fly"]'); await page.click('[data-tp-more="fly"]').catch(() => {}); await page.waitForTimeout(300);
-    const apd = await page.$$eval('.ev-panel[data-panel="travel"] .ap-info span', ss => ss.map(s => s.textContent));
+    // Travel v2 (12/26): pick how you're getting there (Drive), then Need a place to stay? -> Yes
+    await page.click('[data-tv-mode="drive"]'); await page.click('[data-tv-done]'); await page.click('[data-tv-stay="yes"]'); await page.waitForTimeout(300);
+    ok(!(await page.$('.ev-panel[data-panel="travel"] [data-slot="transit"]')) && !/Parking near the venue/.test(await txt(page, '.ev-panel[data-panel="travel"]')), 'Travel: no stations / parking around the venue point');
+    ok(/6 of 6 booked/.test(await txt(page, '[data-tv-staysec] .tv-st')) && (await page.$$('[data-tv-staysec] .tv-city.done')).length === 6, `Place to stay: the stops' booked hotels (${await txt(page, '[data-tv-staysec] .tv-hd')})`);
+    await page.click('[data-tv-change]'); await page.click('[data-tv-mode="fly"]'); await page.click('[data-tv-done]'); await page.click('[data-tv-more-tog="fly"]'); await page.waitForTimeout(300);
+    const apd = await page.$$eval('.ev-panel[data-panel="travel"] .ap-info span, .ev-panel[data-panel="travel"] [data-tv-ap] .tv-ct > span', ss => ss.map(s => s.textContent));
     ok(apd.length > 0 && apd.every(x => /from Tokyo/.test(x) && !/venue/.test(x)), `airports measured from Tokyo: ${apd.slice(0, 2)}`);
     ok(errors.length === 0, `Japan trip: no page errors ${errors.join(' ')}`);
     await ctx.close();

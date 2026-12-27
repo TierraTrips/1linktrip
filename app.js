@@ -2679,7 +2679,7 @@ function travelTabHTML(cfg, air) {
   if (T.travel && v) out.push(`<div hidden data-tv-park>
     <div data-tv-mv="fly"><div data-slot="flights"></div></div>
     <div data-tv-mv="drive"><div data-slot="rental"></div></div>
-    <div data-tv-mv="train"><div data-slot="trains"></div><h3 class="sub-h">${t('Stops near the venue')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div></div>`);
+    <div data-tv-mv="train"><div data-slot="trains"></div>${tripRouted(cfg) ? '' : `<h3 class="sub-h">${t('Stops near the venue')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div>`}</div></div>`); // a routed trip: nothing around a "venue" point
   return out.join('');
 }
 const tvLineText = (cfg, st) => { const tr = tripDates(cfg); const o = st.modes.includes('fly') ? LS.get('origin') : ''; const oa = o && airportByCode(o);
@@ -2800,7 +2800,7 @@ function tvStayHTML(cfg, art, air, st) {
   if (st.stay === 'no') return `<div class="tv-sfold"><span><b id="tv-stay-h">${t('Place to stay')}</b> <span class="muted">· ${t('No, I’m set')}</span></span><button type="button" class="link" data-tv-stay="">${t('Change')}</button></div>`;
   const bk = tgs.length > 1 ? [] : tvBooked(cfg, 'stay'); const tr = tripDates(cfg);
   const nb = tgs.length > 1 ? tgs.filter(g => (typeof trStopHotels === 'function' ? trStopHotels(cfg, g.si) : []).some(h => h.booked)).length : 0; // a trip: one hotel per city
-  const stt = tgs.length > 1 ? (nb === tgs.length ? `<span class="tv-st ok">✓ ${t('Booked')}</span>` : `<span class="tv-st${nb ? ' ok' : ''}">${nb ? esc(t('{n} of {m} booked', { n: nb, m: tgs.length })) : t('To do')}</span>`)
+  const stt = tgs.length > 1 ? (nb === tgs.length ? `<span class="tv-st ok">✓ ${esc(t('{n} of {m} booked', { n: nb, m: tgs.length }))}</span>` : `<span class="tv-st${nb ? ' ok' : ''}">${nb ? esc(t('{n} of {m} booked', { n: nb, m: tgs.length })) : t('To do')}</span>`)
     : bk.length ? `<span class="tv-st ok">✓ ${t('Booked')}</span>` : `<span class="tv-st">${t('To do')}</span>`;
   const sub = blk ? [bh ? `${fmtDist(bh.d, cc)} · ${walkTxt(bh.d)}` : '', blk.blockCode ? t('Code {c}', { c: blk.blockCode }) : '', blk.blockRoom || '', blockByText(blk.blockBy, (x) => fmt(x, { month: 'short', day: 'numeric' })), blockCancelText(blk)].filter(Boolean).join(' · ') : '';
   const block = blk ? `<div class="tv-block"><span class="tv-bk">${t('Hosts’ room block')}</span><b>${esc(blk.blockHotel || t('Room block'))}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}${blk.blockNote ? `<span class="s">${esc(blk.blockNote)}</span>` : ''}
