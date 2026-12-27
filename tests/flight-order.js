@@ -22,19 +22,20 @@ const keyOf = (c) => Math.abs([...(c.title || '') + (c.start || '') + (c.venue ?
   // stored in the order the guest added them: return first
   await seed(CFG, [{ id: 'b2', kind: 'flight', name: 'UA 7924 Tokyo HND → New York JFK', flight: 'UA 7924', start: '2027-06-02T22:45', end: '2027-06-02T22:55' },
     { id: 'b1', kind: 'flight', name: 'UA 7909 JFK → HND (Flight to Tokyo)', flight: 'UA 7909', start: '2027-04-25T13:30', end: '2027-04-26T16:55' }]);
-  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), CFG)); await page.waitForSelector('#sec-schedule');
-  const stub = await page.textContent('.stub-cell b'); ok(/Apr 25/.test(stub) && /Jun 2/.test(stub), `header: ${stub}`);
+  // a trip's Event tab is its route (12/26): the day-by-day Itinerary is the Itinerary tile's sheet
+  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), CFG)); await page.waitForSelector('.ev-body');
+  if (await page.$('.tile[data-tile="schedule"]')) { await page.click('.tile[data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open] #sec-schedule'); } else await page.waitForSelector('#sec-schedule');
+  const stub = await page.textContent('.stub-cell b, .tr-stub .trs-d'); ok(/Apr 25/.test(stub) && /Jun 2/.test(stub), `header: ${stub}`);
   const tl = await page.$$eval('#sec-schedule .tl b', bs => bs.map(b => b.textContent));
   ok(/7909/.test(tl[0]) && /7924/.test(tl[tl.length - 1]), `itinerary: outbound first, return last (${tl.join(' | ')})`);
   ok(/Apr 25$/.test(await page.$eval('#sec-schedule .day-t', h => h.textContent)), 'the first day is the outbound day');
-  await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('.bookings li');
-  const bk = await page.$$eval('.bookings li b', bs => bs.map(b => b.textContent));
-  ok(/7909/.test(bk[0]) && /7924/.test(bk[1]), `Your bookings: outbound first (${bk.join(' | ')})`);
-  await page.click('.bookings li:first-child [data-itin-edit]'); await page.waitForSelector('#it-name');
-  ok(/7909/.test(await page.inputValue('#it-name')), 'Edit on the first card opens the outbound flight');
+  await page.click('dialog.tsheet[open] [data-tsh-close]').catch(() => {}); await page.waitForTimeout(200);
+  await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-itinerary .mt-row');
+  const bk = await page.$$eval('#sec-itinerary .mt-row', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ')));
+  ok(bk.length === 2 && /7909/.test(bk[0]) && /7924/.test(bk[1]), `My trip: outbound first, each flight once (${bk.join(' | ')})`);
+  await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]'); await page.click('dialog.ds-sheet[open] [data-ds-edit]'); await page.waitForSelector('#it-name');
+  ok(/7909/.test(await page.inputValue('#it-name')), 'Edit on the first row\'s sheet opens the outbound flight');
   await page.click('[data-itin-cancel]');
-  const plan = await page.$$eval('#sec-plan .sub-h', hs => hs.map(h => h.textContent));
-  ok(plan.length === 2 && /Apr 25/.test(plan[0]) && /Jun 2/.test(plan[1]), `Your itinerary by day: in date order (${plan.join(' | ')})`);
   // a correct page with a red-eye the night before: dates unchanged
   const ok2 = { ...CFG, title: 'Japan B', start: '2027-04-26', end: '2027-06-02' };
   await seed(ok2, [{ id: 'b1', kind: 'flight', name: 'Red-eye', start: '2027-04-25T23:30' }]);

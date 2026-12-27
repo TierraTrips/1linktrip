@@ -138,7 +138,7 @@ const keyOf = (c) => Math.abs([...(c.title || '') + (c.start || '') + (c.venue ?
     const of = await overflow(page); ok(of.length === 0, `@${w} Nearby: no overflow ${of.join(' ')}`);
 
     // My trip → Saved spots
-    await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-spots');
+    await page.click('[data-tab-go="mytrip"]'); await page.click('[data-mt-open="spots"]'); await page.waitForSelector('#sec-spots'); // Saved places: a row that opens its sheet (12/26)
     const sp = await page.$$eval('#sec-spots .sp-h', hs => hs.map(h => h.textContent));
     ok(!sp.includes('Hotels') && sp.length >= 1, `@${w} saved spots grouped by category, no stay hotels ${sp}`);
     const rows = await page.$$eval('#sec-spots .spots li', ls => ls.map(li => ({ t: li.querySelector('b').textContent, m: li.querySelector('small').textContent, href: li.querySelector('a').href, a: li.querySelector('a').getAttribute('aria-label') })));

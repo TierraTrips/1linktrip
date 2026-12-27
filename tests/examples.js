@@ -20,14 +20,19 @@ const overflow = (page) => page.evaluate(() => { const cw = document.documentEle
   await page.goto(BASE); await page.waitForFunction(() => window.__ep); await page.evaluate(() => localStorage.clear());
   const mine = () => page.evaluate(() => Object.keys(localStorage).filter(k => /^ep:(itin|plan|shop|pack):/.test(k)));
   // Japan
-  await page.goto(BASE + '?demo=japan'); await page.waitForSelector('#sec-schedule');
-  ok((await page.$$eval('#sec-schedule .city-h b', bs => bs.map(b => b.textContent))).join() === 'Tokyo,Kyoto,Osaka,Tokyo', 'Japan: route returns to Tokyo');
+  await page.goto(BASE + '?demo=japan'); await page.waitForSelector('#sec-troute');
+  ok((await page.$$eval('#sec-troute .trr-h b', bs => bs.map(b => b.textContent))).join() === 'Tokyo,Kyoto,Osaka,Tokyo', 'Japan: route returns to Tokyo');
+  await require('./_itin').openItin(page); // the day-by-day Itinerary is its tile's sheet (12/26)
   ok((await page.$$('#sec-schedule .tl-go[data-ds]')).length >= 10 && !!(await page.$('#sec-schedule .route-docs a')), 'Japan: notes behind a tap, the trip plan PDF in the itinerary');
   ok(!!(await page.$('#sec-c-getaround')) && !!(await page.$('#sec-c-sos')), 'Japan: custom sections');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ex-japan-event-390.png` });
+  await require('./_itin').closeItin(page);
   await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-itinerary');
-  const bk = await page.$$eval('.bookings li', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ')));
-  ok(bk.length === 9 && bk.some(x => /via Expedia · Conf\. SAMPLE1/.test(x)) && bk.some(x => /via Booking\.com/.test(x)) && bk.some(x => /Rental car/.test(x)), `Japan: 9 sample bookings with Booked through (${bk.length})`);
+  const bk = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ')));
+  ok(bk.length === 9 && bk.some(x => /Toyota Rent-a-Car/.test(x)), `Japan: 9 sample bookings, each once (${bk.length})`);
+  await page.click('#sec-itinerary [data-ds="bk:dm1"]'); await page.waitForSelector('dialog.ds-sheet[open]');
+  ok(/Expedia/.test(await page.textContent('dialog.ds-sheet[open]')) && /SAMPLE1/.test(await page.textContent('dialog.ds-sheet[open]')), 'Japan: Booked through and the confirmation on the booking\'s sheet');
+  await page.click('dialog.ds-sheet[open] [data-ds-close]'); await page.waitForTimeout(200);
   ok(/Ichiran[\s\S]*Kuromon/.test(await page.textContent('#sec-spots')), 'Japan: saved spots per city');
   ok((await page.$$('#sec-shop .shop li')).length === 4 && /Coin purse/.test(await page.textContent('#sec-packing')), 'Japan: shopping + packing samples');
   ok((await mine()).length === 0, 'Japan: sample My trip not written to storage by looking');
@@ -42,7 +47,8 @@ const overflow = (page) => page.evaluate(() => { const cw = document.documentEle
     ok(await page.textContent('.ev-title') === title && !!(await page.$('.docs a[href$=".pdf"]')) && !!(await page.$('.ev-sec.cs')), `${d}: page with a document and a section`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ex-${d}-390.png` });
     await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-itinerary');
-    ok((await page.$$('.bookings li')).length >= 1 && new RegExp(spot).test(await page.textContent('#sec-spots')), `${d}: sample booking + saved spot`);
+    // the sample spot has a day: it is on the Event tab, on that day (12/26), not in Saved places
+    ok((await page.$$('#sec-itinerary .mt-row')).length >= 1 && new RegExp(spot).test(await page.textContent('.ev-panel[data-panel="event"]') + await page.textContent('#sec-spots')), `${d}: sample booking + the saved spot (on its day, or in Saved places)`);
     ok((await overflow(page)).length === 0, `${d}: no overflow`);
   }
   ok((await mine()).length === 0, 'no sample data written');

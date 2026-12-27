@@ -84,7 +84,9 @@ async function ctxPage(browser, w, init) {
       if (SHOTS) { await page.evaluate(() => document.querySelector('#sec-about').scrollIntoView()); await page.screenshot({ path: `${SHOTS}/rich-about-${w}.png` }); }
       // the guest's own note in My trip
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(400);
-      const mine = await page.$$eval('.pr-note', ss => ss.map(s => s.innerHTML)); ok(mine.includes('Ask for the <strong>counter</strong>, <mark>cash only</mark>'), `@${w} My trip note: ${mine.join(' ‖ ')}`);
+      // a booking's note is on its sheet (12/26: My trip lists each booking as one row)
+      const mine = []; for (const r of await page.$$('[data-panel="mytrip"] .mt-row')) { await r.click(); await page.waitForSelector('dialog.ds-sheet[open]'); mine.push(...await page.$$eval('dialog.ds-sheet[open] .ds-note', ss => ss.map(s => s.innerHTML))); await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+      ok(mine.includes('Ask for the <strong>counter</strong>, <mark>cash only</mark>'), `@${w} My trip note: ${mine.join(' ‖ ')}`);
       if (SHOTS && w === 390) await page.screenshot({ path: `${SHOTS}/rich-mytrip-390.png` });
       const ics = await page.evaluate((c) => window.__ep.icsText(window.__ep.normalize(c), 'https://x'), CFG);
       ok(/Meet at the north gate\\, 7 pm sharp/.test(ics) && !/\*\*|==/.test(ics), `@${w} .ics without markers`);

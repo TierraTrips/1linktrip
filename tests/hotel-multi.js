@@ -93,14 +93,14 @@ const near = (a, b, e = 1e-3) => Math.abs(a - b) < e;
     ok(/Hotel B/.test(await page.textContent('[data-slot="hotel"] .hb-r.on')), `@${w} Hotel B row highlighted`);
     if (SHOTS && (w === 390 || desk)) await page.locator('#sec-map').screenshot({ path: `${SHOTS}/hotel-multi-${w}.png` });
     ok((await overflow(page)) === 0, `@${w} no overflow`);
-    // the Itinerary still has both Tokyo legs; the second opens Tokyo in Nearby
-    await page.click('[data-tab-go="event"]'); await page.waitForSelector('#sec-schedule .city-g');
-    ok((await page.$$eval('#sec-schedule .city-h b', bs => bs.map(b => b.textContent))).join() === 'Tokyo,Kyoto,Tokyo', `@${w} itinerary keeps both Tokyo legs`);
-    // (Nearby is a hidden tab now) — go via the itinerary instead
-    await page.click('#sec-schedule [data-route-stop="2"]'); await page.waitForTimeout(300);
+    // the route (12/26) still has both Tokyo legs; the second one's sheet → Things to do opens Tokyo in Nearby
+    await page.click('[data-tab-go="event"]'); await page.waitForSelector('#sec-troute .trr-stop');
+    ok((await page.$$eval('#sec-troute .trr-h b', bs => bs.map(b => b.textContent))).join() === 'Tokyo,Kyoto,Tokyo', `@${w} the route keeps both Tokyo legs`);
+    await page.click('#sec-troute [data-trip-city="2"]'); await page.waitForSelector('dialog.tsheet[open] .tsh-pane:not([hidden]) [data-route-stop="2"]');
+    await page.click('dialog.tsheet[open] .tsh-pane:not([hidden]) [data-route-stop="2"]'); await page.waitForTimeout(300);
     ok(await cityNow(page) === '0' && await selLabel(page, 'city') === 'Tokyo', `@${w} second Tokyo leg → Tokyo in Nearby`);
     await page.click('[data-tab-go="mytrip"]');
-    const sp = await page.textContent('#sec-plan'); ok(/Hotel A[\s\S]*Hotel B/.test(sp), `@${w} My trip lists both Tokyo hotels: ${sp.replace(/\s+/g, ' ').slice(0, 200)}`);
+    const sp = await page.textContent('#sec-itinerary'); ok(/Hotel A[\s\S]*Hotel B/.test(sp), `@${w} My trip lists both Tokyo hotels: ${sp.replace(/\s+/g, ' ').slice(0, 200)}`);
     ok(errors.length === 0, `@${w} no page errors ${errors.join(' ')}`);
     await ctx.close();
   }

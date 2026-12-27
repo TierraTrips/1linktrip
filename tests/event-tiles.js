@@ -45,12 +45,12 @@ async function mk(browser, w) {
       ok(!(await page.$('[data-panel="event"] .ev-body > .ev-sec[data-sec], [data-panel="event"] .ev-body > div > .ev-sec[data-sec="schedule"]')), `@${w} small page: no section cards outside the sheets`);
       await ctx.close();
 
-      // ---------- trip pages keep their layout ----------
+      // ---------- trip pages: the route, then the same tiles (12/26, tests/trip-route.js) ----------
       ({ ctx, page } = await mk(browser, w));
-      await page.goto(BASE + '?demo=japan'); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(800);
-      ok(!(await page.$('.tl-glance, dialog.tsheet')) && await page.$eval('#sec-schedule', s => s.getBoundingClientRect().height > 100) && !!(await page.$('.stub-side')), `@${w} trip: no tiles, itinerary inline, ticket as before`);
-      const side = await page.$eval('[data-panel="event"] .stub-side', e => e.textContent.replace(/\s+/g, ' ').trim());
-      ok(!/Fly into|HND|NRT/.test(side) && /APR/.test(side), `@${w} trip: the ticket's side shows the date, no airport (${side})`);
+      await page.goto(BASE + '?demo=japan'); await page.waitForSelector('#sec-troute .trr-stop'); await page.waitForTimeout(800);
+      ok(!!(await page.$('.tl-glance .tiles .tile')) && !!(await page.$('dialog.tsheet #sec-schedule')) && !(await page.$('.stub-side')), `@${w} trip: route + tiles, the Itinerary is a tile's sheet, no ticket side`);
+      const side = await page.$eval('[data-panel="event"] .tr-stub', e => e.textContent.replace(/\s+/g, ' ').trim());
+      ok(!/Fly into|HND|NRT|Directions/.test(side) && /Apr/.test(side), `@${w} trip: the summary card shows the dates, no airport, no Directions (${side.slice(0, 80)})`);
       ok(!page._err.length, `@${w} trip: no page errors ${page._err.join(' | ')}`);
       await ctx.close();
 

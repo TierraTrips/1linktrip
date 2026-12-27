@@ -30,10 +30,10 @@ const TRIP = { v: 2, type: 'Trip', title: 'Japan in spring', start: '2027-04-01'
     await page.route(/open-meteo|overpass|nominatim|googleapis|tile\.openstreetmap|timeapi|photon|maps\.mail\.ru/, r => r.abort());
     await page.goto(BASE); await page.waitForFunction(() => window.__ep); await page.evaluate(() => localStorage.clear());
     const packed = await page.evaluate((c) => window.__ep.packEvent(window.__ep.unpackEvent(window.__ep.packEvent(c))), TRIP);
-    await page.goto(BASE + '#e=' + packed + '&t=mytrip'); await page.waitForSelector('#sec-shop');
-    const order = await page.$$eval('[data-panel="mytrip"] .ev-sec', ss => ss.map(s => s.id));
-    ok(order.indexOf('sec-shop') === order.indexOf('sec-packing') - 1, `@${w} Shopping list sits next to the Packing list ${order.join(',')}`);
-    await page.click('#sec-shop summary'); await page.waitForSelector('#sec-shop [data-shop-text]');
+    await page.goto(BASE + '#e=' + packed + '&t=mytrip'); await page.waitForSelector('#sec-shop', { state: 'attached' });
+    // My trip (12/26): Packing and Shopping are two tiles side by side; a tile opens its list in a sheet
+    ok(await page.$$eval('.mt-tiles .tile', ts => ts.map(t => t.dataset.mtOpen).join()) === 'packing,shop', `@${w} the Shopping tile sits next to the Packing tile`);
+    await page.click('[data-mt-open="shop"]'); await page.waitForSelector('#sec-shop [data-shop-text]');
     ok(/Nothing on the list yet/.test(await page.textContent('#sec-shop [data-slot="shop-list"]')), `@${w} empty state`);
     ok((await page.$$eval('#sec-shop [data-shop-city] option', os => os.map(o => o.textContent))).join() === 'Any city,Tokyo,Kyoto', `@${w} city choices from the route`);
     await page.fill('[data-shop-text]', 'Matcha from Ippodo'); await page.selectOption('[data-shop-city]', 'Kyoto'); await page.fill('[data-shop-note]', 'the 40g tin'); await page.click('[data-shop-add]');
@@ -51,13 +51,13 @@ const TRIP = { v: 2, type: 'Trip', title: 'Japan in spring', start: '2027-04-01'
     const of = await overflow(page); ok(of.length === 0, `@${w} no overflow ${of.join(' ')}`);
     if (SHOTS && w === 390) await page.locator('#sec-shop').screenshot({ path: `${SHOTS}/shopping-390.png` });
     // survives a reload, and adding works with no connection (page offline: tests/offline.js)
-    await page.reload(); await page.waitForSelector('#sec-shop'); await page.click('#sec-shop summary'); await ctx.setOffline(true);
+    await page.reload(); await page.waitForSelector('[data-mt-open="shop"]'); await page.click('[data-mt-open="shop"]'); await page.waitForSelector('#sec-shop [data-shop-text]'); await ctx.setOffline(true);
     ok((await items()).join('|') === 'Kit Kats/Tokyo//false|Matcha from Ippodo/Kyoto/the 40g tin/true', `@${w} kept after reload`);
     await page.fill('[data-shop-text]', 'Onsen towel'); await page.click('[data-shop-add]');
     ok((await items()).length === 3, `@${w} adding works offline`);
     await ctx.setOffline(false);
     // Spanish
-    await page.goto(BASE + '?lang=es#e=' + packed + '&t=mytrip'); await page.waitForSelector('#sec-shop');
+    await page.goto(BASE + '?lang=es#e=' + packed + '&t=mytrip'); await page.waitForSelector('#sec-shop', { state: 'attached' });
     ok(/Lista de compras/.test(await page.textContent('#sec-shop .sec-h')) && /de 3 comprados/.test(await page.textContent('[data-slot="shop-sum"]')), `@${w} Spanish`);
     ok(errors.length === 0, `@${w} no page errors ${errors.join(' ')}`);
     await ctx.close();
@@ -72,7 +72,7 @@ const TRIP = { v: 2, type: 'Trip', title: 'Japan in spring', start: '2027-04-01'
     const party = await page.evaluate(() => window.__ep.unpackEvent(window.__ep.packEvent({ v: 2, type: 'Party', title: 'x', start: '2027-06-12T15:00' })).tools.shopping);
     ok(party === false, 'off by default for other event types');
     const off = await page.evaluate((c) => window.__ep.packEvent({ ...c, tools: { mytrip: true, packing: true, shopping: false } }), TRIP);
-    await page.goto(BASE + '#e=' + off + '&t=mytrip'); await page.waitForSelector('#sec-packing');
+    await page.goto(BASE + '#e=' + off + '&t=mytrip'); await page.waitForSelector('#sec-packing', { state: 'attached' });
     ok(!(await page.$('#sec-shop')), 'host turned it off → no Shopping list');
     await ctx.close();
   }

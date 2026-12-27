@@ -48,7 +48,9 @@ const JAPAN = {
     await page.goto(BASE); await page.waitForFunction(() => window.__ep && window.EXAMPLES); await page.evaluate(() => localStorage.clear());
     return { ctx, page, errors };
   };
-  const open = async (page, packed, b = BASE) => { await page.goto(b + '#e=' + packed); await page.waitForSelector('.ev-body'); await page.waitForTimeout(400); };
+  // a trip's Event tab is its route (12/26): the day-by-day Itinerary is the "Itinerary" tile's sheet
+  const open = async (page, packed, b = BASE) => { await page.goto(b + '#e=' + packed); await page.waitForSelector('.ev-body'); await page.waitForTimeout(400);
+    const tl = await page.$('.tile[data-tile="schedule"]'); if (tl) { await tl.click(); await page.waitForSelector('dialog.tsheet[open] #sec-schedule'); } };
   const legs = (page) => page.$$eval('#sec-schedule .city-g', ls => ls.map(l => ({ name: l.querySelector('.city-h b').textContent, range: (l.querySelector('.city-h small') || {}).textContent || '', btn: l.querySelector('.city-h').tagName === 'BUTTON', items: [...l.querySelectorAll('.tl li b')].map(b => b.firstChild.textContent.trim()) })));
 
   // ---------- 3-city trip with dates + schedule items, at 390 and 320 ----------
@@ -79,7 +81,7 @@ const JAPAN = {
     if (SHOTS) { await page.locator('#sec-schedule').scrollIntoViewIfNeeded(); await page.locator('#sec-schedule').screenshot({ path: `${SHOTS}/itin-route-${w}.png` }); }
     if (w === 390) {
       // the Itinerary takes the Route's slot (route is first in the Trip order)
-      ok(await page.$eval('.ev-panel[data-panel="event"] .ev-body', b => b.querySelector('.ev-sec').id) === 'sec-schedule', 'Itinerary is the first section (Route slot)');
+      ok(await page.$eval('.ev-panel[data-panel="event"] .ev-body', b => b.querySelector('.ev-sec').id) === 'sec-troute', 'the route comes first; the Itinerary is a tile');
       await page.click('#sec-schedule [data-route-stop="1"]'); await page.waitForTimeout(300);
       ok(await page.$eval('.ev-panel[data-panel="nearby"]', p => !p.hidden), 'tapping Kyoto opens Nearby');
     }

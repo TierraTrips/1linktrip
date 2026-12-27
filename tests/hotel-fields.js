@@ -96,11 +96,11 @@ const USER = { id: 'u0000000-0000-4000-8000-0000000000ab', email: 'guest@example
       await page.click('[data-itin-save]'); await page.waitForTimeout(300);
       let x = (await itin(page))[0];
       ok(x && x.det.room === 'Deluxe' && x.det.beds === 'King' && x.det.cancelBy === '2027-03-30T18:00' && !x.det.nonRef && x.note.trim() === note.trim(), `@${w} stored in the booking ${JSON.stringify(x && x.det)}`);
-      const card = (await page.textContent('#sec-itinerary .bookings li')).replace(/\s+/g, ' ');
+      const card = (await page.textContent('#sec-itinerary .mt-row')).replace(/\s+/g, ' ');
       ok(/Deluxe/.test(card) && !/high floor/.test(card), `@${w} My trip card: room, no notes (${card.slice(0, 120)})`);
-      await page.reload(); await page.waitForSelector('#sec-itinerary .bk-go');
+      await page.reload(); await page.waitForSelector('#sec-itinerary .mt-row');
       x = (await itin(page))[0]; ok(x && x.det.cancelBy === '2027-03-30T18:00' && /high floor/.test(x.note), `@${w} kept after reload`);
-      await page.click('#sec-itinerary .bk-go'); await page.waitForSelector('dialog.ds-sheet[open]');
+      await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]');
       let s = await sheetText(page);
       ok(/Room\s*Deluxe/i.test(s) && /Bed\s*King/i.test(s) && /Free cancellation until\s*Tue, Mar 30 · 6:00 PM/i.test(s), `@${w} sheet: Room · Deluxe, Bed · King, Free cancellation until Tue, Mar 30 · 6:00 PM (${s.slice(0, 260)})`);
       ok(await page.$eval('dialog.ds-sheet .ds-notes .ds-note', p => p.classList.contains('clamp')) && /More/.test(await page.textContent('dialog.ds-sheet [data-ds-nmore]')), `@${w} a long note folds with More`);
@@ -121,11 +121,9 @@ const USER = { id: 'u0000000-0000-4000-8000-0000000000ab', email: 'guest@example
       const far = { id: 'h2', kind: 'hotel', name: 'Far Hotel', start: inDays(40), end: inDays(42), det: { cancelBy: inDays(30) + 'T12:00' } };
       const nr = { id: 'h3', kind: 'hotel', name: 'Strict Hotel', start: inDays(20), end: inDays(22), det: { nonRef: 1 } };
       await open(page, { itin: [soon, far, nr] });
-      const rows = await page.$$eval('#sec-itinerary .bookings li', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ')));
+      const rows = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ')));
       const r = (n) => rows.find(x => x.includes(n)) || '';
       ok(/Cancel by/i.test(r('Soon Hotel')) && !/Cancel by|Non-refundable/i.test(r('Far Hotel')) && /Non-refundable/i.test(r('Strict Hotel')), `My trip: badge only when it matters ${JSON.stringify(rows)}`);
-      const plan = await page.$$eval('#sec-plan .plan-row', ls => ls.map(l => l.innerText.replace(/\s+/g, ' ')));
-      ok(plan.some(x => /Soon Hotel/.test(x) && /Cancel by/i.test(x)), `Your itinerary row has the badge ${JSON.stringify(plan)}`);
       await shot(page, 'badges');
       const ics = await page.evaluate(() => new Promise(res => { const o = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then(res); URL.createObjectURL = o; return 'blob:x'; }; document.querySelector('[data-itin-ics]').click(); }));
       ok(/SUMMARY:Free cancellation ends · Far Hotel/.test(ics) && /DTEND:\d{8}T120000/.test(ics) && /TRIGGER:-P1D/.test(ics) && !/Strict Hotel\r\nDESCRIPTION/.test(ics.split('Free cancellation ends · Strict')[0] + '') && !/ends · Strict Hotel/.test(ics), '.ics: a cancellation-deadline event with a reminder (none for non-refundable)');

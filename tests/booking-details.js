@@ -62,7 +62,7 @@ const open = async (page, seed) => {
   await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), CFG) + '&t=mytrip'); await page.waitForSelector('#sec-itinerary');
 };
 const itin = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem('ep:itin:' + k) || '[]'), K);
-const card = (page, re) => page.evaluateHandle((s) => [...document.querySelectorAll('#sec-itinerary .bookings > li')].find(li => new RegExp(s).test(li.querySelector('b').textContent)), re);
+const card = (page, re) => page.evaluateHandle((s) => [...document.querySelectorAll('#sec-itinerary .mt-list > li')].find(li => new RegExp(s).test(li.querySelector('b').textContent)), re);
 
 (async () => {
   const browser = await chromium.launch(); require('./_open-settings')(browser);
@@ -88,7 +88,7 @@ const card = (page, re) => page.evaluateHandle((s) => [...document.querySelector
       ok(facts.some(l => /^Check-in: .*3:00 PM$/.test(l)) && facts.some(l => /^Check-out: .*11:00 AM$/.test(l)) && facts.includes('Room: Superior Double Room, Non-Smoking') && facts.includes('Free cancellation until: Mon, Mar 29') && tags.join() === 'Breakfast,Wi-Fi', `@${w} tap → details ${JSON.stringify(facts)} ${tags}`);
       await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(150);
       // edit: more details in the form
-      const i = await hc.$eval('[data-itin-edit]', b => b.dataset.itinEdit); await page.click(`[data-itin-edit="${i}"]`); await page.waitForSelector('.itin-form [data-hk="beds"]');
+      await (await hc.$('[data-ds^="bk:"]')).click(); await page.waitForSelector('dialog.ds-sheet[open]'); await page.click('dialog.ds-sheet[open] [data-ds-edit]'); await page.waitForSelector('.itin-form [data-hk="beds"]'); // Edit is on the booking's sheet (12/26)
       await page.click('.itin-form [data-hf-bed="King"]'); await page.click('[data-det-amen="pool"]'); await page.click('[data-itin-save]'); await page.waitForTimeout(300);
       xs = await itin(page); ok(xs.find(x => x.kind === 'hotel').det.beds === 'King' && xs.find(x => x.kind === 'hotel').det.amen.includes('pool'), `@${w} edit form saves the bed chip + amenity chip`);
       // photos signed out: small copies on this device, 3 per item; remove ×
@@ -123,7 +123,7 @@ const card = (page, re) => page.evaluateHandle((s) => [...document.querySelector
       await page.goto(page.url().replace(/\?d=[^#]*/, '')); await page.waitForSelector('#sec-itinerary'); await page.click('#sec-itinerary [data-ds="bk:h1"]'); await page.waitForTimeout(400);
       ok(page._g.filter(u => /\/places\/h-gracery\?|\/places\/h-gracery$/.test(u)).length === n0, 'not fetched again');
       // a place in the plan: tour fields right there (saved on change)
-      await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(150); await page.$eval('[data-ccb="trip"] [data-dd="cat"] [data-dd-v="all"]', e => e.click()).catch(() => {}); await page.waitForTimeout(250); await page.locator('[data-ds="pl:pl1"]:visible').first().click(); /* plans live in the one My trip list now (c34f7e0), under All */ await page.waitForSelector('dialog.ds-sheet[open]');
+      await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(150); await page.evaluate(() => document.querySelector('[data-ds="pl:pl1"]').click()); /* a place with a day is on the Event tab, on its day (12/26) */ await page.waitForSelector('dialog.ds-sheet[open]');
       const pd = '[data-det-ref="pl:pl1"]'; await page.click(`${pd} summary`); await page.waitForTimeout(200);
       await page.fill(`${pd} [data-pdet="meet"]`, 'Tsukiji Station exit 1'); await page.press(`${pd} [data-pdet="meet"]`, 'Tab'); await page.waitForTimeout(200);
       await page.fill(`${pd} [data-pdet="duration"]`, '3 hours'); await page.press(`${pd} [data-pdet="duration"]`, 'Tab'); await page.waitForTimeout(200);

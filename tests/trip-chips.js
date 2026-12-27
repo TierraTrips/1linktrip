@@ -8,6 +8,11 @@
 //    the booking / place / Event-row sheets; the booking form's Type has Bus / Taxi or rideshare / Ferry.
 //  - Transport selected + more than one subtype present → small subtype chips (multi-select) under the categories.
 //
+// 12/26 (approved My trip trim): the category chips, subtype chips and the Activities chip are gone from My trip; it is
+// one list grouped by type (Stays · Flights & trains · Other bookings). What stays from 11/25: every transport item has a
+// subtype (booking Type, else read from its words) and that subtype's icon on its row and on its sheet, and the booking
+// form's Type has Bus / Taxi or rideshare / Ferry.
+//
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/trip-chips.js
 const { chromium } = require(process.env.PW || 'playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:18765/';
@@ -38,7 +43,7 @@ async function setup(browser, ls) {
   page._url = BASE + '#e=' + packed + '&t=mytrip';
   await open(page); return { ctx, page };
 }
-async function open(page) { await page.goto(page._url); await page.reload(); await page.waitForSelector('[data-ccb="trip"]'); await page.waitForTimeout(400); }
+async function open(page) { await page.goto(page._url); await page.reload(); await page.waitForSelector('#sec-itinerary'); await page.waitForTimeout(400); }
 const T = '[data-ccb="trip"]';
 // which glyph an icon shows: its first shape's attributes, as written in the glyph
 const ICON_OF = `(svg, ks) => { const f = svg.firstElementChild; const a = [...f.attributes].map(x => x.name + '="' + x.value + '"').join(' '); const sh = '<' + f.tagName.toLowerCase() + ' ' + a; return ks.find(k => window.__ep.ccIcon(k).includes(sh)) || ''; }`;
@@ -56,10 +61,10 @@ const tap = async (page, key, v) => { await page.click(`${T} [data-dd="${key}"] 
         ua: S('Depart Tokyo Haneda (HND) on UA 7924 (operated by All Nippon Airways)'), land: S('Land at Haneda Airport'), fno: X({ kind: 'other', name: 'UA 7924' }),
         shinkansen: S('Shinkansen Tokyo to Kanazawa'), jr: S('JR Pass exchange'), nex: S('Narita Express to Shinjuku'), bus: S('Willer night bus to Osaka'), limo: S('Airport limousine bus'),
         car: S('Toyota Rent a Car pick-up'), hertz: S('Hertz at LAX'), taxi: S('Uber to the hotel'), cab: S('Taxi to Haneda Airport'), ferry: S('Ferry to Miyajima'), wtaxi: S('Water taxi to Burano'),
-        chipsEmpty: document.querySelectorAll('[data-ccb="trip"] [data-dd="cat"]').length,
+        chipsEmpty: document.querySelectorAll('[data-panel="mytrip"] [data-ccb], [data-panel="mytrip"] .cc-chip').length,
         none: S('Dinner at Sushi Saito'), metroMuseum: S('Metropolitan Museum'),
         kinds: ['flight', 'train', 'bus', 'car', 'taxi', 'ferry'].map(k => X({ kind: k, name: 'x' })).join(), explicit: X({ kind: 'other', tsub: 'ferry', name: 'Thing' }), other: X({ kind: 'other', name: 'Transfer' }) }; });
-      ok(r.chipsEmpty === 0, `an empty My trip has no category chips (not a lone "All 0")`);
+      ok(r.chipsEmpty === 0, `My trip has no category chips`);
       ok(r.ua === 'flight' && r.land === 'flight' && r.fno === 'flight', `flight: UA 7924 line / Land at Haneda / a bare flight number ${JSON.stringify([r.ua, r.land, r.fno])}`);
       ok(r.shinkansen === 'train' && r.jr === 'train' && r.nex === 'train', `train: Shinkansen / JR / Narita Express`);
       ok(r.bus === 'bus' && r.limo === 'bus', `bus: night bus / airport limousine bus (not a flight)`);
@@ -70,83 +75,22 @@ const tap = async (page, key, v) => { await page.click(`${T} [data-dd="${key}"] 
       ok(r.kinds === 'flight,train,bus,car,taxi,ferry' && r.explicit === 'ferry', `the booking Type wins (${r.kinds}); a stored subtype too`);
       await ctx.close();
     }
-    // ---- chips: order, Hotels by default, multi-select union by date, kept; numbers = rows ----
+    // ---- My trip: grouped by type, by date; each transport row its subtype icon ----
     {
       const { ctx, page } = await setup(browser, { ['itin:' + K]: BK });
-      let c = await chips(page);
-      ok(c.map(x => x.v).join() === 'all,hotels,transport,restaurants,activities', `order: All, Hotels, Transport, Restaurants, Activities (${c.map(x => x.v)})`);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'hotels', `Hotels pressed by default`);
-      ok((await rows(page)).join() === 'Park Hyatt Tokyo,Ace Hotel Kyoto', `lists the hotels only: ${await rows(page)}`);
-      ok(c.find(x => x.v === 'hotels').n === 2 && c.find(x => x.v === 'transport').n === 3 && c.find(x => x.v === 'all').n === 6, `numbers: ${JSON.stringify(c)}`);
-      await tap(page, 'cat', 'transport'); c = await chips(page);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'hotels,transport', `Transport adds to Hotels`);
-      const u = await rows(page);
-      ok(u.join() === 'United,Airport limousine bus,Park Hyatt Tokyo,Nozomi 21 to Kyoto,Ace Hotel Kyoto', `union, by date: ${u}`);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/trip-chips-union.png`, fullPage: false });
-      await open(page); c = await chips(page);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'hotels,transport', `kept after reload`);
-      // icons: each transport row its own subtype icon
-      const icons = await page.evaluate((F) => { const of = eval(F); const by = {}; document.querySelectorAll('#sec-itinerary ul.bookings > li:not([hidden])').forEach(l => { const s = l.querySelector('.cci svg'); by[l.querySelector('.plan-t span').textContent] = s ? of(s, ['flight', 'train', 'bus', 'car', 'taxi', 'ferry', 'transport', 'hotels']) : ''; }); return by; }, ICON_OF);
-      ok(icons['United'] === 'flight' && icons['Nozomi 21 to Kyoto'] === 'train' && icons['Airport limousine bus'] === 'bus' && icons['Park Hyatt Tokyo'] === 'hotels', `row icons: ${JSON.stringify(icons)}`);
-      // the subtype chips: Transport with flight + train + bus
-      let s = await chips(page, 'tsub');
-      ok(s.map(x => x.v).join() === 'flight,train,bus' && s.every(x => !x.on) && s.map(x => x.n).join() === '1,1,1', `subtype chips under Transport: ${JSON.stringify(s)}`);
-      await tap(page, 'tsub', 'flight'); await tap(page, 'tsub', 'train');
-      ok((await rows(page)).join() === 'United,Park Hyatt Tokyo,Nozomi 21 to Kyoto,Ace Hotel Kyoto', `Flights + Trains + Hotels together: ${await rows(page)}`);
-      c = await chips(page); ok(c.find(x => x.v === 'transport').n === 2, `Transport's number follows its subtypes (${c.find(x => x.v === 'transport').n})`);
-      const sz = await page.$$eval(`${T} [data-dd="tsub"] .cc-chip`, bs => bs.map(b => b.getBoundingClientRect().height)); ok(sz.every(h => h >= 34), `subtype chips tappable (${sz})`);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/trip-chips-subs.png`, fullPage: false });
+      const G = await page.$$eval('#sec-itinerary .mt-g', gs => gs.map(g => [g.dataset.mtG, [...g.querySelectorAll('.mt-row b')].map(b => b.firstChild.textContent.trim())]));
+      ok(G.map(g => g[0]).join() === 'stay,move,other', `groups: Stays, Flights & trains, Other bookings (${G.map(g => g[0])})`);
+      ok(G[0][1].join() === 'Park Hyatt Tokyo,Ace Hotel Kyoto', `Stays by date: ${G[0][1]}`);
+      ok(G[1][1].length === 3 && /UA 7924/.test(G[1][1][0]) && G[1][1][1] === 'Airport limousine bus' && G[1][1][2] === 'Nozomi 21 to Kyoto', `Flights & trains by date, the limousine bus among them: ${G[1][1]}`);
+      ok(G[2][1].join() === 'Sushi Saito', `Other bookings: ${G[2][1]}`);
+      const icons = await page.evaluate((F) => { const of = eval(F); const by = {}; document.querySelectorAll('#sec-itinerary .mt-row').forEach(l => { const s = l.querySelector('.mt-ic svg'); by[l.querySelector('b').firstChild.textContent.trim()] = s ? of(s, ['flight', 'train', 'bus', 'car', 'taxi', 'ferry', 'hotels', 'restaurants', 'transport', 'pin']) : ''; }); return by; }, ICON_OF);
+      ok(/flight/.test(icons[G[1][1][0]]) && icons['Nozomi 21 to Kyoto'] === 'train' && icons['Airport limousine bus'] === 'bus' && icons['Park Hyatt Tokyo'] === 'hotels', `row icons: ${JSON.stringify(icons)}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/trip-groups.png`, fullPage: false });
       const of = await overflow(page); ok(!of.length, `@390 no overflow ${of}`);
-      await tap(page, 'cat', 'transport'); ok(!(await page.$(`${T} [data-dd="tsub"]`)) && (await rows(page)).join() === 'Park Hyatt Tokyo,Ace Hotel Kyoto', `Transport off: subtype chips gone, hotels only`);
-      await tap(page, 'cat', 'transport'); s = await chips(page, 'tsub'); ok(s.every(x => !x.on), `Transport back on: all its subtypes (filter reset)`);
-      await tap(page, 'cat', 'all'); c = await chips(page); ok(c.filter(x => x.on).map(x => x.v).join() === 'all' && (await rows(page)).length === 6, `All: everything`);
-      // the booking form's Type lists the new subtypes
-      const opts = await page.evaluate(() => { document.querySelector('[data-itin-add]').click(); return new Promise(r => setTimeout(() => { const m = document.querySelector('[data-itin-mode="manual"]'); if (m) m.click(); setTimeout(() => r([...document.querySelectorAll('#sec-itinerary [data-it="kind"] option')].map(o => o.value)), 200); }, 200)); });
+      // the booking form's Type lists the subtypes
+      const opts = await page.evaluate(() => { document.querySelector('[data-itin-add]').click(); return new Promise(r => setTimeout(() => { const m = document.querySelector('[data-itin-mode="manual"]'); if (m) m.click(); setTimeout(() => r([...document.querySelectorAll('#sec-itinerary [data-it="kind"] option')].map(o => o.value)), 150); }, 150)); });
       ok(['bus', 'taxi', 'ferry'].every(k => opts.includes(k)), `booking Type picker: ${opts}`);
       ok(!page._err.length, `no page errors ${page._err.join(' | ')}`);
-      await ctx.close();
-    }
-    // ---- Activities (Dylan 11/25): one chip after Restaurants for sights + things to do (saved spots + Tour bookings);
-    //      multi-select with the others; its number = the rows it lists; an old "sights"/"tours" choice reads as Activities ----
-    {
-      const PL = [{ id: 'p1', src: 'g', ref: 'g1', name: 'Senso-ji', type: 'activity', cat: 'sights', day: '2027-04-02', lat: 35.7148, lon: 139.7967 },
-        { id: 'p2', src: 'g', ref: 'g2', name: 'Tsukiji food tour', type: 'activity', cat: 'tours', day: '2027-04-03', time: '09:00', lat: 35.6655, lon: 139.7707 },
-        { id: 'p3', src: 'g', ref: 'g3', name: 'Ichiran Shibuya', type: 'food', cat: 'restaurants', day: '2027-04-02', lat: 35.661, lon: 139.701 }];
-      const BKA = BK.concat([{ id: 'a1', kind: 'tour', name: 'teamLab Planets', start: '2027-04-04T10:00' }]);
-      const { ctx, page } = await setup(browser, { ['itin:' + K]: BKA, ['plan:' + K]: PL });
-      let c = await chips(page);
-      ok(c.map(x => x.v).join() === 'all,hotels,transport,restaurants,activities', `order with activities: ${c.map(x => x.v)}`);
-      ok(!c.some(x => x.v === 'sights' || x.v === 'tours'), `no separate Sights / Things to do chips`);
-      ok(c.find(x => x.v === 'activities').n === 3, `Activities number = 3 (Senso-ji, food tour, teamLab): ${JSON.stringify(c)}`);
-      const plan = () => page.$$eval('#sec-plan .plan-row .plan-t span', xs => xs.map(x => x.textContent));
-      await tap(page, 'cat', 'hotels'); await tap(page, 'cat', 'activities'); c = await chips(page);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'activities', `Activities alone`);
-      const pa = await plan(); ok(pa.length === 3 && ['Senso-ji', 'Tsukiji food tour', 'teamLab Planets'].every(n => pa.includes(n)), `lists the activities only: ${pa}`);
-      ok(pa.length === c.find(x => x.v === 'activities').n, `chip number = rows listed (${pa.length})`);
-      await tap(page, 'cat', 'restaurants'); c = await chips(page);
-      const pr = await plan(); ok(c.filter(x => x.on).map(x => x.v).join() === 'restaurants,activities' && pr.length === 5 && pr.includes('Ichiran Shibuya') && pr.includes('Sushi Saito'), `Restaurants + Activities together: ${pr}`);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/trip-chips-activities.png`, fullPage: false });
-      const of = await overflow(page); ok(!of.length, `@390 no overflow with 5 chips ${of}`);
-      // a stored pre-11/25 choice (Things to do) opens as Activities
-      await page.evaluate((k) => localStorage.setItem('ep:cc:trip:' + k, JSON.stringify({ cats: ['tours'] })), K); await open(page); c = await chips(page);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'activities', `old "tours" choice → Activities (${c.filter(x => x.on).map(x => x.v)})`);
-      ok(!page._err.length, `no page errors ${page._err.join(' | ')}`);
-      await ctx.close();
-    }
-    // ---- Activities with nothing saved: the chip is still there; tapping it says so and points to Nearby ----
-    {
-      const { ctx, page } = await setup(browser, { ['itin:' + K]: BK });
-      await tap(page, 'cat', 'hotels'); await tap(page, 'cat', 'activities'); const c = await chips(page);
-      ok(c.find(x => x.v === 'activities').n === 0 && c.find(x => x.v === 'activities').on, `Activities 0, pressed`);
-      const msg = await page.textContent('#sec-plan .sec-b'); ok(/No activities saved yet/.test(msg), `empty Activities message: ${msg.trim().slice(0, 80)}`);
-      await ctx.close();
-    }
-    // ---- one subtype only → no subtype chips; no hotels → nothing pre-picked ----
-    {
-      const { ctx, page } = await setup(browser, { ['itin:' + K]: BK.filter(x => x.kind === 'flight' || x.kind === 'food') });
-      let c = await chips(page);
-      ok(c.filter(x => x.on).map(x => x.v).join() === 'all', `no hotels: opens on All (${JSON.stringify(c)})`);
-      await tap(page, 'cat', 'transport'); ok(!(await page.$(`${T} [data-dd="tsub"]`)), `one transport subtype: no subtype chips`);
       await ctx.close();
     }
     // ---- the Event tab's UA 7924 line: its sheet shows a plane ----

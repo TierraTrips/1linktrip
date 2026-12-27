@@ -83,7 +83,7 @@ const shown = (page) => page.evaluate(() => { const v = (s) => { const e = docum
     // ---- travel modes: the mode chips went with the trip-plan checklist (12/26, tests/travel-plan.js) ----
     // ---- Hide + Show hidden (N), kept across reloads (Where to stay is a trip-plan row now; its Hide went with the section) ----
     {
-      const { ctx, page } = await setup(browser);
+      const { ctx, page } = await setup(browser, { ...CFG, type: 'Party', stops: [] }); // a Trip with a route lists hotels per city, never "near the venue" (12/26): an event page here
       ok(!(await page.$('.mode-bar')), 'no travel-mode chips on the trip plan');
       let s = await shown(page); ok(s.airlines && s.hotels && !s.show, `everything shown, no Show hidden ${JSON.stringify(s)}`);
       const hides = await page.$$eval('[data-panel="travel"] [data-th-hide]', bs => bs.filter(b => b.checkVisibility()).map(b => b.dataset.thHide));

@@ -48,7 +48,7 @@ const keyOf = (c) => Math.abs([...(c.title || '') + (c.start || '') + (c.venue ?
   await page.route(/overpass|maps\.mail\.ru|open-meteo|tile\.openstreetmap|timeapi|nominatim|photon/, r => r.abort());
   await page.goto(BASE); await page.waitForFunction(() => window.__ep);
   await page.evaluate((k) => { localStorage.clear(); localStorage.setItem('ep:itin:' + k, JSON.stringify([{ id: 'b1', kind: 'hotel', name: 'Park Hotel Tokyo', address: 'Shiodome', start: '2027-04-02T15:00', end: '2027-04-05T11:00' }])); }, keyOf(CFG));
-  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), CFG)); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), CFG)); await page.waitForSelector('#sec-schedule', { state: 'attached' });
   await page.click('[data-tab-go="nearby"]');
   await page.waitForFunction(() => window.__gmap, null, { timeout: 15000 }); await page.waitForTimeout(800);
   const c = await page.evaluate(() => ({ lat: window.__gmap.c.lat, z: window.__gmap.z }));

@@ -1,0 +1,278 @@
+{
+ "v": 2,
+ "x": {},
+ "tr": {},
+ "tz": "Asia/Tokyo",
+ "end": "2027-06-02",
+ "off": {
+  "rsvp": true
+ },
+ "host": "",
+ "lang": "en",
+ "type": "Trip",
+ "bring": "Overnight bag (big bags are forwarded by Yamato)",
+ "cover": "",
+ "langs": [],
+ "notes": [
+  {
+   "url": "",
+   "text": "Forward big bags hop by hop with Yamato, carry an overnight bag, give a delivery date and get a tracking number.",
+   "label": "Bag policy"
+  },
+  {
+   "url": "",
+   "text": "Forward big bags from Kyoto to Citadines Namba Osaka for May 22 and carry an overnight bag. Use Yamato hop by hop, give a delivery date and get a tracking number.",
+   "label": "Forward big bags"
+  },
+  {
+   "url": "",
+   "text": "Reserved Shinkansen seats open one month ahead, especially May 2 Tokyo to Kanazawa during Golden Week.",
+   "label": "Shinkansen seats"
+  },
+  {
+   "url": "",
+   "text": "All prices are from sample dates; recheck them for these exact nights before booking.",
+   "label": "Price check"
+  },
+  {
+   "url": "",
+   "text": "Kurashiki is a day trip from Osaka.",
+   "label": "Kurashiki day trip"
+  },
+  {
+   "url": "",
+   "text": "Yes, all six hotel stays are listed as Booked.",
+   "label": "Is every hotel booked?"
+  },
+  {
+   "url": "",
+   "text": "Tokyo (Ikebukuro) was paid in cash, Kanazawa in Hyatt points, Takayama in cash, Kyoto in cash, Osaka in points (Points Boost), and Tokyo (Toranomon Hills) in Hyatt points.",
+   "label": "How were the hotels paid for?"
+  },
+  {
+   "url": "https://hyatt.com/",
+   "text": "",
+   "label": "World of Hyatt"
+  }
+ ],
+ "start": "2027-04-25",
+ "stops": [
+  {
+   "cc": "jp",
+   "id": "st03jzd8e",
+   "to": "2027-05-02",
+   "lat": 35.67642,
+   "lon": 139.65003,
+   "city": "Tokyo",
+   "from": "2027-04-26",
+   "name": "Tokyo",
+   "region": "Tokyo",
+   "address": "Tokyo, Japan",
+   "country": "Japan"
+  },
+  {
+   "cc": "jp",
+   "id": "st1ggbfdt",
+   "to": "2027-05-06",
+   "lat": 36.55973,
+   "lon": 136.65204,
+   "city": "Kanazawa",
+   "from": "2027-05-02",
+   "name": "Kanazawa",
+   "region": "Ishikawa",
+   "address": "Kanazawa, Ishikawa, Japan",
+   "country": "Japan"
+  },
+  {
+   "cc": "jp",
+   "id": "st2mg7kqy",
+   "to": "2027-05-10",
+   "lat": 36.14613,
+   "lon": 137.25216,
+   "city": "Takayama",
+   "from": "2027-05-06",
+   "name": "Takayama",
+   "region": "Gifu",
+   "address": "Takayama, Gifu, Japan",
+   "country": "Japan"
+  },
+  {
+   "cc": "jp",
+   "id": "st3dim5ci",
+   "to": "2027-05-22",
+   "lat": 35.01156,
+   "lon": 135.76815,
+   "city": "Kyoto",
+   "from": "2027-05-10",
+   "name": "Kyoto",
+   "region": "Kyoto",
+   "address": "Kyoto, Japan",
+   "country": "Japan"
+  },
+  {
+   "cc": "jp",
+   "id": "st4b39cs6",
+   "to": "2027-05-28",
+   "lat": 34.69525,
+   "lon": 135.50121,
+   "city": "Osaka",
+   "from": "2027-05-22",
+   "name": "Osaka",
+   "region": "Osaka",
+   "address": "Osaka, Japan",
+   "country": "Japan"
+  },
+  {
+   "cc": "jp",
+   "id": "st53jyq8t",
+   "to": "2027-06-02",
+   "lat": 35.67642,
+   "lon": 139.65003,
+   "city": "Tokyo",
+   "from": "2027-05-28",
+   "name": "Tokyo",
+   "region": "Tokyo",
+   "address": "Tokyo, Japan",
+   "country": "Japan"
+  }
+ ],
+ "theme": {
+  "font": "serif",
+  "mode": "light",
+  "accent": "#0B7A75"
+ },
+ "title": "Japan Trip (fixture)",
+ "tools": {
+  "stay": true,
+  "tours": true,
+  "mytrip": true,
+  "nearby": true,
+  "travel": true,
+  "packing": true,
+  "weather": true,
+  "shopping": true
+ },
+ "venue": {
+  "cc": "jp",
+  "lat": 36.20482,
+  "lon": 138.25292,
+  "city": "",
+  "name": "Japan",
+  "region": "",
+  "address": "Japan",
+  "country": "Japan"
+ },
+ "custom": [],
+ "tagline": "",
+ "schedule": [
+  {
+   "id": "sc2paial",
+   "date": "2027-04-26",
+   "note": "Arrival flight lands Tokyo Haneda",
+   "time": "16:55",
+   "title": "Land at Haneda Airport"
+  },
+  {
+   "id": "scdv5zi6",
+   "date": "2027-05-02",
+   "note": "Reserved seats open one month ahead; May 2 is Golden Week, book early",
+   "time": "",
+   "title": "Shinkansen Tokyo to Kanazawa"
+  },
+  {
+   "id": "sc51sg2c",
+   "date": "2027-05-15",
+   "kind": "activity",
+   "note": "Held annually on May 15, the Aoi Matsuri is one of Kyoto’s three most famous traditional festivals. Its main highlight is a grand procession of over 500 participants dressed in aristocratic Heian-period attire, accompanied by horses and ox-drawn carts, traveling from the Kyoto Imperial Palace to the Shimogamo and Kamigamo Shrines. The festival gets its name from the aoi (hollyhock or wild ginger) leaves that adorn the participants' clothing, headwear, and carriages as a symbol of protection against natural disasters. Dating back over a millennium, the event originated as ancient imperial rites meant to appease local deities and pray for good harvests and peace.\n\nPaid seats go on sale in late March",
+   "time": "",
+   "place": {
+    "gid": "ChIJxYLPj4oIAWAR5coSVeh5eWs",
+    "lat": 35.01984,
+    "lon": 135.76924,
+    "name": "Kyoto Imperial Palace U.E.S. Hotel",
+    "address": "Japan, 〒602-0855 Kyoto, 京都市上京区Kamigyo Ward, Kamiikesuchō, ２４２ 安田 ビル 日本"
+   },
+   "title": "Aoi Matsuri (Kyoto)"
+  },
+  {
+   "id": "scy6d9gj",
+   "date": "2027-06-02",
+   "note": "Nonstop, overnight, Boeing 777-300ER, Premium Economy, meal served. Confirmation code not stated in source.",
+   "time": "22:45",
+   "title": "Depart Tokyo Haneda (HND) on UA 7924 (operated by All Nippon Airways)"
+  },
+  {
+   "id": "scobq30d",
+   "date": "2027-06-02",
+   "note": "Local times as shown; flight duration 13h 10m.",
+   "time": "22:55",
+   "title": "Arrive New York JFK"
+  },
+  {
+   "id": "scmj2rme",
+   "date": "2027-04-25",
+   "note": "Flight departs Apr 25; arrives Haneda (HND) Apr 26 at 4:55 pm. Flight number and confirmation code not given in source.",
+   "time": "",
+   "title": "Fly out to Japan (land Haneda Apr 26, 4:55 pm)"
+  },
+  {
+   "id": "sc8w0g7",
+   "date": "2027-04-26",
+   "note": "Tokyo stay Apr 26 to May 2, 6 nights. Booked through Chase Travel; paid cash, breakfast included.",
+   "time": "",
+   "title": "Check in: Hotel Metropolitan Tokyo Ikebukuro (Tokyo)"
+  },
+  {
+   "id": "scmlkagb",
+   "date": "2027-05-02",
+   "note": "Kanazawa stay May 2 to May 6, 4 nights. Booked through World of Hyatt (hyatt.com); paid with points.",
+   "time": "",
+   "title": "Check in: Hyatt Centric Kanazawa (Kanazawa)"
+  },
+  {
+   "id": "scthzheu",
+   "date": "2027-05-06",
+   "note": "Takayama stay May 6 to May 10, 4 nights. Booked through Chase Travel; paid cash. Exact hotel address not given in source beyond 'hotel around TAKAYAMA'.",
+   "time": "",
+   "title": "Check in: Hotel around Takayama, Ascend Collection Hotel (Takayama)"
+  },
+  {
+   "id": "scl86tij",
+   "date": "2027-05-10",
+   "note": "Kyoto stay May 10 to May 22, 12 nights. Booked through World of Hyatt (hyatt.com); paid cash.",
+   "time": "",
+   "title": "Check in: Hyatt Place Kyoto (Kyoto)"
+  },
+  {
+   "id": "schxnxga",
+   "date": "2027-05-22",
+   "note": "Osaka stay May 22 to May 28, 6 nights. Booked through Chase Travel; paid with points (Points Boost).",
+   "time": "",
+   "title": "Check in: Citadines Namba Osaka (Osaka)"
+  },
+  {
+   "id": "scr7nl6w",
+   "date": "2027-05-28",
+   "note": "Tokyo stay May 28 to Jun 2, 5 nights. Booked through World of Hyatt (hyatt.com); paid with points.",
+   "time": "",
+   "title": "Check in: Hotel Toranomon Hills (Tokyo)"
+  },
+  {
+   "id": "scnhznxf",
+   "date": "2027-05-15",
+   "kind": "activity",
+   "note": "",
+   "time": "",
+   "title": ""
+  },
+  {
+   "id": "scnhznxe",
+   "date": "2027-05-15",
+   "kind": "activity",
+   "note": "",
+   "time": "",
+   "title": ""
+  }
+ ],
+ "description": "A 37-night trip to Japan covering Tokyo, Kanazawa, Takayama, Kyoto, Osaka, and a return to Tokyo. Fly out Apr 25 and land at Haneda on Apr 26 at 4:55 pm; fly home Jun 2 at 10:45 pm. Grandma stays at each stop in her own room, paying for it herself. All six hotel stays are booked.\n\nNonstop overnight flight from Tokyo Haneda (HND) to New York JFK, operated by All Nippon Airways as UA 7924. Duration 13h 10m, Boeing 777-300ER, Premium Economy with meal service."
+}

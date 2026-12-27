@@ -43,26 +43,26 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]);
   await page.goto(BASE); await page.waitForFunction(() => window.__ep);
   await page.evaluate((c) => { localStorage.clear(); }, CFG);
   // first open, online: the service worker installs, the page and its document are kept
-  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule');
-  await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule', { state: 'attached' });
+  await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('#sec-schedule', { state: 'attached' });
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
   ok(!(await page.$('#rs-name')), 'a trip page has no RSVP form');
   // the party page, opened once online too
   await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name', { state: 'attached' });
-  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule', { state: 'attached' });
   // My trip data the guest made
   const k = await page.evaluate(() => Object.keys(localStorage).find(x => x.startsWith('ep:modes:')) || '');
   await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('[data-offline]');
   ok(await page.$eval('[data-offline]', i => i.checked), 'Save for offline is on by default');
   await page.waitForFunction(() => /Saved on this device · 1 file\b/.test(document.querySelector('[data-offline-st]').textContent), null, { timeout: 10000 }).catch(() => {});
   ok(/Saved on this device · 1 file\b/.test(await page.textContent('[data-offline-st]')), `status: ${await page.textContent('[data-offline-st]')}`);
-  await page.click('#sec-shop summary'); await page.fill('[data-shop-text]', 'Matcha'); await page.click('[data-shop-add]');
+  await page.click('[data-mt-open="shop"]'); await page.fill('[data-shop-text]', 'Matcha'); await page.click('[data-shop-add]'); await require('./_itin').closeItin(page);
   await page.evaluate(() => { const key = Object.keys(localStorage).find(x => x.startsWith('ep:shop:')).replace('ep:shop:', ''); localStorage.setItem('ep:plan:' + key, JSON.stringify([{ id: 's1', src: 'osm', ref: 'n1', name: 'Tsukiji Outer Market', lat: 35.6655, lon: 139.7707, addr: '4 Chome Tsukiji', type: 'food', day: '' }])); });
 
   // ---------- offline ----------
   await page.click('[role="tab"][data-tab-go="event"]'); // a reload keeps the open tab (tab-reload.js): start from Event
   await ctx.setOffline(true); net = false;
-  await page.reload(); await page.waitForSelector('#sec-schedule', { timeout: 15000 });
+  await page.reload(); await page.waitForSelector('#sec-schedule', { timeout: 15000, state: 'attached' });
   ok(await page.textContent('.ev-title') === 'Japan in spring', 'page opens offline');
   ok(await page.evaluate(() => document.documentElement.classList.contains('is-offline')), 'Offline tag shown');
   ok((await page.$$eval('#sec-schedule .tl b', bs => bs.map(b => b.textContent))).join('|') === 'Flight LAX → HND|Fushimi Inari at dawn', 'itinerary offline');
@@ -70,18 +70,18 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]);
   // the document opens from the saved copy
   // (a real popup resets the page's offline emulation in Playwright, so window.open is observed instead)
   await page.evaluate(() => { window.__opened = { location: { href: '' }, close() { this.closed = true; } }; window.open = () => window.__opened; });
-  await page.click('#sec-schedule .route-docs .doc-main');
+  await require('./_itin').openItin(page); await page.click('#sec-schedule .route-docs .doc-main'); // a trip's Itinerary is its tile's sheet (12/26)
   await page.waitForFunction(() => /^blob:/.test(window.__opened.location.href), null, { timeout: 5000 }).catch(() => {});
   const blob = await page.evaluate(async () => { const u = window.__opened.location.href; if (!u) return ''; const t = await (await fetch(u)).text(); return t.slice(0, 8); });
   ok(blob === '%PDF-1.4', `document opens offline from the saved copy (${blob})`);
   // Nearby: Offline note + saved spots, not a broken map
-  await page.click('[data-tab-go="nearby"]'); await page.waitForSelector('[data-slot="map-off"] .off-msg');
+  await require('./_itin').closeItin(page); await page.click('[data-tab-go="nearby"]'); await page.waitForSelector('[data-slot="map-off"] .off-msg');
   ok(/Tsukiji Outer Market/.test(await page.textContent('[data-slot="map-off"]')), 'Nearby offline: saved spots listed');
   if (SHOTS) await page.locator('#sec-map').screenshot({ path: `${SHOTS}/offline-nearby-390.png` });
   // My trip
   await page.click('[data-tab-go="mytrip"]');
   ok(/Showing the copy saved on this device/.test(await page.textContent('[data-offline-st]')), 'My trip says it is the saved copy');
-  await page.click('#sec-shop summary'); ok(/Matcha/.test(await page.textContent('#sec-shop')), 'shopping list offline');
+  await page.click('[data-mt-open="shop"]'); ok(/Matcha/.test(await page.textContent('#sec-shop')), 'shopping list offline'); await require('./_itin').closeItin(page);
   // RSVP offline → kept, sent when back online
   await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name', { timeout: 15000, state: 'attached' }); await page.click('.stub [data-act="rsvp"]'); await page.waitForSelector('#rs-name'); // tiles (12/26): the form is in the RSVP sheet
   ok(await page.textContent('.ev-title') === 'Spring party', 'party page opens offline');
@@ -91,7 +91,7 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]);
   await page.waitForFunction(() => !(JSON.parse(localStorage.getItem('ep:outbox') || '[]')).length, null, { timeout: 10000 }).catch(() => {});
   ok(rsvps.length === 1 && rsvps[0].name === 'Sam' && rsvps[0].event_id === 'e2', `RSVP sent once back online (${rsvps.length})`);
   ok(!(await page.$('[data-rsvp-pending]')), 'pending note cleared');
-  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule', { state: 'attached' });
   // Save for offline off → this page's copies are removed
   await page.click('[data-tab-go="mytrip"]'); await page.click('.off-row .tool'); await page.waitForTimeout(500);
   const left = await page.evaluate(async () => (await (await caches.open('ep-data')).keys()).map(r => r.url));

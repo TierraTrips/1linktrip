@@ -43,6 +43,7 @@ const open = async (page, tab = 'event', extra = '') => {
   const packed = await page.evaluate((c) => window.__ep.packEvent(c), CFG);
   await page.goto(BASE + extra + '#e=' + packed + (tab === 'event' ? '' : '&t=' + tab)); await page.waitForSelector('.ev'); await page.waitForTimeout(300);
 };
+const { openItin, closeItin } = require('./_itin'); // a trip's Itinerary is its tile's sheet (12/26)
 const sheet = (page) => page.evaluate(() => { const d = document.querySelector('dialog.ds-sheet'); return d && d.open ? { ref: d.dataset.ref, title: d.querySelector('.ds-t').textContent, text: d.textContent.replace(/\s+/g, ' '), links: [...d.querySelectorAll('a[href]')].map(a => a.href), back: !!d.querySelector('[data-ds-back]') } : null; });
 
 (async () => {
@@ -50,7 +51,7 @@ const sheet = (page) => page.evaluate(() => { const d = document.querySelector('
   try {
     for (const w of [390, 320, 1280]) {
       const { ctx, page } = await setup(browser, w);
-      await open(page);
+      await open(page); await openItin(page);
       // ---- Itinerary: every day with plans is one row; only the first is open; tap a day to open it ----
       const openN = () => page.$$eval('#sec-schedule .day', ds => ds.filter(d => d.querySelector('.tl').checkVisibility()).length);
       const nDays = await page.$$eval('#sec-schedule .day', ds => ds.length);
@@ -87,19 +88,17 @@ const sheet = (page) => page.evaluate(() => { const d = document.querySelector('
       await open(page, 'event', '?d=bk:h1'); await page.waitForTimeout(300); s = await sheet(page);
       ok(s && s.title === 'Hotel Gracery Shinjuku', `@${w} ?d=bk:h1 opens the hotel's sheet`);
       await page.keyboard.press('Escape'); await page.waitForTimeout(200); ok(!(await sheet(page)), `@${w} Escape closes`);
-      // ---- Read more (info sections start folded to one line on the Event tab: open them) ----
-      ok(await page.$eval('#sec-about', e => e.classList.contains('cx-col')) && (await page.textContent('#sec-about .cx-sumline')).length > 10, `@${w} About starts folded to its first sentence`);
-      await page.click('#sec-about .sec-h'); await page.click('#sec-details .sec-h'); await page.waitForTimeout(150);
-      const rm = await page.$$eval('[data-panel="event"] .rm-b', bs => bs.map(b => b.closest('section').id));
-      ok(rm.includes('sec-about') && rm.includes('sec-details'), `@${w} long About + note show Read more (${rm})`);
-      const h0 = await page.$eval('#sec-about .rm-box', e => e.clientHeight); await page.click('#sec-about .rm-b');
-      ok(await page.$eval('#sec-about .rm-box', e => e.clientHeight) > h0 + 20 && await page.textContent('#sec-about .rm-b') === 'Show less', `@${w} Read more opens the whole text`);
+      // ---- Read more (a trip's About is its tile's sheet, 12/26: open it) ----
+      await page.click('.tile[data-tile="about"]'); await page.waitForSelector('dialog.tsheet[open] #sec-about');
+      // the sheet is the whole section: the long About in full, no Read more needed
+      ok(await page.$eval('#sec-about .rm-box', e => e.scrollHeight <= e.clientHeight + 2 && e.clientHeight > 100), `@${w} the About sheet shows the whole text`);
       ok(await overflow(page) === 0, `@${w} event tab: no overflow`);
-      // ---- My trip: saved spots by category ----
-      await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-spots');
+      await closeItin(page);
+      // ---- My trip: saved spots by category (the Saved places row's sheet: places without a day) ----
+      await page.click('[data-tab-go="mytrip"]'); await page.click('[data-mt-open="spots"]'); await page.waitForSelector('#sec-spots');
       if (await page.$('[data-ccb="trip"] [data-dd-v="all"][aria-pressed="false"]')) { await page.click('[data-ccb="trip"] [data-dd-v="all"]'); await page.waitForTimeout(200); } // My trip opens on Hotels (11/25): look at everything
       const gs = await page.$$eval('#sec-spots .sp-g', ds => ds.map(d => `${d.querySelector('.sp-h').textContent}:${d.querySelector('.sp-n').textContent}`));
-      ok(gs.join() === 'Restaurants:2,Cafés:1,Sights:1', `@${w} saved spots grouped by category with counts (stay hotel not repeated) ${gs}`);
+      ok(gs.join() === 'Restaurants:2,Sights:1', `@${w} saved spots grouped by category with counts (stay hotel not repeated; the café with a day is on the Event tab) ${gs}`);
       await page.click('#sec-spots .sp-g[data-spot-g="restaurants"] > summary');
       ok(!(await page.$eval('#sec-spots .sp-g[data-spot-g="restaurants"]', d => d.open)) && !(await page.isVisible('#sec-spots [data-ds="pl:p1"]')), `@${w} a group folds`);
       await page.click('#sec-spots .sp-g[data-spot-g="restaurants"] > summary');
@@ -107,21 +106,20 @@ const sheet = (page) => page.evaluate(() => { const d = document.querySelector('
       // a spot → its sheet → change the day; category; booked; remove + Undo
       await page.click('#sec-spots [data-ds="pl:p1"]'); s = await sheet(page);
       ok(s && s.title === 'Ichiran Shinjuku' && /Saved for later/.test(s.text) && /Your plan/.test(s.text), `@${w} spot sheet`);
-      await page.selectOption('dialog.ds-sheet [data-dsp="day"]', '2027-04-03'); await page.waitForTimeout(150);
       const pl = () => page.evaluate((k) => JSON.parse(localStorage.getItem('ep:plan:' + k)), K);
-      ok((await pl()).find(x => x.id === 'p1').day === '2027-04-03' && /Day 3/.test((await sheet(page)).text) && /Ichiran/.test(await page.textContent('#sec-plan')), `@${w} day changed from the sheet, list follows`);
       await page.selectOption('dialog.ds-sheet [data-dsp="cat"]', 'bars'); await page.waitForTimeout(150);
       ok((await pl()).find(x => x.id === 'p1').cat === 'bars' && (await page.$$eval('#sec-spots .sp-h', hs => hs.map(h => h.textContent))).includes('Bars'), `@${w} category changed → its own group`);
+      await page.selectOption('dialog.ds-sheet [data-dsp="day"]', '2027-04-03'); await page.waitForTimeout(150);
+      ok((await pl()).find(x => x.id === 'p1').day === '2027-04-03' && /Day 3/.test((await sheet(page)).text) && !/Ichiran/.test(await page.textContent('#sec-spots')), `@${w} day changed from the sheet: it leaves Saved places (it is on the Event tab, on its day)`);
       await page.check('dialog.ds-sheet [data-dsp="booked"]'); await page.waitForTimeout(150);
       ok((await pl()).find(x => x.id === 'p1').booked === true && await page.isVisible('dialog.ds-sheet [data-dsp="conf"]'), `@${w} booked + confirmation field`);
       await page.click('dialog.ds-sheet [data-ds-del]'); await page.waitForTimeout(200);
       ok(!(await pl()).some(x => x.id === 'p1') && !(await sheet(page)), `@${w} removed from the sheet`);
       await page.click('#toast .toast-act'); await page.waitForTimeout(150); ok((await pl()).some(x => x.id === 'p1'), `@${w} Undo brings it back`);
-      // Your itinerary + bookings: compact rows open the sheet
-      await page.click('#sec-plan [data-ds="pl:p2"]'); s = await sheet(page); ok(s && s.title === 'Blue Bottle Coffee', `@${w} itinerary row → sheet`);
-      await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(150);
-      ok(/Superior Double Room/.test(await page.textContent('#sec-itinerary .bookings')), `@${w} booking card shows the room type`);
-      await page.click('#sec-itinerary .bookings [data-ds="bk:h1"]'); s = await sheet(page); ok(s && /Superior Double Room/.test(s.text), `@${w} booking card → sheet`);
+      // bookings: one compact row each opens its sheet
+      await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+      ok(/Superior Double Room/.test(await page.textContent('#sec-itinerary [data-ds="bk:h1"]')), `@${w} booking row shows the room type`);
+      await page.click('#sec-itinerary [data-ds="bk:h1"]'); s = await sheet(page); ok(s && /Superior Double Room/.test(s.text), `@${w} booking card → sheet`);
       await page.click('dialog.ds-sheet [data-ds-edit]'); await page.waitForSelector('#it-name', { timeout: 3000 }).catch(() => {});
       ok(await page.isVisible('#it-name') && await page.inputValue('#it-name') === 'Hotel Gracery Shinjuku', `@${w} Edit booking from the sheet opens its form`);
       ok(await overflow(page) === 0, `@${w} My trip: no overflow`);

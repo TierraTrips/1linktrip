@@ -86,9 +86,9 @@ const hotelPins = (page) => page.evaluate(() => window.__markers.filter(m => m.o
       ok(pins.length === 1 && /^Hotel Alpha Tokyo/.test(pins[0]), `one hotel pin, from the booking: ${pins}`);
       ok(/From your bookings/.test(await page.textContent('[data-slot="hotel"]')), 'hotel bar reads the booking');
       await page.click('[data-tab-go="mytrip"]');
-      const planRows = await page.$$eval('#sec-plan .plan-row', ls => ls.map(l => l.textContent)); ok(planRows.filter(r => /Hotel Alpha/.test(r)).length === 1, `Your itinerary lists it once (${planRows.length} rows)`);
-      ok((await page.$$('#sec-itinerary .bookings li')).length === 1, 'Your bookings: one card');
-      await page.click('[data-tab-go="event"]'); await page.waitForSelector('#sec-schedule');
+      const rows = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.textContent)); ok(rows.length === 1 && /Hotel Alpha/.test(rows[0]), `My trip lists it once (${rows.length} rows)`);
+      await page.click('[data-tab-go="event"]'); // a trip's day-by-day Itinerary is its tile's sheet (12/26)
+      if (await page.$('.tile[data-tile="schedule"]')) { await page.click('.tile[data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open] #sec-schedule'); } else await page.waitForSelector('#sec-schedule');
       const sched = await page.$$eval('#sec-schedule li.mine', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ').trim()));
       ok(sched.length === 2 && /Hotel Alpha Tokyo/.test(sched[0]) && /^11:00 AM\s*Check out · Hotel Alpha Tokyo$/.test(sched[1]), `itinerary: check-in + check-out, once each ${JSON.stringify(sched)}`);
       ok(page._err.length === 0, `no page errors ${page._err}`); await ctx.close(); }
@@ -159,7 +159,7 @@ const hotelPins = (page) => page.evaluate(() => window.__markers.filter(m => m.o
       ok(xs.some(x => x.name === 'Ryokan Kyo'), 'a different city\'s hotel stays');
       const pl = await plan(page); ok(!pl.some(x => x.hotel) && pl.some(x => x.id === 'pl2'), 'old map pick left the plan; saved spot stays');
       ok(['a2', 'pl1'].every(id => gone.includes(id)) && gone.includes(xs.find(x => x.kind === 'flight').id === 'f1' ? 'f2' : 'f1'), `merged-away ids remembered ${gone}`);
-      ok((await page.$$('#sec-itinerary .bookings li')).length === 4, 'bookings: 4 cards');
+      ok((await page.$$('#sec-itinerary .mt-row')).length === 4, 'bookings: 4 cards');
       ok(page._err.length === 0, `no page errors ${page._err}`); await ctx.close(); }
 
     // 6 — signed in: the merge reaches the account and a stale duplicate row there never comes back (live Supabase)
@@ -204,8 +204,8 @@ async function liveSync(browser, PAT) {
     // device B (nothing local) signs in → one hotel
     const B = await setup(browser); await B.page.evaluate(() => localStorage.clear()); ok(await signIn(B.page), 'B signed in');
     await B.page.goto(BASE + '#e=' + await packed(B.page) + '&t=mytrip'); await B.page.waitForSelector('#sec-itinerary');
-    await until(async () => (await B.page.$$('#sec-itinerary .bookings li')).length > 0);
-    ok((await B.page.$$('#sec-itinerary .bookings li')).length === 1, 'B: one hotel from the account');
+    await until(async () => (await B.page.$$('#sec-itinerary .mt-row')).length > 0);
+    ok((await B.page.$$('#sec-itinerary .mt-row')).length === 1, 'B: one hotel from the account');
     ok(A.page._err.length + B.page._err.length === 0, `no page errors ${A.page._err} ${B.page._err}`);
     await A.ctx.close(); await B.ctx.close();
   } finally {

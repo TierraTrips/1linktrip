@@ -30,11 +30,17 @@ const CFG = { v: 2, type: 'Trip', title: 'Japan in spring', start: '2027-04-01',
     await add({ kind: 'hotel', name: 'Park Hotel Tokyo', conf: 'ABC123', via: 'booking' });
     await add({ kind: 'flight', name: 'JAL 61', conf: 'XY7Q2', via: 'expedia' });
     await add({ kind: 'car', name: 'Toyota Rent a Car', conf: '', via: 'other', other: 'Klook' });
-    const cards = await page.$$eval('.bookings li', ls => ls.map(l => ({ name: l.querySelector('b').textContent, via: (l.querySelector('.bk-via') || {}).textContent || '', manage: [...l.querySelectorAll('a')].filter(a => /Manage booking/.test(a.textContent)).map(a => a.textContent + ' ' + a.href) })));
-    const c = (n) => cards.find(x => x.name === n) || {};
-    ok(c('Park Hotel Tokyo').via === 'via Booking.com · Conf. ABC123' && c('Park Hotel Tokyo').manage.join() === 'Manage booking · Booking.com https://secure.booking.com/mytrips.html', `@${w} hotel card ${JSON.stringify(c('Park Hotel Tokyo'))}`);
-    ok(c('JAL 61').via === 'via Expedia · Conf. XY7Q2' && !c('JAL 61').manage.some(x => /expedia/i.test(x)), `@${w} Expedia: shown, no unchecked link ${JSON.stringify(c('JAL 61'))}`);
-    ok(c('Toyota Rent a Car').via === 'via Klook', `@${w} Other → free text ${JSON.stringify(c('Toyota Rent a Car'))}`);
+    // My trip (12/26): one row per booking; "Booked through", the confirmation and Manage booking are on its sheet
+    const cards = [];
+    for (const r of await page.$$('#sec-itinerary .mt-row')) {
+      const name = await r.$eval('b', b => b.firstChild.textContent.trim()); await r.click(); await page.waitForSelector('dialog.ds-sheet[open]');
+      cards.push({ name, ...(await page.$eval('dialog.ds-sheet[open]', d => ({ txt: d.textContent.replace(/\s+/g, ' '), manage: [...d.querySelectorAll('a')].filter(a => /Manage booking/.test(a.textContent)).map(a => a.textContent.trim() + ' ' + a.href) }))) });
+      await page.click('dialog.ds-sheet[open] [data-ds-close]'); await page.waitForTimeout(150);
+    }
+    const c = (n) => cards.find(x => x.name === n) || { txt: '', manage: [] };
+    ok(/Booking\.com/.test(c('Park Hotel Tokyo').txt) && /ABC123/.test(c('Park Hotel Tokyo').txt) && c('Park Hotel Tokyo').manage.join() === 'Manage booking · Booking.com https://secure.booking.com/mytrips.html', `@${w} hotel sheet ${JSON.stringify(c('Park Hotel Tokyo').manage)}`);
+    ok(/Expedia/.test(c('JAL 61').txt) && /XY7Q2/.test(c('JAL 61').txt) && !c('JAL 61').manage.some(x => /expedia/i.test(x)), `@${w} Expedia: shown, no unchecked link ${JSON.stringify(c('JAL 61').manage)}`);
+    ok(/Klook/.test(c('Toyota Rent a Car').txt), `@${w} Other → free text`);
     ok((await overflow(page)) === 0, `@${w} no overflow`);
     if (SHOTS && w === 390) await page.locator('#sec-itinerary').screenshot({ path: `${SHOTS}/booked-via-390.png` });
     // pasted text and AI answers

@@ -45,7 +45,7 @@ const GEO = { 'park hyatt tokyo': { lat: 35.6856, lon: 139.6907, addr: 'Shinjuku
   const keyOf = (page, c) => page.evaluate((c) => window.__ep.syncKey(c), c);
   const itin = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('ep:itin:' + k) || '[]'), k);
   const rows = (page) => page.evaluate(() => { document.querySelectorAll('.day:not(.open) [data-day-tog]').forEach(b => b.click()); return [...document.querySelectorAll('[data-panel="event"] .tl li')].map(l => l.textContent.replace(/\s+/g, ' ').trim()); });
-  const tab = async (page, k) => { await page.click(`[data-tab-go="${k}"][role="tab"]`); await page.waitForTimeout(600); };
+  const tab = async (page, k) => { await require('./_itin').closeItin(page); await page.click(`[data-tab-go="${k}"][role="tab"]`); await page.waitForTimeout(600); };
   const txt = (page, sel) => page.$eval(sel, e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
   const pins = (page) => page.evaluate(() => ({ own: document.querySelectorAll('.hpin:not(.sug)').length, sug: document.querySelectorAll('.hpin.sug').length }));
   const between = (page) => page.$$eval('[data-slot="trains"] a[href*="maps/dir"]', as => as.map(a => decodeURIComponent(a.href)).join(' || '));
@@ -89,6 +89,7 @@ const GEO = { 'park hyatt tokyo': { lat: 35.6856, lon: 139.6907, addr: 'Shinjuku
     ok(/Park Hyatt Tokyo.*Yours/.test(rs.join(' | ')) && /Ace Hotel Kyoto.*Suggested/.test(rs.join(' | ')), `rows: Park Hyatt Yours, Ace still Suggested: ${rs.join(' | ')}`);
 
     // Choose from the check-in row's sheet
+    await require('./_itin').openItin(page); // a trip's day-by-day Itinerary is its tile's sheet (12/26)
     await page.locator('[data-panel="event"] .tl-go', { hasText: 'Ace Hotel Kyoto' }).first().click(); await page.waitForSelector('dialog.ds-sheet[open]'); await page.waitForTimeout(200);
     const sh = await txt(page, 'dialog.ds-sheet[open]');
     ok(/Suggested hotel/.test(sh) && /Choose this hotel/.test(sh), `sheet: Suggested hotel + Choose this hotel: ${sh.slice(0, 140)}`);

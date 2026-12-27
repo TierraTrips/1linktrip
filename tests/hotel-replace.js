@@ -86,7 +86,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
       ok(xs.length === 1 && xs[0].name === 'Hotel Gracery Shinjuku' && xs[0].confNo === 'GR-2', `one hotel booking, the new one ${JSON.stringify(xs.map(x => x.name))}`);
       ok(/Replaced Park Hotel Tokyo with Hotel Gracery Shinjuku/.test(await page.textContent('#toast')), 'toast says what was replaced');
       ok(!(await page.$('.bk-ask')), 'no question left waiting');
-      const cards = await page.$$eval('#sec-itinerary .bookings li', ls => ls.map(l => l.textContent));
+      const cards = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.textContent));
       ok(cards.length === 1 && /Gracery/.test(cards[0]), `My trip → bookings: the new hotel only (${cards.length})`);
       await shot(page, 'replace-mytrip');
       await toNearby(page);
@@ -94,7 +94,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
       const pins = await hotelPins(page); ok(pins.length === 1 && /Gracery/.test(pins[0]), `one hotel pin, the new hotel (${pins})`);
       const c = await page.evaluate(() => window.__gmap && window.__gmap.c); ok(c && Math.abs(c.lat - 35.695) < 1e-3, `map centered on the new hotel ${JSON.stringify(c)}`);
       await shot(page, 'replace-nearby');
-      await page.click('[data-tab-go="mytrip"]'); await page.click('#sec-itinerary .bk-go'); await page.waitForSelector('dialog.ds-sheet[open]');
+      await page.click('[data-tab-go="mytrip"]'); await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]');
       ok(/Hotel Gracery Shinjuku/.test(await page.textContent('dialog.ds-sheet .ds-t')), 'hotel sheet = the new hotel');
       await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(200);
       // Keep both from the toast brings A back next to B (B stays the selected one)
@@ -122,20 +122,20 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
     for (const w of [390, 320]) {
       const { ctx, page } = await setup(browser, w);
       const seed = { itin: [{ id: 'gr1', kind: 'hotel', name: 'Hotel Gracery Shinjuku', address: 'Kabukicho', lat: 35.695, lon: 139.702, start: '2027-04-01T15:00', end: '2027-04-04T11:00', confNo: 'GR-2' }] };
-      // My trip card
+      // My trip (12/26): one row per booking; Remove hotel is on its sheet
       await open(page, 'mytrip', seed);
-      const rm = await page.$('#sec-itinerary [data-bk-rm="gr1"]');
-      ok(!!rm && /Remove hotel/.test(await rm.textContent()) && !!(await rm.$('svg.rm-ic')), `@${w} My trip card: trash + "Remove hotel"`);
-      ok((await overflow(page)) === 0, `@${w} card fits`);
+      ok(!(await page.$('#sec-itinerary [data-bk-rm="gr1"]')), `@${w} My trip row: no inline Remove (it is on the sheet)`);
+      ok((await overflow(page)) === 0, `@${w} row fits`);
       await shot(page, `remove-card-${w}`);
-      await rm.click(); await page.waitForTimeout(300);
-      ok((await itin(page)).length === 0 && (await page.$$('#sec-itinerary .bookings li')).length === 0, `@${w} one tap → gone from bookings (no confirm dialog)`);
+      await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]');
+      await page.click('dialog.ds-sheet [data-ds-rmbk="gr1"]'); await page.waitForTimeout(300);
+      ok((await itin(page)).length === 0 && (await page.$$('#sec-itinerary .mt-row')).length === 0, `@${w} one tap → gone from bookings (no confirm dialog)`);
       ok(/Removed Hotel Gracery Shinjuku/.test(await page.textContent('#toast')) && /Undo/.test(await page.textContent('#toast .toast-act')), `@${w} toast: Removed … Undo`);
       ok((await gone(page)).includes('gr1'), `@${w} id remembered so sync can't resurrect it`);
       await page.click('#toast .toast-act'); await page.waitForTimeout(300);
       ok((await itin(page)).map(x => x.id).join() === 'gr1' && !(await gone(page)).includes('gr1'), `@${w} Undo puts it back (and forgets the gone id)`);
       // hotel sheet
-      await page.click('#sec-itinerary .bk-go'); await page.waitForSelector('dialog.ds-sheet[open]');
+      await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]');
       const srm = await page.$('dialog.ds-sheet [data-ds-rmbk="gr1"]'); ok(!!srm && /Remove hotel/.test(await srm.textContent()), `@${w} hotel sheet: Remove hotel`);
       await page.waitForTimeout(500); await shot(page, `remove-sheet-${w}`);
       await srm.click(); await page.waitForTimeout(400);
@@ -155,18 +155,13 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
       ok(page._err.length === 0, `@${w} no page errors ${page._err}`); await ctx.close();
     }
 
-    // 3b — every hotel row in My trip carries its own Remove (Your itinerary; Saved spots lists only ☆ places, not stays)
+    // 3b — the booked hotel is listed once in My trip (Saved places lists only ☆ places, not stays)
     { const { ctx, page } = await setup(browser);
       const seed = { itin: [{ id: 'gr1', kind: 'hotel', name: 'Hotel Gracery Shinjuku', address: 'Kabukicho', lat: 35.695, lon: 139.702, start: '2027-04-01T15:00', end: '2027-04-04T11:00', confNo: 'GR-2' }] };
       await open(page, 'mytrip', seed);
-      const pr = await page.$('#sec-plan [data-bk-rm="gr1"]'); ok(!!pr && /Remove/.test(await pr.textContent()) && !!(await pr.$('svg.rm-ic')), 'Your itinerary: hotel row has trash + Remove');
-      ok(!(await page.$('#sec-spots [data-bk-rm="gr1"]')) && !/Gracery/.test(await page.textContent('#sec-spots')), 'Saved spots: the booked hotel is not listed again');
+      ok((await page.$$eval('[data-panel="mytrip"] .mt-row', rs => rs.filter(r => /Gracery/.test(r.textContent)).length)) === 1, 'My trip: the hotel once');
+      ok(!(await page.$('#sec-spots [data-bk-rm="gr1"]')) && !/Gracery/.test(await page.textContent('#sec-spots')), 'Saved places: the booked hotel is not listed again');
       ok((await overflow(page)) === 0, 'rows fit');
-      if (SHOTS) await page.locator('#sec-plan').screenshot({ path: `${SHOTS}/remove-itinerary-row.png` });
-      await pr.click(); await page.waitForTimeout(400);
-      ok((await itin(page)).length === 0 && !(await page.$('[data-bk-rm="gr1"]')) && !(await page.$('dialog.ds-sheet[open]')), 'itinerary Remove → gone everywhere, no sheet opened');
-      await page.click('#toast .toast-act'); await page.waitForTimeout(300);
-      ok((await itin(page)).length === 1, 'Undo → back');
       ok(page._err.length === 0, `no page errors ${page._err}`); await ctx.close(); }
 
     // 4 — organizer: a document's new hotel replaces the old one at that stop (check-in + check-out), nothing else

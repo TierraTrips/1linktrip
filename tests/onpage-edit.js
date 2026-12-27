@@ -214,6 +214,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   ok((await draft(page)).schedule[ti].date === nextDay, 'moved the item to the next day');
   const nBefore = (await draft(page)).schedule.length;
   await openDay(page, nextDay); await page.waitForTimeout(150);
+  await reveal(page, `#preview [data-ed="add:s:${nextDay}"]`); // a trip's Itinerary is its tile's sheet (12/26)
   ok(await page.isVisible(`#preview [data-ed="add:s:${nextDay}"]`), '+ Add to this day inside an open day');
   await tap(page, 'add:s:' + nextDay); await page.fill('#sheet [data-k="title"]', 'Ramen at Ichiran'); await done(page);
   const c2 = await draft(page); ok(c2.schedule.length === nBefore + 1 && c2.schedule.some(x => x.title === 'Ramen at Ichiran' && x.date === nextDay), '+ Add to this day');
@@ -222,7 +223,9 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   await tap(page, st);
   ok(await page.$$eval('#sheet .st-row', es => es.length) === 1 && !!(await page.$('#sheet .es-stop')) && !(await page.$('#sheet [data-st-add]')), 'city heading → just that stop');
   await done(page);
+  await reveal(page, '#preview [data-ed="add:st"]');
   ok(await page.isVisible('#preview [data-ed="add:st"]'), '+ Add a stop');
+  if (await page.$('#preview dialog.tsheet[open]')) { await page.click('#preview dialog.tsheet[open] [data-tsh-close]'); await page.waitForTimeout(250); }
   // the owner's own bookings (My trip) keep their own sheets and Edit form
   await page.click('#preview [data-tab-go="mytrip"]'); await page.waitForTimeout(400);
   const bk = await page.$('#preview #sec-itinerary [data-ds="bk:bk-own-1"]');
@@ -231,7 +234,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
     await bk.click(); await page.waitForTimeout(300);
     ok(!!(await page.$('dialog.ds-sheet[open]')) && !(await page.$('#sheet[open]')), 'booking row → its booking sheet');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-    await page.click('#preview #sec-itinerary [data-itin-edit="0"]'); await page.waitForTimeout(300);
+    await bk.click(); await page.waitForSelector('dialog.ds-sheet[open]'); await page.click('dialog.ds-sheet[open] [data-ds-edit]'); await page.waitForTimeout(300); // Edit is on the booking's sheet (12/26)
     ok(!!(await page.$('#preview #sec-itinerary [data-slot="itin-form"] input')), 'booking Edit → the booking form');
   }
   ok((await overflow(page)).length === 0, 'trip @320 after edits: no overflow');

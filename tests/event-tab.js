@@ -25,7 +25,8 @@ async function mk(browser, w, time) {
   if (time) await page.clock.setFixedTime(new Date(time));
   return { ctx, page };
 }
-const go = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(1500); };
+// a trip (12/26): its Event tab is the route; the day-by-day Itinerary is its tile's sheet
+const go = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); await require('./_itin').openItin(page); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(1500); };
 // event pages (tiles, 12/26): the schedule is behind its tile; open its sheet to read the days
 const goEv = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); await page.waitForSelector('.tiles [data-tile="schedule"]'); await page.waitForTimeout(1500); await page.click('.tiles [data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open] #sec-schedule .day'); await page.waitForTimeout(300); };
 const tileText = (page, k) => page.$eval(`.tiles [data-tile="${k}"]`, e => e.textContent).catch(() => '');
@@ -59,13 +60,10 @@ const tileText = (page, k) => page.$eval(`.tiles [data-tile="${k}"]`, e => e.tex
       await tr.click(); await page.waitForSelector('dialog.ds-sheet[open]');
       ok(/Kyoto|Shinkansen/.test(trT) && await page.$eval('dialog.ds-sheet .ds-t', e => e.textContent.length > 0), `@${w} trip: "${trT}" opens its sheet`);
       await page.click('dialog.ds-sheet [data-ds-close]'); await page.waitForTimeout(200);
-      // info sections fold to one line; the itinerary stays open
-      const F = await folded(page);
-      ok(F.find(x => x.id === 'schedule') && !F.find(x => x.id === 'schedule').col, `@${w} trip: the Itinerary is open`);
-      const info = F.filter(x => x.id !== 'schedule');
-      ok(info.length >= 4 && info.every(x => x.col && x.sum.trim().length > 3), `@${w} trip: info sections folded with a summary ${JSON.stringify(info.map(x => x.id + ': ' + x.sum.slice(0, 30)))}`);
-      ok(/Money/.test(F.find(x => x.id === 'details').sum) && !/\d{4}/.test(F.find(x => x.id === 'weather').sum || 'x') && /°/.test(F.find(x => x.id === 'weather').sum), `@${w} trip: Need to know → its labels, Weather → a temperature range`);
-      await page.click('#sec-details .cx-sumline'); ok(!(await page.$eval('#sec-details', s => s.classList.contains('cx-col'))), `@${w} trip: tapping the summary opens the section`);
+      // info sections are tiles (12/26: the trip's Event tab is its route + tiles), each answering in one line
+      ok(!(await page.$('[data-panel="event"] .cx-col')), `@${w} trip: no folded cards`);
+      await page.waitForFunction(() => /\d°/.test((document.querySelector('.tiles [data-tile="weather"]') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {}); // every city's weather arrives on its own
+      ok(/Money/.test(await tileText(page, 'details')) && /\d°/.test(await tileText(page, 'weather')), `@${w} trip: Need to know tile → its labels, Weather tile → a temperature (${await tileText(page, 'weather')})`);
       ok((await overflow(page)).length === 0, `@${w} trip: no overflow ${await overflow(page)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/eventtab-japan-${w}.png`, fullPage: true });
       // a city heading → Nearby on that city

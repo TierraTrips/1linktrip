@@ -39,9 +39,10 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   const rv = await page.evaluate(() => [...document.querySelectorAll('[data-sheet="review"] [data-rv-card="0"] [data-it]')].reduce((o, el) => (o[el.dataset.it] = el.value, o), {}));
   ok(rv.kind === 'flight' && /DL ?1873/.test(rv.flight) && /^2027-03-11/.test(rv.start), `quick reader → review card ${JSON.stringify(rv)}`);
   await page.fill('#rv0-to', 'CUN'); await page.click('[data-rv-save]'); await page.waitForTimeout(300);
-  let saved = await page.$$eval('#sec-itinerary .bookings li', ls => ls.map(l => l.textContent));
-  ok(saved.length === 1 && /HX7Q2L/.test(saved[0]) && /Delta/.test(saved[0]), `saved: ${saved}`);
-  ok(await page.$eval('[data-slot="ap-mine"] select', s => s.value) === 'CUN', 'saved flight arriving CUN → Flying into CUN');
+  let saved = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.textContent));
+  ok(saved.length === 1 && /Delta/.test(saved[0]), `saved: ${saved}`);
+  ok(await page.evaluate(() => JSON.stringify(localStorage)).then(x => /HX7Q2L/.test(x)), 'its confirmation is kept (shown on its sheet)');
+  ok(!(await page.$('[data-panel="mytrip"] [data-slot="ap-mine"]')), 'My trip has no Flying into (the Travel tab follows the flight)');
   ok(await kayak() === 'CUN', 'rentals follow the saved flight');
 
   // upload while signed out → sign-in prompt right away
@@ -60,7 +61,7 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   await page.click('[data-rv-del="1"]'); await page.waitForTimeout(100);
   ok((await page.$$('.rv-card')).length === 2, 'remove one card before saving');
   await page.click('[data-rv-save]'); await page.waitForTimeout(300);
-  saved = await page.$$eval('#sec-itinerary .bookings li', ls => ls.length);
+  saved = await page.$$eval('#sec-itinerary .mt-row', ls => ls.length);
   ok(saved === 2, `DL 1873 read again merges into the one already saved: 2 bookings (${saved})`); // one item per flight (booking-dedupe)
   ok(await kayak() === 'CZM', 'flight arriving CZM → Flying into CZM');
 
@@ -72,11 +73,11 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   ok(await kayak() === 'TQO', 'manual flight to TQO → Flying into TQO');
   if (SHOTS) await page.locator('#sec-itinerary').screenshot({ path: `${SHOTS}/bookings-saved.png` });
 
-  // edit + delete inline
-  await page.click('[data-itin-edit="0"]'); await page.fill('#it-confNo', 'ZZ9'); await page.click('[data-itin-save]'); await page.waitForTimeout(200);
-  ok(/ZZ9/.test(await page.textContent('#sec-itinerary .bookings')), 'edit saves'); // cards are in date order; the edited one is wherever its date puts it
-  await page.click('[data-itin-edit="0"]'); await page.click('[data-itin-del="0"]'); await page.waitForTimeout(200);
-  ok((await page.$$('#sec-itinerary .bookings li')).length === 2, 'delete removes one');
+  // edit + delete (Edit is on the booking's sheet: art._itinEdit)
+  await page.evaluate(() => document.querySelector('.ev')._itinEdit(0)); /* a booking's sheet → Edit (12/26) */ await page.fill('#it-confNo', 'ZZ9'); await page.click('[data-itin-save]'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => JSON.stringify(localStorage)).then(s => /ZZ9/.test(s)), 'edit saves'); // cards are in date order; the edited one is wherever its date puts it
+  await page.evaluate(() => document.querySelector('.ev')._itinEdit(0)); /* a booking's sheet → Edit (12/26) */ await page.click('[data-itin-del="0"]'); await page.waitForTimeout(200);
+  ok((await page.$$('#sec-itinerary .mt-row')).length === 2, 'delete removes one');
 
   // photos are shrunk to ≤1800px JPEG before upload
   const r = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 3000; c.height = 1200; c.getContext('2d').fillRect(0, 0, 10, 10);

@@ -97,7 +97,7 @@ const setDate = async (page, sel, v) => { await page.$eval(sel, (el, v) => { el.
       ok(pl[0].day === '2027-05-07' && pl[1].day === '', `@${w} guest: saved place's day moved with the trip (Apr 3 → May 7, +1 +34) ${pl.map(x => x.day)}`);
       await page.reload(); await page.waitForSelector('#sec-itinerary'); pl = await page.evaluate((k) => JSON.parse(localStorage.getItem('ep:plan:' + k)), gk);
       ok(pl[0].day === '2027-05-07', `@${w} applied once (reload keeps it)`);
-      ok(/Not on the trip dates/.test(await page.textContent('#sec-itinerary .bookings')), `@${w} the old hotel booking is flagged on its card`);
+      ok(/Not on the trip dates/.test(await page.textContent('#sec-itinerary')), `@${w} the old hotel booking is flagged on its card`);
       await page.click('#sec-itinerary [data-ds="bk:b1"]'); await page.waitForSelector('dialog.ds-sheet[open]');
       { const wt = await page.textContent('dialog.ds-sheet .ds-warn').catch(() => 'none'); ok(/These dates don’t match the trip \(May 6–15, 2027\)/.test(wt), `@${w} …and in its sheet: ${wt}`); }
       const ib = await page.evaluate((k) => JSON.parse(localStorage.getItem('ep:itin:' + k)), gk); ok(ib[0].start === '2027-04-05T15:00', `@${w} guest booking dates untouched`);

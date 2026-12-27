@@ -654,10 +654,10 @@ const ICONS = {
 };
 const icon = (k) => `<svg class="wx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.cloud}</svg>`;
 
-async function weatherFor(cfg) {
+async function weatherFor(cfg, max = 6) {
   const { lat, lon } = cfg.venue; const tz = cfg.tz || 'auto';
   const s = cfg.start.slice(0, 10); let e = (cfg.end || cfg.start).slice(0, 10);
-  if (daysBetween(s, e) > 6) e = addDays(s, 6);
+  if (daysBetween(s, e) > max) e = addDays(s, max);
   const today = todayYMD(), horizon = addDays(today, 15);
   const vars = 'temperature_2m_max,temperature_2m_min,weather_code';
   if (s <= horizon && e >= addDays(today, -60)) {
@@ -1395,10 +1395,13 @@ function tripDates(cfg) {
   const st = LS.get('trip:' + s + ':' + e) || {}; const ok = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
   const today = todayYMD();
   const m = cfg.off && mineOn(cfg) ? mineGet(cfg) : null; // Make it mine: the guest's own days
-  let arrive = m ? m.a : ok(st.arrive) ? st.arrive : addDays(s, -1), leave = m ? m.l : ok(st.leave) ? st.leave : addDays(e, 1);
+  // an event: arrive the day before, leave the day after (the Travel line says so). A trip's own dates are already its
+  // travel days (Japan 12/26: the trip is Apr 25 – Jun 2, the bar said Apr 24 – Jun 3), so a trip has no buffer.
+  const buf = isTrip(cfg) ? 0 : 1;
+  let arrive = m ? m.a : ok(st.arrive) ? st.arrive : addDays(s, -buf), leave = m ? m.l : ok(st.leave) ? st.leave : addDays(e, buf);
   if (arrive < today && s >= today && !m) arrive = today;
   if (leave <= arrive) leave = addDays(arrive, 1);
-  return { arrive, leave, guests: Math.min(16, Math.max(1, +st.guests || 2)) };
+  return { arrive, leave, guests: Math.min(16, Math.max(1, +st.guests || 2)), buf: !!buf && !m && !ok(st.arrive) && !ok(st.leave) };
 }
 // ---------- travel mode filter (multi-select; nothing picked = everything) ----------
 const TRAVEL_MODES = [['fly', 'Flying'], ['train', 'Train'], ['rental', 'Rental car'], ['drive', 'Driving'], ['transit', 'Transit']];
@@ -1471,7 +1474,7 @@ function flightsHTML(cfg, air, ap = chosenAirport(cfg, air)) {
   const multi = air.length > 1; const fold = multi && !!ap && !AP_OPEN.has(apKey(cfg)) && apSettled(cfg, air);
   return `<h3 class="sub-h">${t(fold ? 'Flying into' : 'Nearest airports')}</h3>${ap && o ? flightMapHTML(airportByCode(o), ap) : ''}<ul class="airports${fold ? ' ap-fold' : ''}">${(fold ? air.filter(a => a.iata === ap.iata) : air).map(a => { const on = ap && a.iata === ap.iata; return `<li class="${multi && on ? 'on' : ''}">
     <div class="ap-code">${esc(a.iata)}</div>
-    <div class="ap-info"><b>${esc(a.name)}</b><span>${esc(t('{d} from the venue', { d: fmtDist(a.d, v.cc) }))}${a.large ? '' : ' · ' + t('regional')}</span></div>
+    <div class="ap-info"><b>${esc(a.name)}</b><span>${esc(tripRouted(cfg) ? t('{d} from {c}', { d: fmtDist(a.d, v.cc), c: stopsOf(cfg).find(x => x.lat != null).name }) : t('{d} from the venue', { d: fmtDist(a.d, v.cc) }))}${a.large ? '' : ' · ' + t('regional')}</span></div>
     <div class="btns">
       ${fold ? `<button type="button" class="chip ap-chg" data-ap-change aria-expanded="false">${t('Change')}</button>` : multi ? `<button type="button" class="chip ap-pick${on ? ' on' : ''}" data-ap="${esc(a.iata)}" aria-pressed="${on}">${on ? '✓ ' + t('Flying in here') : t('Fly in here')}</button>` : ''}
       ${o === a.iata ? `<span class="muted small">${t('That is your home airport.')}</span>` : `${bookExt('flights', 'gflights', { to: a.iata, from: o, d1: tr.arrive, d2: tr.leave }, 'Google Flights', 'btn')}
@@ -1698,7 +1701,7 @@ const fmtTemp = (f, u = tempUnit()) => Math.round(u === 'C' ? (f - 32) * 5 / 9 :
 const tempUnitsHTML = (u = tempUnit()) => `<div class="wx-units" role="group" aria-label="${esc(t('Temperature unit'))}">${['F', 'C'].map(k => `<button type="button" data-tunit="${k}" aria-pressed="${u === k}">°${k}</button>`).join('')}</div>`;
 function repaintTemps(focusUnit) {
   document.querySelectorAll('[data-slot="weather"]').forEach(s => {
-    if (!s._wx) return; s.innerHTML = weatherHTML(s._wx, s._cfg);
+    if (s._paint) s._paint(); else if (!s._wx) return; else s.innerHTML = weatherHTML(s._wx, s._cfg);
     if (focusUnit && s._focus) { const b = s.querySelector(`[data-tunit="${focusUnit}"]`); if (b) b.focus(); }
     s._focus = false;
   });
@@ -1713,7 +1716,10 @@ function weatherHTML(w, cfg) {
   const u = tempUnit();
   const heads = { forecast: t('Forecast'), recent: t('Recent weather'), past: t('What the weather was'), typical: t('Typical for these dates · {a}–{b} average', { a: w.from, b: w.to }) };
   return `<div class="wx-top"><p class="wx-head"><span class="lbl">${esc(heads[w.kind])}</span>${w.partial ? `<span class="muted small">${t('Later days appear as they come into the 16-day forecast.')}</span>` : ''}</p>${tempUnitsHTML(u)}</div>
-  <div class="wx">${w.days.map(d => {
+  ${wxDaysHTML(w, u)}`;
+}
+function wxDaysHTML(w, u) {
+  return `<div class="wx">${w.days.map(d => {
     const [label, ic] = w.kind === 'typical' ? (d.wet / (d.of || 1) >= 0.5 ? ['Often wet', 'rain'] : d.wet ? ['Mostly dry', 'part'] : ['Usually dry', 'sun']) : WMO(d.code);
     return `<div class="wx-d"><span class="wx-date">${esc(fmt(d.date, { weekday: 'short' }))}<small>${esc(fmt(d.date, { month: 'short', day: 'numeric' }))}</small></span>${icon(ic)}
       <span class="wx-t"><b>${fmtTemp(d.hi, u)}°</b><span>${fmtTemp(d.lo, u)}°${u}</span></span>
@@ -2445,6 +2451,7 @@ function stubSideHTML(cfg, ap) {
 // show it too). A long link has no form, so no button there.
 const rsvpTopOK = (cfg, opts) => { const r = rsvpOf(cfg); return r.on && (r.via === 'link' || !!(opts.hosted || opts.preview || demoRsvp(cfg, opts))); };
 function ticketHTML(cfg, air, opts = {}) {
+  if (tripRouteOn(cfg)) return tripStubHTML(cfg, opts);
   const v = cfg.venue; const R = rsvpOf(cfg);
   const rsvp = rsvpTopOK(cfg, opts);
   const sameDay = cfg.start && cfg.start.slice(0, 10) === (cfg.end || '').slice(0, 10);
@@ -2477,6 +2484,7 @@ function tripBarHTML(cfg) {
     <div class="field"><label for="ep-arrive">${t('Arrival')}</label><input type="date" id="ep-arrive" data-k="arrive" value="${tr.arrive}"></div>
     <div class="field"><label for="ep-leave">${t('Departure')}</label><input type="date" id="ep-leave" data-k="leave" value="${tr.leave}"></div>
     <div class="field narrow"><label for="ep-guests">${t('Guests')}</label><input type="number" id="ep-guests" min="1" max="16" data-k="guests" value="${tr.guests}"></div>
+    ${tr.buf ? `<p class="muted small tb-buf">${t('Arrival and departure start a day before and after the event. Change them to your own.')}</p>` : ''}
   </div>`;
 }
 // the top pills: the arrival airport and its distance; the number of hotels / places in the list
@@ -2509,14 +2517,16 @@ function tpCardHTML(cfg, air) {
   const flights = `<div data-slot="flights"></div>${hasTrains(v, cfg) ? '<div data-slot="trains"></div>' : ''}`;
   const more = {
     fly: flights,
-    stay: `<div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>
+    // a trip with a route: hotels per city (Stays along the route), never "near the venue" (only the first city's point)
+    stay: `${tripRouted(cfg) ? '' : `<div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>`}
       <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`,
     go: '' };
   const drive = `<div class="tp-drive" data-tp-part="drive"><h3 class="sub-h">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`;
   const transit = `<div class="tp-transit" data-tp-part="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>`;
   const rental = '<div data-slot="rental" data-tp-part="rental"></div>';
   // no airport to fly into (the organizer's No airport, or none nearby): ground options lead, the one flight search last
-  more.go = rows.some(r => r[0] === 'fly') ? rental + drive + transit : drive + transit + rental + `<div data-tp-part="fly">${flights}</div>`;
+  more.go = tripRouted(cfg) ? rental + (rows.some(r => r[0] === 'fly') ? '' : `<div data-tp-part="fly">${flights}</div>`) // a trip: no parking / stations around a "venue"
+    : rows.some(r => r[0] === 'fly') ? rental + drive + transit : drive + transit + rental + `<div data-tp-part="fly">${flights}</div>`;
   return `<section class="ev-sec tp" data-tp aria-labelledby="tp-title">
     <div class="tp-head"><h2 id="tp-title">${t('Your trip plan')}</h2><span class="tp-n" data-tp-n role="status"></span></div>
     <div class="tp-bar" aria-hidden="true"><i data-tp-bar></i></div>
@@ -2541,6 +2551,17 @@ function tpState(cfg, air, art, k) {
     else if (ap) R.primary = { url: bookingLink('flights', 'gflights', { to: ap.iata, from: o, d1: tr.arrive, d2: tr.leave }).url, label: o ? t('Find flights {a} → {b}', { a: o, b: ap.iata }) : t('Find flights to {b}', { b: ap.iata }) };
     if (ap) R.add = { kind: 'flight', iata: ap.iata, place: ap.name, label: t('Flight to {a}', { a: ap.iata }) };
     R.more = t('More sites: Kayak, airlines');
+  } else if (k === 'stay' && tripRouted(cfg)) {
+    // a trip with a route: a hotel per stop (the page's booked ones count), the next city still without one to find
+    const ss = stopsOf(cfg); const per = ss.map((s, i) => trStopHotels(cfg, i)); const nb = per.filter(hs => hs.some(h => h.booked)).length;
+    const need = ss.map((s, i) => [s, i]).filter(([, i]) => !per[i].some(h => h.booked));
+    R.done = nb === ss.length;
+    R.sum = nb ? t('{n} of {m} booked', { n: nb, m: ss.length }) : ss.length === 1 ? t('Hotels in {c}', { c: ss[0].name }) : t('Hotels in {n} cities', { n: ss.length });
+    R.choices = need.slice(0, 3).map(([s, i]) => ({ v: 'c:' + i, name: s.name, dist: shortRange(s) }));
+    const c = R.choices.find(x => x.v === st.stay) || R.choices[0]; R.sel = c ? c.v : '';
+    if (c) { const s = ss[+c.v.slice(2)]; R.primary = { url: bookingLink('hotels', 'ghotels', { q: [s.name, s.country].filter(Boolean).join(', '), d1: isoDay(s.from || '') ? s.from : tr.arrive, d2: isoDay(s.to || '') ? s.to : tr.leave, n: tr.guests }).url, label: t('Hotels in {c}, {d}', { c: s.name, d: shortRange(s) }) };
+      R.add = { kind: 'hotel', place: s.name, label: t('Hotel in {c}', { c: s.name }) }; }
+    R.more = t('Stays along the route');
   } else if (k === 'stay') {
     const d = cfg.type === 'Wedding' && !cfg.off.details ? typeData(cfg) : {}; const hasBlock = !!(d.blockHotel || d.blockUrl || d.blockCode || d.blockBy);
     const hs = art && art._osm && art._osm.hotels ? art._osm.hotels.slice(0, 30).sort((a, b) => a.d - b.d) : null;
@@ -2585,10 +2606,10 @@ function tpPaint(cfg, art, air) {
   const tl = art.querySelector('[data-tripline]'); if (tl) { const L0 = tpLineText(cfg); tl.querySelector('[data-tl-from]').textContent = L0.from; tl.querySelector('[data-tl-rest]').textContent = (L0.from ? ' · ' : '') + L0.rest; }
   if (!card) return;
   const rows = [...card.querySelectorAll('[data-tp-it]')]; const S = rows.map(el => tpState(cfg, air, art, el.dataset.tpIt));
-  const done = S.filter(R => R.booked.length).length;
-  if (art._tpOpen === undefined) { const f = S.find(R => !R.booked.length); art._tpOpen = f ? f.k : ''; }
+  const done = S.filter(R => R.booked.length || R.done).length;
+  if (art._tpOpen === undefined) { const f = S.find(R => !R.booked.length && !R.done); art._tpOpen = f ? f.k : ''; }
   art._tpMore = art._tpMore || new Set();
-  rows.forEach((el, i) => { const R = S[i]; const b = R.booked.length > 0; const open = art._tpOpen === R.k;
+  rows.forEach((el, i) => { const R = S[i]; const b = R.booked.length > 0 || !!R.done; const open = art._tpOpen === R.k;
     el.classList.toggle('done', b); el.classList.toggle('open', open);
     el.querySelector('[data-tp-tog]').setAttribute('aria-expanded', String(open));
     el.querySelector('[data-tp-sum]').textContent = R.sum;
@@ -2652,32 +2673,6 @@ function nearbyTabHTML(cfg) {
   if (T.tours) out.push(sec('tours', t('Things to do'), toursHTML(cfg)));
   return out.join('');
 }
-function bookingsHTML(cfg) {
-  const items = itinLoad(cfg); const air = cfg.tools && cfg.tools.travel ? airFor(cfg) : [];
-  const order = items.map((x, i) => [x, i]).sort((a, b) => (a[0].start || '9999').localeCompare(b[0].start || '9999') || a[1] - b[1]); // by departure / start; i stays the stored index (Edit)
-  const F = ccTrip(cfg);
-  return `${air.length ? `<div class="ap-mine" data-slot="ap-mine">${apMineHTML(cfg, air, items)}</div>` : ''}${items.length ? `<ul class="plist rich bookings">${order.map(([x, i]) => {
-    const fl = x.kind === 'flight' ? flightLinks(x.flight) : {};
-    const when = x.start ? fmt(x.start.slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' }) + (x.start.length > 10 ? ' · ' + fmtTime(x.start.slice(11, 16)) : '') + (x.kind === 'flight' && x.start.length > 10 && flightArrLabel(x) ? ' · ' + flightArrLabel(x) : '') : '';
-    const via = viaOf(x); const viaUrl = via && via.url;
-    const links = [fl.status ? ext(fl.status, t('Flight status'), 'mini-b') : '', viaUrl ? ext(viaUrl, `${t('Manage booking')} · ${via.name}`, 'mini-b') : fl.manage ? ext(fl.manage, t('Manage booking'), 'mini-b') : '', x.link ? ext(x.link, t('Open booking'), 'mini-b') : ''].join('');
-    const it = ccBkItem(cfg, x);
-    return `<li data-cc-city="${it.city}" data-cc-cat="${it.cat}" data-cc-sub="${it.sub}" data-cc-text="${esc(it.text)}"${F.ok(it) ? '' : ' hidden'}><div>${x.id ? `<button type="button" class="pr-go bk-go" data-ds="bk:${esc(x.id)}">${thumbHTML(x, ccIk(it.cat, x))}<span class="pr-tx">` : '<span class="pr-tx">'}<b class="plan-t"><span>${esc(x.name || t(ITIN_KINDS[x.kind] || 'Booking'))}</span>${x.sh && x.sh.n ? `<em class="ov-upd">${esc(t('Updated'))}</em>` : ''}</b><span>${esc([t(ITIN_KINDS[x.kind] || ''), when].filter(Boolean).join(' · '))}</span>${via && via.name || x.confNo ? `<span class="bk-via">${esc([via && via.name ? t('via {s}', { s: via.name }) : via && via.key === 'direct' ? t('booked direct') : '', x.confNo ? t('Conf. {n}', { n: x.confNo }) : ''].filter(Boolean).join(' · '))}</span>` : ''}${bkOffTrip(cfg, x) ? `<span class="bk-warn">${esc(t('Not on the trip dates'))}</span>` : ''}${detVal(x, 'room') || (LODGE.has(x.kind) && hfBadge(hfOfBk(x), bkDay(x.end) || bkDay(x.start))) ? `<span class="bk-room">${esc(detVal(x, 'room') || '')}${LODGE.has(x.kind) ? hfBadgeHTML(hfOfBk(x), bkDay(x.end) || bkDay(x.start)) : ''}</span>` : ''}${x.note && !LODGE.has(x.kind) ? `<span class="pr-note">${rtHTML(x.note)}</span>` : ''}${x.id ? '</span><i class="tl-chev" aria-hidden="true"></i></button>' : '</span>'}<div class="mini">${links}<button type="button" class="mini-b" data-itin-edit="${i}">${t('Edit')}</button>${LODGE.has(x.kind) && x.id ? `<button type="button" class="mini-b bk-rm" data-bk-rm="${esc(x.id)}">${TRASH_IC}${t('Remove hotel')}</button>` : ''}</div></div></li>`;
-  }).join('')}</ul>${ccNoneHTML().replace('class="muted cc-none"', `class="muted cc-none"${order.some(([x]) => F.ok(ccBkItem(cfg, x))) ? ' hidden' : ''}`)}` : ''}
-  <div class="btns itin-btns"><button type="button" class="btn primary" data-itin-add>+ ${t('Add a booking')}</button>${items.length ? `<button type="button" class="btn" data-itin-ics>${t('Add to calendar')}</button>` : ''}</div><div data-slot="itin-form"></div>${cfg.demoTrip ? '' : fwdSlot(cfg)}`;
-}
-function myTripTabHTML(cfg) {
-  const T = cfg.tools; const out = [];
-  if (T.mytrip) out.push(shFromHTML(cfg));
-  if (T.mytrip) out.push(`<div class="ccb-wrap" data-slot="trip-cc"></div>`);
-  if (T.mytrip) out.push(sec('plan', t('Your itinerary'), planHTML(cfg)));
-  if (T.mytrip && cfg.venue) out.push(sec('spots', t('Saved spots'), spotsHTML(cfg)));
-  if (T.mytrip) out.push(sec('itinerary', t('Your bookings'), bookingsHTML(cfg)));
-  if (T.mytrip) out.push(`<div data-slot="arr-share"></div>`);
-  if (T.shopping) out.push(shopSecHTML(cfg));
-  if (T.packing) out.push(`<section class="ev-sec" id="sec-packing"><details class="pack-wrap"><summary><h2 class="sec-h">${t('Packing list')}</h2><span class="pack-sum" data-slot="pack-sum"></span></summary><div data-slot="pack-list"></div><div class="pack-add"><input placeholder="${t('Add an item')}" aria-label="${t('Add an item')}" maxlength="80"><button type="button" class="btn" data-pack-add>${t('Add')}</button></div></details>${docsHTML(cfg, ['bring'])}</section>`);
-  return out.join('');
-}
 function eventTabHTML(cfg, air = []) {
   const parts = {
     route: () => routeInItin(cfg) ? '' : sec('route', t('Route'), routeGuestHTML(cfg) + (cfg.off.route ? '' : docsHTML(cfg, ['route']))),
@@ -2693,6 +2688,7 @@ function eventTabHTML(cfg, air = []) {
   const site = cfg.site ? siteCardHTML(cfg, false) : '';
   // trips: the route lives inside the Itinerary, which takes whichever of the two slots comes first
   const o = sectionOrder(cfg); if (routeInItin(cfg) && o.indexOf('route') < o.indexOf('schedule')) { o.splice(o.indexOf('schedule'), 1); o.splice(o.indexOf('route'), 1, 'schedule'); }
+  if (tripRouteOn(cfg)) return site + tripTabHTML(cfg, air, parts, o);
   if (tilesOn(cfg)) return site + tilesShellHTML(cfg, air, o.map(id => [id, parts[id] ? parts[id]() : customSecHTML(cfg, id)]));
   return site + o.map(id => parts[id] ? parts[id]() : customSecHTML(cfg, id)).join('');
 }
@@ -2725,12 +2721,13 @@ const TILE_IC = {
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/>'
 };
-const TILE_LOOK = { schedule: ['list', '#0B7A75'], details: ['info', '#8A5A00'], weather: ['sun', '#5B57A6'], rsvp: ['check', '#B4402F'], access: ['car', '#41655F'], about: ['info', '#0B7A75'], route: ['pin', '#3A6EA5'], files: ['doc', '#5D6372'], gm: ['chat', '#3A6EA5'], custom: ['star', '#7A4E9C'] };
-function tilesShellHTML(cfg, air, list) {
+const TILE_LOOK = { hotels: ['bed', '#0B7A75'], schedule: ['list', '#0B7A75'], details: ['info', '#8A5A00'], weather: ['sun', '#5B57A6'], rsvp: ['check', '#B4402F'], access: ['car', '#41655F'], about: ['info', '#0B7A75'], route: ['pin', '#3A6EA5'], files: ['doc', '#5D6372'], gm: ['chat', '#3A6EA5'], custom: ['star', '#7A4E9C'] };
+function tilesShellHTML(cfg, air, list, o = {}) {
   const pane = (id, h) => h ? `<div class="tsh-pane" data-tsh="${esc(id)}" hidden>${h}</div>` : '';
-  const keys = list.map(x => x[0]); keys.push('files');
+  const keys = list.map(x => x[0]).filter(k => !(o.notTiles || []).includes(k)); keys.push('files'); // notTiles: panes opened from elsewhere (a trip's city sheets)
   return `<section class="tl-glance" aria-labelledby="tl-h"><div class="glh"><h2 id="tl-h">${t('At a glance')}</h2><small>${t('Tap for details')}</small></div><div class="tiles" data-slot="tiles"></div></section>
     <dialog class="tsheet" data-order="${esc(keys.join(','))}"><div class="tsh-top"><span class="grab" aria-hidden="true"></span><button type="button" class="tsh-x" data-tsh-close aria-label="${t('Close')}">×</button></div><div class="tsh-b">${list.map(([id, h]) => pane(id, h)).join('')}<div class="tsh-pane" data-tsh="files" hidden></div></div><div class="tsh-own" data-slot="tsh-own" hidden></div></dialog>`;
 }
@@ -2747,6 +2744,7 @@ function tileInfo(cfg, art, k, p) {
   const one = (x) => { if (x && x.nodeType) { const ps = [...x.querySelectorAll('p, li')]; x = ps.length ? ps.map(y => y.textContent).join(' ') : x.textContent; } x = String(x || '').replace(/\s+/g, ' ').trim(); const m = x.match(/^.{12,}?[.!?](\s|$)/); return (m ? m[0] : x).trim(); };
   const labs = () => [...new Set([...s.querySelectorAll('.sec-b li b, .sec-b .note > b, .sec-b h3')].map(x => x.textContent.trim()).filter(x => x && x.length <= 40))];
   const look = TILE_LOOK[/^c-/.test(k) ? 'custom' : k] || TILE_LOOK.custom; const r = { ic: look[0], tc: look[1], k: title, b: '', s: '' };
+  if (s.dataset.tileB) { r.b = s.dataset.tileB; r.s = s.dataset.tileS || ''; return r; } // a section that words its own tile (a trip's Hotels, its cities' Weather)
   const docs = [...p.querySelectorAll('ul.docs > li')]; const docKind = () => [...new Set(docs.map(li => (li.querySelector('.doc-ic') || {}).textContent || ''))].filter(Boolean).join(' · ');
   if (k === 'schedule') {
     const ds = [...new Set([...p.querySelectorAll('.day[data-day]')].map(x => x.dataset.day).filter(isoDay))].sort(); const n = p.querySelectorAll('.tl > li:not(.onp-li)').length; const a = ds[0], z = ds[ds.length - 1];
@@ -2804,10 +2802,10 @@ function tshOwnHTML(cfg, id) {
   return `${edit ? `<button type="button" class="btn" data-tsh-edit="${esc(id)}">${esIc('pencil')}${t('Edit')}</button>` : ''}${cs ? `<button type="button" class="btn bk-rm" data-tsh-rm="${esc(id)}">${TRASH_IC}${t('Remove')}</button>` : hide ? `<button type="button" class="btn" data-tsh-hide="${esc(id)}">${esIc('hide')}${t('Hide')}</button>` : ''}`;
 }
 function tshOpen(art, id, push = true) {
-  const d = art && art.querySelector('dialog.tsheet'); const p = d && d.querySelector(`.tsh-pane[data-tsh="${CSS.escape(id)}"]`); if (!p || !p.querySelector('.ev-sec')) return;
+  const p = art && art.querySelector(`dialog.tsheet .tsh-pane[data-tsh="${CSS.escape(id)}"]`); const d = p && p.closest('dialog'); if (!p || !p.querySelector('.ev-sec')) return;
   d.querySelectorAll('.tsh-pane').forEach(x => { x.hidden = x !== p; });
   const h = p.querySelector('.sec-h'); if (h) { if (!h.id) h.id = 'tsh-h-' + id.replace(/[^\w-]/g, ''); d.setAttribute('aria-labelledby', h.id); }
-  const ow = d.querySelector('[data-slot="tsh-own"]'); const oh = tshOwnHTML(art._hsCfg, id); ow.innerHTML = oh; ow.hidden = !oh;
+  const ow = d.querySelector('[data-slot="tsh-own"]'); if (ow) { const oh = tshOwnHTML(art._hsCfg, id); ow.innerHTML = oh; ow.hidden = !oh; }
   d.dataset.open = id;
   if (!d.open) d.showModal();
   d.scrollTop = 0;
@@ -2815,7 +2813,7 @@ function tshOpen(art, id, push = true) {
   d.querySelector('[data-tsh-close]').focus({ preventScroll: true });
 }
 function tshClose(art, fromPop) {
-  const d = art && art.querySelector('dialog.tsheet'); if (!d || !d.open) return;
+  const d = art && art.querySelector('dialog.tsheet[open]'); if (!d || !d.open) return;
   const id = d.dataset.open; d.close(); delete d.dataset.open;
   if (!fromPop && history.state && history.state.ept) history.back();
   const tb = id && art.querySelector(`[data-tile="${CSS.escape(id)}"]`); if (tb && !fromPop) tb.focus({ preventScroll: true });
@@ -2930,6 +2928,296 @@ async function repairStops(cfg) {
     if (r) { Object.assign(s, { address: s.address || r.address, lat: r.lat, lon: r.lon, city: s.city || r.city, region: s.region || r.region, country: s.country || r.country, cc: s.cc || r.cc }); n++; } }
   return n > 0;
 }
+// ================= Trip pages: the Event tab as a route (Dylan 12/26, approved mock "1LinkTrip Japan") =================
+// A Trip with route stops: the hero, a summary card (dates · nights · countdown · the city route, Add to calendar, Share; no
+// Directions: a trip has no one place to go), then "Your route": one row per stop (number, dates, nights, its hotel), a
+// thin connector between two stops with the leg's train / flight and its day, the flight out and home at either end.
+// A stop opens its city sheet (the tiles' bottom sheet): the hotel card (Booked when the page or the guest booked it),
+// day tabs (a dot on days with plans), that day's plans, "N open days", Things to do (Nearby, that city) and Weather
+// (that city, its own dates), and the next leg. Below, "At a glance" tiles (the Event tab's tile component): Fly into,
+// Weather (every city for its own dates), Need to know, Hotels (n of n booked), About, the day-by-day Itinerary, the
+// organizer's own tiles and Files. No venue-derived "Access and arrival": the page's one "venue" point is only the first
+// city's point (or the country's), so nothing on a trip is measured from it.
+const tripRouteOn = (cfg) => isTrip(cfg) && !cfg.travelOnly && !cfg.off.route && stopsOf(cfg).length > 0;
+// a Trip with a route: "the venue" is just the first stop's city point (tripView), never a place to measure from
+const tripRouted = (cfg) => isTrip(cfg) && stopsOf(cfg).some(s => s.lat != null);
+const trNights = (cfg) => { const ss = stopsOf(cfg); const ns = ss.map(nightsOf); if (ss.length && ns.every(n => n != null)) return ns.reduce((a, b) => a + b, 0);
+  return cfg.start && cfg.end ? Math.max(0, daysBetween(cfg.start.slice(0, 10), cfg.end.slice(0, 10))) : 0; };
+const trDay = (d) => fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
+// the days a stop owns on its sheet: its first day to the day before it leaves (the last stop keeps its leaving day)
+function trStopDays(cfg, i) {
+  const ss = stopsOf(cfg); const s = ss[i]; if (!s || !isoDay(s.from || '')) return [];
+  const last = i === ss.length - 1; const end = isoDay(s.to || '') && s.to > s.from ? (last ? s.to : addDays(s.to, -1)) : s.from;
+  const out = []; for (let d = s.from; d <= end && out.length < 62; d = addDays(d, 1)) out.push(d); return out;
+}
+const TR_MOVE = /\b(shinkansen|train|rail|express|limited|bus|coach|ferry|boat|flight|fly|flies|plane|drive|car|transfer|taxi)\b|→/i;
+const TR_FLY = /\b(fly|flies|flying|flight|plane|depart|departs|land|lands|arrive|arrives)\b|\b[A-Z]{2}\s?\d{2,4}\b/;
+const trIsHotel = (x) => isHostHotel(x) && !TR_FLY.test(x.title || '');
+// the organizer's items, with the guest's own bookings and dated saved places, by day (one merge for every sheet)
+function trDays(cfg) {
+  const { evs, mine } = schedEntries(cfg); const by = {};
+  schedMerge(cfg, evs, mine).forEach(x => { const d = (x.start || '').slice(0, 10); if (d) (by[d] = by[d] || []).push(x); });
+  return by;
+}
+// what moves the trip on that day: a train / flight / transfer item (the one naming the next city first), else nothing
+function trMove(cfg, by, d, next) {
+  const xs = (by[d] || []).filter(x => !x.co && !(x.ev && trIsHotel(cfg.schedule[x.si] || {})) && !LODGE.has(x.kind) && (TR_MOVE.test(x.name || '') || ['flight', 'train', 'bus', 'ferry', 'car', 'taxi'].includes(x.kind)));
+  const nn = next ? foldTxt(next.name) : ''; return xs.find(x => nn && foldTxt(x.name).includes(nn)) || xs[0] || null;
+}
+const trMoveIc = (cfg, x) => { const n = x ? `${x.name || ''} ${x.kind || ''}` : ''; return x && (x.kind === 'flight' || TR_FLY.test(n) && /\b(fly|flight|plane|airport|land)\b|\b[A-Z]{2}\s?\d{2,4}\b/i.test(n)) ? 'flight' : x && /\b(bus|coach)\b/i.test(n) ? 'bus' : x && /\b(ferry|boat)\b/i.test(n) ? 'ferry' : x && /\b(drive|car)\b/i.test(n) ? 'car' : RAIL_CC.has(tripCC(cfg)) || (x && /train|rail|shinkansen|express/i.test(n)) ? 'train' : 'car'; };
+// the flight out (before the first stop) and home (on / after the last stop's leaving day): the guest's own flight
+// booking, else the organizer's flight line
+function trEnds(cfg, by) {
+  const ss = stopsOf(cfg); const a = ss[0], z = ss[ss.length - 1]; if (!a) return { out: null, home: null };
+  const fl = itinLoad(cfg).filter(x => x.kind === 'flight' && bkDay(x.start)).sort((p, q) => String(p.start).localeCompare(String(q.start)));
+  const isFly = (x) => x && (x.kind === 'flight' || (x.ev && TR_FLY.test(x.name || '') && (/\b(fly|flight|plane|airport|land|depart)\b/i.test(x.name || '') || !!schedAirport(cfg.schedule[x.si]))));
+  const evDays = Object.keys(by).sort();
+  const first = isoDay(a.from || '') ? a.from : null, lastDay = isoDay(z.to || '') ? z.to : isoDay(z.from || '') ? z.from : null;
+  let out = first && fl.find(x => bkDay(x.start) <= first); if (out) out = { ...out, ref: out.id ? 'bk:' + out.id : '', bk: true };
+  if (!out && first) { for (const d of evDays) { if (d > first) break; const x = (by[d] || []).find(y => y.ev && isFly(y) && (d < first || TR_FLY.test(y.name))); if (x) { out = x; break; } } }
+  let home = lastDay && [...fl].reverse().find(x => bkDay(x.start) >= lastDay); if (home) home = { ...home, ref: home.id ? 'bk:' + home.id : '', bk: true };
+  if (!home && lastDay) { for (const d of evDays.filter(d => d >= lastDay)) { const x = (by[d] || []).find(y => y.ev && isFly(y) && /\b(depart|fly|flight|home)\b/i.test(y.name || '')) || (by[d] || []).find(y => y.ev && isFly(y)); if (x) { home = x; break; } } }
+  if (out && out === home) home = null;
+  return { out, home };
+}
+const trWhen = (x) => { const d = (x.start || '').slice(0, 10); const tm = (x.start || '').length > 10 ? fmtTime(x.start.slice(11, 16)) : ''; return [d ? trDay(d) : '', tm].filter(Boolean).join(' · '); };
+const trName = (x) => x.bk && x.kind === 'flight' ? [x.flight ? String(x.flight).toUpperCase() : '', x.name || ''].filter(Boolean).join(' · ') || t('Flight') : x.name || '';
+// The organizer marks a hotel on the plan as booked in its own words ("Booked through Chase Travel", "Confirmation
+// 12345", "Reservation #…") or it came in as a reservation; "not booked yet", "book early", "to book" are not. A booked
+// hotel is the trip's hotel, not a suggestion: no "Suggested", and it is the hotel in Nearby (Japan 12/26: six "Check in:"
+// lines, each "Booked through …", showed "Suggested" on the Event tab and "No hotel yet" in Nearby).
+const NOT_BOOKED_RE = /\b(not|isn['’]?t|aren['’]?t|un)[\s-]*(yet\s+)?(booked|confirmed|reserved)\b|\bto (be )?book(ed)?\b|\bbook (early|now|ahead|soon|it)\b|\bneeds? (to be )?book/i;
+const BOOKED_RE = /\b(booked|confirmed|reserved|prepaid|paid)\b|\bconf(irmation)?\.?\s*(#|no\b|number|code)|\breservation\s*(#|no\b|number)/i;
+const hostBookedLine = (x) => !!x && isHostHotel(x) && (x.kind === 'reservation' || x.booked === true || (!NOT_BOOKED_RE.test(`${x.title || ''} ${x.note || ''}`) && BOOKED_RE.test(`${x.title || ''} ${x.note || ''}`)));
+// a hotel the organizer listed under this name is booked
+const hostHotelBooked = (cfg, name) => !!name && (cfg.schedule || []).some(x => hostBookedLine(x) && nameLike(hostHotelName(x.title), name));
+// each stop's hotels: the guest's own, the organizer's (booked, or a suggestion on the invite link)
+function trStopHotels(cfg, i) {
+  const ss = stopsOf(cfg); const s = ss[i]; if (!s) return [];
+  const H = hotelsNow(cfg, { sug: true }); const all = H.flat().concat(H.away || []);
+  const inLeg = (h) => h.from ? (isoDay(s.from || '') && h.from >= s.from && (i === ss.length - 1 ? h.from <= (s.to || s.from) : h.from < (s.to || addDays(s.from, 1)))) : false;
+  const seen = new Set(); return all.filter(h => { if (!inLeg(h)) return false; const k = foldTxt(h.name); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(h => ({ ...h, name: trHotelLabel(h.name, s), booked: h.src === 'booking' || h.src === 'set' || (orgSrc(h) && hostHotelBooked(cfg, h.name)), sug: h.src === 'sug' && !hostHotelBooked(cfg, h.name) }));
+}
+// "Hyatt Place Kyoto (Kyoto)": the stop's own name after a hotel is left off where the stop is already shown
+const trHotelLabel = (n, s) => { const m = String(n || '').match(/^(.*\S)\s*\(([^)]+)\)\s*$/); return m && s && foldTxt(m[2]).trim() === foldTxt(s.name).trim() ? m[1] : n; };
+const trHotelRef = (cfg, h) => h.src === 'booking' || h.src === 'set' ? (h.id ? 'bk:' + h.id : '') : h.si != null ? 'ev:' + h.si : '';
+const TR_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+function tripStubHTML(cfg, opts) {
+  const ss = stopsOf(cfg); const v = cfg.venue; const n = trNights(cfg); const cd = countdown(cfg); const R = rsvpOf(cfg); const rsvp = rsvpTopOK(cfg, opts);
+  const route = ss.map(s => s.name).join(' → ');
+  return `<section class="stub ess tr-stub" aria-label="${t('Trip summary')}">
+    <div class="stub-main trs-main"><div class="trs-row"><span class="trs-ic" aria-hidden="true">${TR_CAL}</span><div><b class="trs-d">${esc(dateRange(cfg.start, cfg.end))}</b>${n || cd ? `<small class="cd">${esc([n ? (n === 1 ? t('1 night') : t('{n} nights', { n })) : '', cd].filter(Boolean).join(' · '))}</small>` : ''}</div></div>
+    <div class="trs-row"><span class="trs-ic" aria-hidden="true">${HM_SVG('pin')}</span><div><b>${esc(v ? v.name : ss[0] ? ss[0].name : t('To be announced'))}</b>${ss.length > 1 || (ss[0] && (!v || ss[0].name !== v.name)) ? `<small class="trs-route">${esc(route)}</small>` : ''}</div></div></div>
+    <div class="stub-actions">
+      ${rsvp ? (R.via === 'link' ? ext(R.url, t('RSVP'), 'btn primary') : `<button type="button" class="btn primary" data-act="rsvp">${t('RSVP')}</button>`) : ''}
+      ${cfg.start ? `<details class="menu"><summary class="btn">${t('Add to calendar')}</summary><div class="menu-pop"><button type="button" data-act="ics">${t('Apple or Outlook (.ics)')}</button>${ext(L.gcal(cfg, location.href), t('Google Calendar'), '')}</div></details>` : ''}
+      <button class="btn" data-act="share">${t('Share')}</button>
+    </div></section>`;
+}
+function tripRouteHTML(cfg) {
+  const ss = stopsOf(cfg); const by = trDays(cfg); const E = trEnds(cfg, by);
+  const end = (x, out) => { if (!x) return ''; const nm = trName(x); const w = trWhen(x);
+    const inner = `<span class="trr-ic" aria-hidden="true">${ccSvg('flight')}</span><span class="trr-lt"><b>${esc(w)}</b> · ${esc(nm)}</span>`;
+    return `<li class="trr-leg trr-end ${out ? 'out' : 'home'}">${x.ref ? `<button type="button" class="trr-lg" data-ds="${esc(x.ref)}">${inner}</button>` : `<span class="trr-lg">${inner}</span>`}</li>`; };
+  const leg = (i) => { const a = ss[i], b = ss[i + 1]; const d = isoDay(b.from || '') ? b.from : isoDay(a.to || '') ? a.to : ''; const x = d ? trMove(cfg, by, d, b) : null;
+    const txt = [x ? x.name : t('To {c}', { c: b.name }), d ? trDay(d) : ''].filter(Boolean).join(' · ');
+    const inner = `<span class="trr-ic" aria-hidden="true">${ccSvg(trMoveIc(cfg, x))}</span><span class="trr-lt">${esc(txt)}</span>`;
+    return `<li class="trr-leg">${x && x.ref ? `<button type="button" class="trr-lg" data-ds="${esc(x.ref)}">${inner}</button>` : `<span class="trr-lg">${inner}</span>`}</li>`; };
+  const row = (s, i) => { const n = nightsOf(s); const hs = trStopHotels(cfg, i); const h = hs[0];
+    const sub = [n != null ? (n === 1 ? t('1 night') : t('{n} nights', { n })) : '', h ? h.name : ''].filter(Boolean);
+    return `<li class="trr-stop"><button type="button" class="trr-go" data-trip-city="${i}" aria-haspopup="dialog"${edA('st:' + (cfg.stops || []).indexOf(s))}><span class="trr-n${i === 0 ? ' first' : ''}" aria-hidden="true">${i + 1}</span><span class="trr-tx"><span class="trr-h"><b>${esc(s.name)}</b>${shortRange(s) ? ` <small>${esc(shortRange(s))}</small>` : ''}</span>${sub.length ? `<small class="trr-sub">${esc(sub.join(' · '))}</small>` : ''}</span><i class="tl-chev" aria-hidden="true"></i></button></li>`; };
+  const items = [end(E.out, true)]; ss.forEach((s, i) => { items.push(row(s, i)); if (i < ss.length - 1) items.push(leg(i)); }); items.push(end(E.home, false));
+  return `<section class="ev-sec tr-route" id="sec-troute" aria-labelledby="trr-h"><div class="glh"><h2 id="trr-h" class="sec-h">${t('Your route')}</h2>${ss.length > 1 ? `<small>${t('Tap a city for its days')}</small>` : ''}</div>
+    <ol class="trr">${items.join('')}</ol></section>`;
+}
+// a stop's sheet (one pane in the tiles' sheet): hotel, day tabs, that day's plans, open days, Things to do / Weather, next leg
+function tripCityHTML(cfg, i, day) {
+  const ss = stopsOf(cfg); const s = ss[i]; if (!s) return ''; const by = trDays(cfg); const days = trStopDays(cfg, i); const n = nightsOf(s);
+  const plans = (d) => (by[d] || []).filter(x => !x.co);
+  const has = (d) => plans(d).length > 0;
+  const hs = trStopHotels(cfg, i);
+  const hotel = hs.length ? hs.map(h => { const ref = trHotelRef(cfg, h); const tag = h.booked ? `<em class="tr-bk">${t('Booked')}</em>` : h.sug ? `<em class="sug-tag">${t('Suggested')}</em>` : '';
+    const sub = [h.from ? t('Check in {d}', { d: trDay(h.from) }) : '', h.to && h.from && h.to > h.from ? (daysBetween(h.from, h.to) === 1 ? t('1 night') : t('{n} nights', { n: daysBetween(h.from, h.to) })) : ''].filter(Boolean).join(' · ');
+    const inner = `<span class="trh-ic" aria-hidden="true">${ccSvg('hotels')}</span><span class="trh-tx"><span class="trh-n"><b>${esc(h.name)}</b>${tag}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+    return ref ? `<button type="button" class="tr-hotel" data-ds="${esc(ref)}">${inner}<i class="tl-chev" aria-hidden="true"></i></button>` : `<div class="tr-hotel">${inner}</div>`; }).join('')
+    : `<div class="tr-hotel none"><span class="trh-ic" aria-hidden="true">${ccSvg('hotels')}</span><span class="trh-tx"><b>${t('No hotel yet')}</b>${tabsFor(cfg).some(x => x[0] === 'nearby') ? `<small>${t('Pick one on the Nearby map')}</small>` : ''}</span></div>`;
+  // the day that opens: today (during the stay), else the first with a plan that is not a check-in or a train / flight
+  const plain = (x) => x.pl || !(x.ev && trIsHotel(cfg.schedule[x.si] || {})) && !LODGE.has(x.kind) && !TR_MOVE.test(x.name || '') && !['flight', 'train', 'bus', 'ferry', 'car', 'taxi'].includes(x.kind);
+  const today = todayYMD(cfg.tz);
+  const pick = day && days.includes(day) ? day : days.includes(today) ? today : days.find(d => plans(d).some(plain)) || days.find(has) || days[0] || '';
+  const tm = (x) => (x.start || '').length > 10 ? fmtTime(x.start.slice(11, 16)) : t('Any time');
+  const dayPane = (d) => { const xs = plans(d);
+    return `<div class="trc-day" data-trc-day="${esc(d)}"${d === pick ? '' : ' hidden'}><p class="lbl trc-dh">${esc(trDay(d))}</p>${xs.length ? `<ul class="trc-list">${xs.map(x => { const inner = `<span class="trc-tm">${esc(tm(x))}</span><span class="trc-tx"><b>${esc(schedLine(cfg, x))}</b>${x.pl ? ` <em class="yours">${t('Saved')}</em>` : ''}${x.place ? `<small>${esc(x.place)}</small>` : ''}</span>`;
+      return `<li>${x.ref ? `<button type="button" class="trc-it" data-ds="${esc(x.ref)}">${inner}</button>` : `<div class="trc-it">${inner}</div>`}</li>`; }).join('')}</ul>` : `<p class="muted small trc-none">${t('Nothing planned yet.')}</p>`}</div>`; };
+  const open = days.filter(d => !has(d)).length;
+  const next = ss[i + 1]; const nd = next && isoDay(next.from || '') ? next.from : '';
+  const nx = next ? trMove(cfg, by, nd, next) : null;
+  const near = tabsFor(cfg).some(x => x[0] === 'nearby') && s.lat != null; const wx = cfg.tools.weather && s.lat != null && isoDay(s.from || '');
+  return `<section class="ev-sec tr-city" id="sec-city-${i}" data-sec="city-${i}"><h2 class="sec-h trc-h"><span>${esc(s.name)}</span>${shortRange(s) || n != null ? ` <small>${esc([shortRange(s), n != null ? (n === 1 ? t('1 night') : t('{n} nights', { n })) : ''].filter(Boolean).join(' · '))}</small>` : ''}</h2>
+    <div class="sec-b">${hotel}
+    ${days.length > 1 ? `<div class="trc-tabs" role="tablist" aria-label="${esc(t('Days in {c}', { c: s.name }))}">${days.map(d => `<button type="button" role="tab" class="trc-tab${d === pick ? ' on' : ''}${has(d) ? ' dot' : ''}" data-trc-tab="${esc(d)}" aria-selected="${d === pick}"><small>${esc(fmt(d, { weekday: 'short' }))}</small><b>${esc(fmt(d, { day: 'numeric' }))}</b></button>`).join('')}</div>` : ''}
+    ${days.map(dayPane).join('')}
+    ${days.length > 1 && open ? `<p class="trc-open">${esc(open === 1 ? t('1 open day in {c}.', { c: s.name }) : t('{n} open days in {c}.', { n: open, c: s.name }))} ${esc(t('Saved places with a day show up here.'))}</p>` : ''}
+    ${near || wx ? `<div class="btns trc-btns">${near ? `<button type="button" class="btn" data-route-stop="${i}" data-tsh-go>${esc(t('Things to do in {c}', { c: s.name }))}</button>` : ''}${wx ? `<button type="button" class="btn" data-trip-wx="${i}">${esc(t('Weather in {c}', { c: s.name }))}</button>` : ''}</div>` : ''}
+    ${next ? `<p class="trc-next"><span class="trr-ic" aria-hidden="true">${ccSvg(trMoveIc(cfg, nx))}</span><span>${esc([t('Next:'), [nd ? trDay(nd) : '', t('on to {c}', { c: next.name }), nx ? nx.name : ''].filter(Boolean).join(' · ')].join(' '))}</span></p>` : ''}
+    </div></section>`;
+}
+// the Hotels tile's sheet: every stop's hotel, booked or not; a row opens that city's sheet
+function tripHotelsHTML(cfg) {
+  const ss = stopsOf(cfg); const per = ss.map((s, i) => trStopHotels(cfg, i)); const booked = per.filter(hs => hs.some(h => h.booked)).length;
+  const missing = ss.filter((s, i) => !per[i].length).map(s => s.name);
+  const b = booked ? t('{n} of {m} booked', { n: booked, m: ss.length }) : per.some(hs => hs.length) ? (per.filter(hs => hs.length).length === 1 ? t('1 hotel') : t('{n} hotels', { n: per.filter(hs => hs.length).length })) : t('No hotels yet');
+  const sm = missing.length ? t('Still to find: {c}', { c: [...new Set(missing)].join(', ') }) : booked === ss.length ? t('Every stop has its hotel') : '';
+  return `<section class="ev-sec" id="sec-hotels" data-sec="hotels" data-tile-b="${esc(b)}" data-tile-s="${esc(sm)}"><h2 class="sec-h">${t('Hotels')}</h2><div class="sec-b"><ul class="tr-hl">${ss.map((s, i) => { const h = per[i][0];
+    return `<li><button type="button" class="tr-hr" data-trip-city="${i}"><span class="trr-n" aria-hidden="true">${i + 1}</span><span class="trh-tx"><span class="trh-n"><b>${esc(h ? h.name : t('No hotel yet'))}</b>${h && h.booked ? `<em class="tr-bk">${t('Booked')}</em>` : h && h.sug ? `<em class="sug-tag">${t('Suggested')}</em>` : ''}</span><small>${esc([s.name, shortRange(s)].filter(Boolean).join(' · '))}</small></span><i class="tl-chev" aria-hidden="true"></i></button></li>`; }).join('')}</ul></div></section>`;
+}
+// Weather on a trip: every city for its own dates (up to two weeks each), one row per stop that opens to its days
+const trWxSum = (w, u) => { if (!w || !w.days || !w.days.length) return ''; const r = (k) => { const v = w.days.map(d => fmtTemp(d[k], u)).filter(x => x != null && !isNaN(x)); if (!v.length) return ''; const a = Math.min(...v), b = Math.max(...v); return a === b ? `${a}°` : `${a}–${b}°`; };
+  const ls = w.days.map(d => w.kind === 'typical' ? (d.wet / (d.of || 1) >= 0.5 ? 'Often wet' : d.wet ? 'Mostly dry' : 'Usually dry') : WMO(d.code)[0]); const c = {}; ls.forEach(l => { c[l] = (c[l] || 0) + 1; });
+  const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return [`${r('hi')} / ${r('lo')}${u}`, top ? t(top) : ''].filter(Boolean).join(' · '); };
+const s0name = (ss, R) => { const i = R.findIndex(Boolean); return i >= 0 && ss[i] ? ss[i].name : ''; };
+function tripWxPaint(cfg, art) {
+  const ws = art.querySelector('[data-slot="weather"][data-trip-wx-slot]'); if (!ws) return; const R = art._twx || []; const ss = stopsOf(cfg); const u = tempUnit();
+  const ok = R.filter(Boolean); if (!ok.length) return;
+  const heads = { forecast: t('Forecast'), recent: t('Recent weather'), past: t('What the weather was'), typical: t('Typical for these dates · {a}–{b} average', { a: ok[0].from, b: ok[0].to }) };
+  const open = new Set([...ws.querySelectorAll('details.twx[open]')].map(d => d.dataset.wxStop));
+  ws._wx = { ...ok[0], days: ok.flatMap(w => w.days) }; ws._cfg = cfg;
+  ws.innerHTML = `<div class="wx-top"><p class="wx-head"><span class="lbl">${esc(heads[ok[0].kind] || '')}</span></p>${tempUnitsHTML(u)}</div>
+    ${ss.map((s, i) => { const w = R[i]; if (!w) return ''; return `<details class="twx" data-wx-stop="${i}"${open.has(String(i)) ? ' open' : ''}><summary><span class="twx-c"><b>${esc(s.name)}</b><small>${esc(shortRange(s))}</small></span><span class="twx-s">${esc(trWxSum(w, u))}</span><i class="sp-tog" aria-hidden="true"></i></summary>${wxDaysHTML(w, u)}</details>`; }).join('')}`;
+  const all = ok.flatMap(w => w.days); const sec0 = ws.closest('.ev-sec'); const hi = all.map(d => fmtTemp(d.hi, u)).filter(x => !isNaN(x));
+  if (sec0 && hi.length) { const a = Math.min(...hi), b = Math.max(...hi); sec0.dataset.tileB = `${a === b ? a : `${a}–${b}`}°${u}`;
+    const top = trWxSum({ ...ok[0], days: all }, u).split(' · ')[1] || ''; sec0.dataset.tileS = [ok.length === 1 ? s0name(ss, R) : t('{n} stops', { n: ok.length }), top.toLowerCase()].filter(Boolean).join(' · '); }
+  art._tiles && art._tiles();
+}
+function tripWxLoad(cfg, art, alive) {
+  const ss = stopsOf(cfg); art._twx = ss.map(() => null); let left = ss.length;
+  ss.forEach((s, i) => { const days = trStopDays(cfg, i); if (s.lat == null || !days.length) { left--; return; }
+    weatherFor({ ...cfg, venue: { ...cfg.venue, lat: s.lat, lon: s.lon }, start: days[0], end: days[days.length - 1] }, 13).then(w => { if (!alive()) return; art._twx[i] = w; tripWxPaint(cfg, art);
+      // packing hints and the folded-sections summary: every city's days
+      art._wx = { ...w, days: art._twx.filter(Boolean).flatMap(x => x.days) }; art._pack && art._pack(); art._cx && art._cx(); })
+      .catch(() => {}).finally(() => { left--; if (!left && alive() && !art._twx.some(Boolean)) { const ws = art.querySelector('[data-trip-wx-slot]'); if (ws) ws.innerHTML = `<p class="muted">${navigator.onLine === false ? `<b>${t('Offline')}</b> · ${t('The forecast needs a connection.')}` : t('Weather is unavailable right now. Try reloading the page.')}</p>`; } }); });
+  const ws = art.querySelector('[data-trip-wx-slot]'); if (ws) ws._paint = () => tripWxPaint(cfg, art);
+}
+// the Event tab of a Trip with a route: the route, then the tiles (the same component as an event page's)
+function tripTabHTML(cfg, air, parts, order) {
+  const ss = stopsOf(cfg);
+  const wx = cfg.venue && cfg.start && cfg.tools.weather ? sec('weather', t('Weather'), `<div data-slot="weather" data-trip-wx-slot><div class="skel" role="status"><span></span><span></span><em>${t('Loading weather…')}</em></div></div>`) : '';
+  const custom = order.filter(id => !parts[id] && !['route', 'access'].includes(id)).map(id => [id, customSecHTML(cfg, id)]);
+  const list = [['weather', wx], ['details', parts.details()], ['hotels', ss.length ? tripHotelsHTML(cfg) : ''], ['about', parts.about()], ['schedule', parts.schedule()], ['rsvp', parts.rsvp()]].concat(custom)
+    .concat(ss.map((s, i) => [`city-${i}`, tripCityHTML(cfg, i)]));
+  // no Fly into tile: the airport belongs on the Travel tab (Dylan 12/26); the route keeps the flights out and home
+  return tripRouteHTML(cfg) + tilesShellHTML(cfg, air, list, { notTiles: ss.map((s, i) => `city-${i}`) });
+}
+function wireTripRoute(cfg, art, opts, alive) {
+  if (!tripRouteOn(cfg)) return;
+  if (cfg.start && cfg.tools.weather) tripWxLoad(cfg, art, alive);
+  const pane = (i) => art.querySelector(`dialog.tsheet .tsh-pane[data-tsh="city-${i}"]`);
+  // a sheet is drawn again when it opens (a place saved with a day since shows on it)
+  const openCity = (i, day) => { const p = pane(i); if (!p) return; p.innerHTML = tripCityHTML(cfg, i, day); tshOpen(art, `city-${i}`); };
+  art._tripCity = openCity;
+  art.addEventListener('click', (e) => {
+    // a city heading / tab button in a sheet goes somewhere else on the page: the sheet closes
+    if (e.target.closest('dialog.tsheet [data-route-stop], dialog.tsheet [data-tab-go]') && !e.target.closest('[data-tsh-go]')) tshClose(art);
+    const c = e.target.closest('[data-trip-city]'); if (c && art.contains(c)) { e.preventDefault(); openCity(+c.dataset.tripCity); return; }
+    const tb = e.target.closest('[data-trc-tab]'); if (tb) { const sh = tb.closest('.tr-city'); const d = tb.dataset.trcTab;
+      sh.querySelectorAll('[data-trc-tab]').forEach(b => { const on = b === tb; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      sh.querySelectorAll('[data-trc-day]').forEach(x => { x.hidden = x.dataset.trcDay !== d; }); return; }
+    const w = e.target.closest('[data-trip-wx]'); if (w) { const i = w.dataset.tripWx; tshOpen(art, 'weather', false); const d = art.querySelector(`dialog.tsheet details.twx[data-wx-stop="${i}"]`);
+      art.querySelectorAll('dialog.tsheet details.twx').forEach(x => { x.open = x === d; }); if (d) setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 30); }
+  });
+}
+// ================= My trip, trimmed (Dylan 12/26, approved mock 3) =================
+// One list of the guest's bookings by type (Stays · Flights & trains · Other bookings), each booking ONCE: a row opens its
+// sheet, which holds the confirmation, Manage booking, Edit and Remove. On a trip with several cities, city tabs on top
+// (no search, filter sheet or category chips). Saved places: one row that opens a sheet with the places that have no day
+// (places with a day are on the Event tab, on their day). Packing and Shopping: two small tiles that open their lists. One
+// action row at the bottom (+ Add a booking, Add to calendar, Google Maps), then a one-line Save for offline. The
+// "Flying into" picker lives on the Travel tab only.
+const MT_GROUPS = [['stay', 'Stays', ['hotel', 'stay']], ['move', 'Flights & trains', ['flight', 'train', 'bus', 'ferry', 'car', 'taxi']], ['other', 'Other bookings', null]];
+// a booking's transport subtype (its Type, else read from its words: "Airport limousine bus" is a bus), '' when it isn't one
+const MT_MOVES = ['flight', 'train', 'bus', 'car', 'taxi', 'ferry'];
+const mtMove = (x) => { if (LODGE.has(x.kind) || x.kind === 'food' || x.kind === 'tour') return ''; const k = tSub(x); return MT_MOVES.includes(k) ? k : ''; };
+const mtGroupOf = (x) => LODGE.has(x.kind) ? 'stay' : mtMove(x) ? 'move' : 'other';
+const mtCity = (cfg) => { const cs = ccCities(cfg); if (!cs.length) return -1; const F = ccTrip(cfg); return F.ci >= 0 && F.ci < cs.length ? F.ci : -1; };
+function mtCitiesHTML(cfg) {
+  const cs = ccCities(cfg); if (!cs.length) return ''; const ci = mtCity(cfg);
+  return `<div class="mt-cities" role="tablist" aria-label="${esc(t('City'))}">${[{ i: -1, l: t('All') }].concat(cs).map(c => `<button type="button" role="tab" class="mt-ct${c.i === ci ? ' on' : ''}" data-mt-city="${c.i}" aria-selected="${c.i === ci}">${esc(c.l)}</button>`).join('')}</div>`;
+}
+function mtRowHTML(cfg, x, i) {
+  const g = mtGroupOf(x); const day = bkDay(x.start), end = bkDay(x.end); const cs = ccCities(cfg); const ci = cs.length ? ccCityOfBooking(cfg, x) : -1;
+  const tm = (x.start || '').length > 10 ? fmtTime(x.start.slice(11, 16)) : '';
+  let sub;
+  if (g === 'stay') { const n = day && end > day ? daysBetween(day, end) : 0; sub = [ci >= 0 && cs[ci] && mtCity(cfg) < 0 ? cs[ci].l : '', day ? (end > day ? dateRange(day, end).replace(/, \d{4}$/, '') : trDay(day)) : '', n ? (n === 1 ? t('1 night') : t('{n} nights', { n })) : ''];
+  } else sub = [day ? trDay(day) : '', tm, x.kind === 'flight' && (x.start || '').length > 10 && flightArrLabel(x) ? flightArrLabel(x) : '', g === 'other' ? t(ITIN_KINDS[x.kind] || '') : ''];
+  const nm = x.kind === 'flight' ? [x.flight ? String(x.flight).toUpperCase() : '', x.name && x.name !== x.flight ? x.name : ''].filter(Boolean).join(' · ') || t('Flight') : x.name || t(ITIN_KINDS[x.kind] || 'Booking');
+  const ic = g === 'stay' ? 'hotels' : mtMove(x) || ccIk(ccCatOfBooking(x), x);
+  const badge = LODGE.has(x.kind) ? hfBadgeHTML(hfOfBk(x), end || day) : '';
+  const upd = x.sh && x.sh.n ? ` <em class="ov-upd">${esc(t('Updated'))}</em>` : '';
+  const act = x.id ? `data-ds="bk:${esc(x.id)}"` : `data-itin-edit="${i}"`;
+  if (g === 'stay' && detVal(x, 'room')) sub.push(detVal(x, 'room'));
+  const off = bkOffTrip(cfg, x) ? `<small class="bk-warn">${esc(t('Not on the trip dates'))}</small>` : '';
+  return `<li><button type="button" class="mt-row" ${act}><span class="mt-ic" aria-hidden="true">${ccSvg(ic)}</span><span class="mt-tx"><b>${esc(nm)}${upd}${badge}</b>${sub.filter(Boolean).length ? `<small>${esc(sub.filter(Boolean).join(' · '))}</small>` : ''}${off}</span><i class="tl-chev" aria-hidden="true"></i></button></li>`;
+}
+// My trip's bookings (#sec-itinerary's body; wireItin draws it again after every change, its form slot stays at its end)
+function bookingsHTML(cfg) {
+  const items = itinLoad(cfg); const ci = mtCity(cfg);
+  const order = items.map((x, i) => [x, i]).filter(([x]) => ci < 0 || ccCityOfBooking(cfg, x) === ci).sort((a, b) => (a[0].start || '9999').localeCompare(b[0].start || '9999') || a[1] - b[1]);
+  const groups = MT_GROUPS.map(([k, l]) => [k, l, order.filter(([x]) => mtGroupOf(x) === k)]).filter(g => g[2].length);
+  const ss = stopsOf(cfg); const stays = groups.find(g => g[0] === 'stay');
+  const covered = stays && ss.length > 1 && ci < 0 ? ss.filter((s, i) => trStopHotels(cfg, i).some(h => h.src === 'booking' || h.src === 'set')).length : 0;
+  const list = groups.map(([k, l, xs]) => `<div class="mt-g" data-mt-g="${k}"><div class="mt-gh"><h3>${esc(t(l))}</h3><small>${esc(k === 'stay' && covered ? t('{n} of {m} stops', { n: covered, m: ss.length }) : String(xs.length))}</small></div><ul class="mt-list">${xs.map(([x, i]) => mtRowHTML(cfg, x, i)).join('')}</ul></div>`).join('');
+  return `${list || `<p class="muted mt-none">${esc(items.length ? t('No bookings in this city yet.') : t('No bookings yet. Add your hotels, flights and trains to keep them with the trip.'))}</p>`}${mtRestHTML(cfg)}<div data-slot="itin-form"></div>${cfg.demoTrip ? '' : fwdSlot(cfg)}`;
+}
+// under the bookings: Saved places (one row), the Packing / Shopping tiles, the one action row (painted by wireMyTrip)
+function mtRestHTML(cfg) {
+  const T = cfg.tools; const spots = T.mytrip && cfg.venue; const tl = []; const out = [];
+  if (spots) out.push(`<button type="button" class="mt-saved" data-mt-open="spots" aria-haspopup="dialog"><span class="mt-ic" aria-hidden="true">${ccSvg('sights')}</span><span class="mt-tx"><b>${t('Saved places')}</b><small data-mt-saved-n></small></span><i class="tl-chev" aria-hidden="true"></i></button>`);
+  if (T.packing) tl.push(`<button type="button" class="tile mt-tile" data-mt-open="packing" aria-haspopup="dialog"><span class="k">${t('Packing')}</span><b data-mt-pack>${t('Packing list')}</b><i class="mt-bar" aria-hidden="true"><b data-mt-pack-bar></b></i></button>`);
+  if (T.shopping) tl.push(`<button type="button" class="tile mt-tile" data-mt-open="shop" aria-haspopup="dialog"><span class="k">${t('Shopping')}</span><b data-mt-shop>${t('Shopping list')}</b><small>${t('Tap to open')}</small></button>`);
+  if (tl.length) out.push(`<div class="mt-tiles${tl.length === 1 ? ' one' : ''}">${tl.join('')}</div>`);
+  out.push(`<div class="btns mt-acts itin-btns"><button type="button" class="btn primary" data-itin-add>+ ${t('Add a booking')}</button><button type="button" class="btn" data-itin-ics>${t('Add to calendar')}</button>${spots ? `<button type="button" class="btn" data-kml>${t('Google Maps')}</button>` : ''}</div>`);
+  return out.join('');
+}
+const mtSpots = (cfg) => { const ci = mtCity(cfg); return spotsByCity(cfg).filter(g => ci < 0 || g.i === ci).flatMap(g => g.spots).filter(x => !x.day); };
+function myTripTabHTML(cfg) {
+  const T = cfg.tools; const out = [];
+  if (T.mytrip) out.push(shFromHTML(cfg));
+  if (T.mytrip) out.push(mtCitiesHTML(cfg));
+  if (T.mytrip) out.push(`<section class="ev-sec mt-sec" id="sec-itinerary" data-sec="itinerary"><h2 class="sec-h vh">${t('Your bookings')}</h2><div class="sec-b">${bookingsHTML(cfg)}</div></section>`);
+  if (T.mytrip) out.push(`<div data-slot="arr-share"></div>`);
+  const spots = T.mytrip && cfg.venue;
+  if (!T.mytrip) out.push(`<div class="mt-rest">${mtRestHTML(cfg).replace(/<div class="btns mt-acts[\s\S]*$/, '')}</div>`); // lists without My trip's bookings
+  // the lists' own sheets (the tiles' sheet component)
+  const panes = [spots ? ['spots', `<section class="ev-sec" id="sec-spots" data-sec="spots"><h2 class="sec-h">${t('Saved places')}</h2><div class="sec-b">${spotsHTML(cfg)}</div></section>`] : null,
+    T.packing ? ['packing', `<section class="ev-sec" id="sec-packing"><details class="pack-wrap" open><summary><h2 class="sec-h">${t('Packing list')}</h2><span class="pack-sum" data-slot="pack-sum"></span></summary><div data-slot="pack-list"></div><div class="pack-add"><input placeholder="${t('Add an item')}" aria-label="${t('Add an item')}" maxlength="80"><button type="button" class="btn" data-pack-add>${t('Add')}</button></div></details>${docsHTML(cfg, ['bring'])}</section>`] : null,
+    T.shopping ? ['shop', shopSecHTML(cfg).replace('<details class="pack-wrap">', '<details class="pack-wrap" open>')] : null].filter(Boolean);
+  if (panes.length) out.push(`<dialog class="tsheet mt-sheet"><div class="tsh-top"><span class="grab" aria-hidden="true"></span><button type="button" class="tsh-x" data-tsh-close aria-label="${t('Close')}">×</button></div><div class="tsh-b">${panes.map(([id, h]) => `<div class="tsh-pane" data-tsh="${id}" hidden>${h}</div>`).join('')}</div></dialog>`);
+  return out.join('');
+}
+function wireMyTrip(cfg, art) {
+  const pnl = art.querySelector('.ev-panel[data-panel="mytrip"]'); if (!pnl) return;
+  const paint = () => {
+    const n = pnl.querySelector('[data-mt-saved-n]'); if (n) { const k = mtSpots(cfg).length; n.textContent = k ? (k === 1 ? t('1 place') : t('{n} places', { n: k })) : t('Tap ☆ on a place in Nearby to keep it here'); }
+    const ps = pnl.querySelector('#sec-packing [data-slot="pack-sum"]'), pb = pnl.querySelector('[data-mt-pack]');
+    if (ps && pb) { const tx = ps.textContent.trim(); pb.textContent = tx || t('Packing list'); const w = ps.querySelector('i > b'); const bar = pnl.querySelector('[data-mt-pack-bar]'); if (bar) bar.style.width = w ? w.style.width : '0%'; }
+    const ss = pnl.querySelector('#sec-shop [data-slot="shop-sum"]'), sb = pnl.querySelector('[data-mt-shop]'); if (ss && sb) sb.textContent = ss.textContent.trim() || t('Shopping list');
+  };
+  art._mtPaint = paint; paint();
+  pnl.querySelectorAll('[data-slot="pack-sum"],[data-slot="shop-sum"]').forEach(el => new MutationObserver(paint).observe(el, { childList: true, subtree: true, characterData: true }));
+  const d = pnl.querySelector('dialog.mt-sheet');
+  if (d) { d.addEventListener('cancel', (e) => { e.preventDefault(); tshClose(art); });
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-tsh-close]')) tshClose(art); }); }
+  pnl.addEventListener('click', (e) => {
+    const o = e.target.closest('[data-mt-open]'); if (o) { tshOpen(art, o.dataset.mtOpen); return; }
+    const c = e.target.closest('[data-mt-city]'); if (c) { const cs = ccCities(cfg); const i = +c.dataset.mtCity; ccSet(cfg, 'trip', { city: i < 0 ? '' : (cs[i] || {}).k || '' });
+      const w = pnl.querySelector('.mt-cities'); if (w) w.outerHTML = mtCitiesHTML(cfg);
+      const b = pnl.querySelector('#sec-itinerary .sec-b'); if (b && !b.querySelector('.itin-sheet, .itin-form')) b.innerHTML = bookingsHTML(cfg);
+      const sp = pnl.querySelector('#sec-spots .sec-b'); if (sp) sp.innerHTML = spotsHTML(cfg); paint(); return; }
+  });
+  if (d) d.addEventListener('click', (e) => { const sm = e.target.closest('.pack-wrap > summary'); if (sm && d.contains(sm)) e.preventDefault(); }); // a list in its sheet stays open
+  if (!window._tshPop) { window._tshPop = true; window.addEventListener('popstate', () => { const dd = document.querySelector('dialog.tsheet[open]'); if (dd && !(history.state && history.state.ept === dd.dataset.open)) tshClose(dd.closest('.ev'), true); }); }
+}
 function renderEvent(cfg, root, opts = {}) {
   if (!opts.repaired && stopsNeedRepair(cfg)) {
     const seq0 = renderSeq + 1; repairStops(cfg).then(ok => { if (ok && renderSeq === seq0 && document.body.contains(root)) { const p = root.querySelector('.ev-panel:not([hidden])'); renderEvent(cfg, root, { ...opts, repaired: true, tab: p ? p.dataset.panel : opts.tab }); } }).catch(() => {});
@@ -2958,7 +3246,7 @@ function renderEvent(cfg, root, opts = {}) {
         ${cfg.cover ? `<img class="ev-cover" src="${esc(cfg.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
         <div class="ev-hero-in">
           ${httpsUrl(cfg.logo) ? `<img class="ev-logo" src="${esc(cfg.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-          <p class="ev-kicker">${esc(t(cfg.type || 'Event'))}${v && v.city ? ` · ${esc(v.city)}` : ''}</p>
+          <p class="ev-kicker">${esc(t(cfg.type || 'Event'))}${tripRouteOn(cfg) && stopsOf(cfg).length > 1 ? ` · ${esc(t('{n} stops', { n: stopsOf(cfg).length }))}` : v && v.city ? ` · ${esc(v.city)}` : ''}</p>
           <h1 class="ev-title">${esc(cfg.title || t('Untitled event'))}</h1>
           ${cfg.tagline ? `<p class="ev-tagline">${esc(cfg.tagline)}</p>` : ''}
         </div>
@@ -2968,7 +3256,7 @@ function renderEvent(cfg, root, opts = {}) {
     </div>
     ${tabs.some(x => x[0] === 'travel') ? panel('travel', travelTabHTML(cfg, air), tabHead('travel')) : ''}
     ${tabs.some(x => x[0] === 'nearby') ? panel('nearby', nearbyTabHTML(cfg), tabHead('nearby')) : ''}
-    ${tabs.some(x => x[0] === 'mytrip') ? panel('mytrip', offlineRowHTML(cfg, opts) + myTripTabHTML(cfg), tabHead('mytrip')) : ''}
+    ${tabs.some(x => x[0] === 'mytrip') ? panel('mytrip', myTripTabHTML(cfg) + offlineRowHTML(cfg, opts), tabHead('mytrip')) : ''}
     <footer class="ev-foot">
       ${opts.preview ? '' : `<p class="lang-row">${langSelectHTML(opts.src || cfg)}</p><a href="#edit=${packEvent(opts.src || cfg)}">${t('Edit a copy of this page')}</a> · <a href="#">${t('Make your own')}</a>`}
       <p data-slot="attrib">${attribHTML(new Set())}</p>
@@ -2985,11 +3273,12 @@ function renderEvent(cfg, root, opts = {}) {
   art._useSrc = (k) => { art._srcs.add(k); const el = art.querySelector('[data-slot="attrib"]'); if (el) el.innerHTML = attribHTML(art._srcs); };
   art.addEventListener('click', (e) => { const b = e.target.closest('[data-gpid]'); if (b && art._openGPlace) art._openGPlace(b.dataset.gpid); });
   art._hsCfg = cfg; art.addEventListener('click', (e) => { if (!e.target.closest('dialog')) hsClick(cfg, art, e); }); // Set as my hotel / Remove on list rows and map pins
-  wireEvent(cfg, art, seq, air, opts); wireMine(cfg, art, opts); wireDetailTaps(cfg, art, opts); wireReadMore(art); wireOffline(cfg, art, opts); if (!opts.preview) wireCollapse(cfg, art); wireTravelHide(cfg, art);
+  wireEvent(cfg, art, seq, air, opts); wireMyTrip(cfg, art); wireMine(cfg, art, opts); wireDetailTaps(cfg, art, opts); wireReadMore(art); wireOffline(cfg, art, opts); if (!opts.preview) wireCollapse(cfg, art); wireTravelHide(cfg, art);
   if (opts.hosted && typeof wireHosted === 'function') wireHosted(cfg, art, opts.hosted, opts);
   else if (demoRsvp(cfg, opts) && typeof wireHosted === 'function') wireHosted(cfg, art, { id: 'demo-' + opts.exampleId, demo: true }, opts); // an example's RSVP form: answers stay on this device
   art.addEventListener('click', (e) => { const b = e.target.closest('[data-route-stop]'); if (!b || !art.querySelector('[data-panel="nearby"]')) return; showTab(art, 'nearby', opts); const ci = cityOfStop(cfg, +b.dataset.routeStop); if (art._nearCity) art._nearCity(ci); else if (art._osmCity) art._osmCity(ci); });
-  if (tilesOn(cfg)) wireTiles(cfg, art, opts);
+  if (tilesOn(cfg) || tripRouteOn(cfg)) wireTiles(cfg, art, opts);
+  wireTripRoute(cfg, art, opts, () => seq === renderSeq && document.body.contains(art));
   if (opts.onpage && typeof onpDecorate === 'function') onpDecorate(cfg, art);
 }
 function wireTravelHide(cfg, art) {
@@ -3168,7 +3457,7 @@ function wireEvent(cfg, art, seq, air, opts) {
   wireTripPlan(cfg, art, air);
   refreshTrip(); applyModes();
 
-  if (cfg.start && (slot('weather') || art._pack)) {
+  if (cfg.start && (slot('weather') || art._pack) && !tripRouteOn(cfg)) { // a trip's weather is every city's (wireTripRoute)
     weatherFor(cfg).then(w => { if (!alive()) return; art._wx = w; const ws = slot('weather'); if (ws) { ws._wx = w; ws._cfg = cfg; ws.innerHTML = weatherHTML(w, cfg); } art._pack && art._pack(); art._cx && art._cx(); })
       .catch(() => { if (alive() && slot('weather')) slot('weather').innerHTML = `<p class="muted">${navigator.onLine === false ? `<b>${t('Offline')}</b> · ${t('The forecast needs a connection.')}` : t('Weather is unavailable right now. Try reloading the page.')}</p>`; });
   }
@@ -3297,6 +3586,7 @@ function wireItin(cfg, art) {
   const fill = () => paintForm();
   art._itinOpen = (x) => { openForm(x, null); const c = body.querySelector('#it-confNo'); if (c) c.focus({ preventScroll: true }); };
   art._itinAdd = () => openChooser();
+  art._itinEdit = (i) => { const x = itinLoad(cfg)[i]; if (!x) return; openForm(x, i); const f = formSlot(); if (f) f.scrollIntoView({ block: 'start' }); };
   art._itinReview = (xs, read) => openReview(xs, read);
   // what a screenshot / PDF says, into the open form: the read booking of the form's type (else the first) fills every
   // field it has; those fields are highlighted, everything stays editable, one Save
@@ -6886,7 +7176,7 @@ function wirePlan(cfg, art, mapCtl) {
   const sec0 = art.querySelector('#sec-plan'); const body = sec0 && sec0.querySelector('.sec-b');
   const pins = () => { if (mapCtl) mapCtl.setSaved(planLoad(cfg).filter(x => x.lat != null && !x.hotel).map(x => ({ lat: x.lat, lon: x.lon, title: x.name, ic: ccIk(ccCatOfPlan(x), x), photo: ((x.photos || []).find(p => p && p.g) || {}).g || photoOf(x), sub: x.day ? t('In your plan: {d}', { d: dayLabel(cfg, x.day) }) : t('Saved for later'), ci: spotCity(cfg, x), onClick: () => openPlan(x) }))); };
   const openPlan = (x) => { if (x.src === 'g' && art._openGPlace) art._openGPlace(x.ref); else if (art._openPlace) art._openPlace(x.ref); };
-  const render = () => { if (body) body.innerHTML = planHTML(cfg); art._renderSchedule && art._renderSchedule(); pins(); const sp = art.querySelector('#sec-spots .sec-b'); if (sp) sp.innerHTML = spotsHTML(cfg); art._hotelUI && art._hotelUI(); dsRefresh(art); };
+  const render = () => { if (body) body.innerHTML = planHTML(cfg); art._renderSchedule && art._renderSchedule(); pins(); const sp = art.querySelector('#sec-spots .sec-b'); if (sp) sp.innerHTML = spotsHTML(cfg); art._mtPaint && art._mtPaint(); art._hotelUI && art._hotelUI(); dsRefresh(art); };
   art._planChanged = render; pins();
   if (LS.get('signedIn') && cfg.tools.mytrip) { syncPull(cfg, art).catch(() => {}); if (!cfg.demoTrip) fwdFill(art, cfg); }
   if (!body) return;
@@ -7497,7 +7787,7 @@ function dsHostHotelHTML(cfg, name, when, back, ev) {
   const geo = LS.get(hgeoKey(name)); const g = geo && !geo.miss ? geo : null; const city = when && stopsOf(cfg).length > 1 && stopFor(cfg, when) ? stopFor(cfg, when).name : '';
   const leg = legOfDay(cfg, when);
   // a guest on the invite link: the organizer's hotel is a suggestion — one tap makes it theirs (a hotel booking)
-  const sug = !!cfg._sug && cfg.tools.mytrip; const ci = sug && when ? stopOfDay(cfg, when) : -1;
+  const sug = !!cfg._sug && cfg.tools.mytrip && !(ev ? hostBookedLine(ev) : hostHotelBooked(cfg, name)); const ci = sug && when ? stopOfDay(cfg, when) : -1;
   const shs = sug ? hotelsNow(cfg, { sug: true }).flat().filter(h => h.src === 'sug' && nameLike(h.name, name)) : []; const sh = shs.find(h => h.from === when) || shs[0] || null;
   const cta = sug ? `<section class="ds-sec ds-cta ds-sug"><p class="muted small">${t('Suggested by the organizer. Choose it to make it your hotel.')}</p>${hsSlotHTML(cfg, { name, addr: g ? g.addr || '' : '', ref: g ? g.ref || '' : '', lat: g ? g.lat : undefined, lon: g ? g.lon : undefined, sug: 1, from: sh ? sh.from : when || '', to: sh ? sh.to : leg && leg.to && leg.to > when ? leg.to : '', ci }, false)}<div class="btns"><button type="button" class="btn sm ghost" data-ds-addbk>+ ${t('Add a booking')}</button></div></section>`
     : cfg.tools.mytrip ? `<section class="ds-sec ds-cta"><p class="muted small">${t('Staying here? Add your booking to keep your room type and confirmation with the trip.')}</p><button type="button" class="btn sm" data-ds-addbk>+ ${t('Add a booking')}</button></section>` : '';
@@ -7607,7 +7897,7 @@ function wireDetailSheet(cfg, art, d) {
       if (!pl) return; b.disabled = true; Promise.resolve(hotelPick(cfg, art, pl)).finally(() => { art._renderSchedule && art._renderSchedule(); dsRefresh(art); }); return; }
     if ('dsBack' in b.dataset) { const s = d._stack || []; if (s.length) openDetail(cfg, art, s[s.length - 1], 'back'); return; }
     if (b.dataset.ds) { openDetail(cfg, art, b.dataset.ds, 'child'); return; }
-    if (b.dataset.dsEdit != null) { dsClose(art); setTimeout(() => { if (art.querySelector('[data-panel="mytrip"]')) showTab(art, 'mytrip'); const s2 = art.querySelector('#sec-itinerary'); const eb = s2 && s2.querySelector(`[data-itin-edit="${b.dataset.dsEdit}"]`); if (eb) { s2.scrollIntoView({ block: 'start' }); eb.click(); } }, 30); return; }
+    if (b.dataset.dsEdit != null) { dsClose(art); setTimeout(() => { if (art.querySelector('[data-panel="mytrip"]')) showTab(art, 'mytrip'); if (art._itinEdit) art._itinEdit(+b.dataset.dsEdit); }, 30); return; }
     if ('dsAddbk' in b.dataset) { dsClose(art); setTimeout(() => { if (art.querySelector('[data-panel="mytrip"]')) showTab(art, 'mytrip'); const a = art.querySelector('[data-itin-add]'); if (a) { a.scrollIntoView({ block: 'center' }); a.click(); } }, 30); return; }
     if (b.dataset.dsNear != null) { dsClose(art); const r = art.querySelector(`[data-route-stop="${b.dataset.dsNear}"]`); if (r) r.click(); else showTab(art, 'nearby'); return; }
     if (b.dataset.dsGp) { const r = b.dataset.dsGp; dsClose(art); if (art._openGPlace) setTimeout(() => art._openGPlace(r), 30); return; }
@@ -7715,7 +8005,7 @@ function hotelCands(cfg) {
     // a free-form stay line where the stop also has a check-in for those nights is the older note of the same stay
     if (free && sch.some(y => y !== x && hotelCiLine(y) && stopOfDay(cfg, y.date) === stopOfDay(cfg, x.date) && spanHit(hostStay(cfg, sch, x), hostStay(cfg, sch, y)))) return;
     const name = free ? freeHotelName(x.title) : x.title.replace(/^\s*check[- ]?in\s*[:\-–—]?\s*(at\s+)?/i, '').trim(); const leg = legOfDay(cfg, x.date); const ci = stopOfDay(cfg, x.date);
-    if (name && !out.some(y => y._ci === ci && y.name.toLowerCase() === name.toLowerCase())) out.push({ src: 'host', name, q: name, addr: '', from: x.date || '', to: free && stayNights(x.title) && x.date ? addDays(x.date, stayNights(x.title)) : leg && leg.to || '', _ci: ci }); });
+    if (name && !out.some(y => y._ci === ci && y.name.toLowerCase() === name.toLowerCase())) out.push({ src: 'host', name, q: name, addr: '', from: x.date || '', to: free && stayNights(x.title) && x.date ? addDays(x.date, stayNights(x.title)) : leg && leg.to || '', _ci: ci, si: (cfg.schedule || []).indexOf(x), booked: hostBookedLine(x) }); });
   return out;
 }
 // per city: a list of { name, addr, lat, lon, src: 'set'|'booking'|'host', ref, id, from, to } by date (lat null while being found).
@@ -7734,7 +8024,8 @@ function hotelsNow(cfg, o = {}) {
     const h = { src: x.pin && x.guess && !x.confNo ? 'set' : 'booking', id: x.id, name: x.name || t('Your hotel'), q, addr: x.address || '', from: bkDay(x.start), to: bkDay(x.end), ref: x.ref || '', stopId: x.stopId || '' };
     return g && g.miss ? null : g ? { ...h, lat: g.lat, lon: g.lon, addr: h.addr || g.addr || '', ref: h.ref || g.ref || '' } : { ...h, lat: null };
   }).filter(Boolean);
-  const host = (cfg._sug && !o.sug ? [] : hotelCands(cfg)).filter(c => !mine.some(x => nameLike(x.name, c.name))).map(c => { if (cfg._sug) c = { ...c, src: 'sug' }; const g = geo(c.q); return g && g.miss ? null : g ? { ...c, lat: g.lat, lon: g.lon, addr: c.addr || g.addr || '', ref: g.ref || '' } : { ...c, lat: null }; }).filter(Boolean);
+  // a hotel the organizer marked booked is the trip's hotel for everyone, not a suggestion
+  const host = hotelCands(cfg).filter(c => !cfg._sug || o.sug || c.booked).filter(c => !mine.some(x => nameLike(x.name, c.name))).map(c => { if (cfg._sug && !c.booked) c = { ...c, src: 'sug' }; const g = geo(c.q); return g && g.miss ? null : g ? { ...c, lat: g.lat, lon: g.lon, addr: c.addr || g.addr || '', ref: g.ref || '' } : { ...c, lat: null }; }).filter(Boolean);
   const out = ss.map(() => []); out.away = [];
   mine.concat(host).forEach(h => { const i = ss.length < 2 ? 0 : homeCity(cfg, h.lat != null ? h : null, { stopId: h.stopId, day: h.from, span: span(h), hotel: true }); (i >= 0 && out[i] ? out[i] : out.away).push(h); });
   // the organizer's hotel for nights the guest picked their own hotel is not theirs any more (it can't be removed by them,
@@ -7821,18 +8112,19 @@ function spotsHTML(cfg) {
   // only what the guest saved (☆): the stay hotels (their bookings, the organizer's check-ins) are already in Your
   // itinerary / Your bookings, so they are not listed again here — nor is a ☆ hotel that is one of them (Dylan 11/24:
   // a second "Hotels 6" group under "Hotels 3"). Save all to Google Maps (KML) still carries every city's hotel.
-  const stays = itinLoad(cfg).filter(x => LODGE.has(x.kind)).map(x => ({ name: x.name || '', ref: x.ref || '' })).concat(cfg._sug ? [] : hotelCands(cfg).map(c => ({ name: c.name || '', ref: '' }))); // a guest's: suggestions are not their stays
+  const stays = itinLoad(cfg).filter(x => LODGE.has(x.kind)).map(x => ({ name: x.name || '', ref: x.ref || '' })).concat(hotelCands(cfg).filter(c => !cfg._sug || c.booked).map(c => ({ name: c.name || '', ref: '' }))); // a guest's: suggestions are not their stays
   const isStay = (x) => stays.some(h => (h.ref && x.ref && h.ref === x.ref) || (h.name && nameLike(h.name, x.name)));
   // the City × Category bar narrows the list: a city's spots only, each under its own category
   // Saved spots never lists the stays, so Hotels (My trip's default chip) can't narrow it: the other chosen categories do
-  const F = ccTrip(cfg); const cityI = (g) => g.i; const spCats = F.cats.filter(k => k !== 'hotels');
+  // My trip's city tab narrows it; a place with a day is on the Event tab (on that day), so only places without one
+  const ci0 = mtCity(cfg);
   const rows = []; let any = false;
-  gs0.forEach(g => { const ci = many ? cityI(g) : 0;
-    g.spots.forEach(x => { const cat = ccCatOfPlan(x); if (cat === 'hotels' && isStay(x)) return; any = true;
-      const it = { city: ci, cat, text: [x.name, x.addr, x.note].join(' '), saved: true, booked: !!x.booked }; if (F.rest(it) && (!spCats.length || spCats.includes(tripCat(cat)))) rows.push({ x, cat, city: g.city }); }); });
+  gs0.forEach(g => {
+    g.spots.forEach(x => { const cat = ccCatOfPlan(x); if (cat === 'hotels' && isStay(x)) return; if (x.day) return; any = true;
+      if (ci0 < 0 || g.i === ci0) rows.push({ x, cat, city: g.city }); }); });
   if (!any) return `<p class="muted">${t('Tap ☆ on a place in Nearby to save it here.')}</p>`;
-  if (!rows.length) return ccNoneHTML();
-  const showCity = many && F.ci < 0;
+  if (!rows.length) return `<p class="muted">${t('Nothing saved in this city yet.')}</p>`;
+  const showCity = many && ci0 < 0;
   const row = (r) => { const x = r.x; const ref = 'pl:' + x.id;
     const meta = [showCity ? r.city : '', x.day ? fmt(x.day, { weekday: 'short', month: 'short', day: 'numeric' }) : '', x.addr && !showCity ? x.addr.split(',')[0] : ''];
     return `<li class="sp-row"><button type="button" class="sp-go" data-ds="${esc(ref)}">${thumbHTML(x, r.cat)}<span class="sp-tx"><b>${esc(x.name)}</b><small>${esc(meta.filter(Boolean).join(' · '))}</small>${x.rating ? `<span class="rt">${gRatingHTML(x)}</span>` : ''}</span></button><a class="sp-map" href="${esc(gmapsLink(x))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('Open {n} in Google Maps', { n: x.name }))}" title="${esc(t('Open in Google Maps'))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>${t('Maps')}</span></a></li>`; };
@@ -8696,7 +8988,7 @@ async function syncPull(cfg, art) {
   const gone = new Set(LS.get(goneKey(cfg)) || []);
   if (added || fw.length || !mine.length || mine.some(r => gone.has(r.id))) syncPush(cfg); // first sync uploads what this device already had; rows merged away here are deleted there
   if (ovNew && art._rerender) setTimeout(() => art._rerender(), 0); // their personal copy changed on another device
-  const slot = art.querySelector('#sec-plan .sec-b');
+  const slot = art.querySelector('#sec-itinerary .sec-b');
   const adds = inbox.map(inbItem).filter(Boolean);
   if (adds.length && slot) { // Inbox: forwarded bookings no trip's dates matched — one tap puts them in this one
     slot.insertAdjacentHTML('afterbegin', `<div class="inbox-note"><b>${esc(adds.length === 1 ? t('1 forwarded booking') : t('{n} forwarded bookings', { n: adds.length }))}</b><ul class="inbox-l">${adds.slice(0, 6).map(x => `<li>${esc([x.name || t(ITIN_KINDS[x.kind] || 'Booking'), inbWhen(x)].filter(Boolean).join(' · '))}</li>`).join('')}</ul><button type="button" class="btn sm" data-inbox-add>${t('Add to this trip')}</button></div>`);
@@ -8812,7 +9104,7 @@ const ovRowTag = (cfg, x) => { const ev = x.ev ? cfg.schedule[x.si] : null; cons
   if ((ev && ev._ov && ev._ov.upd) || (sh && sh.n)) return ` <em class="ov-upd">${esc(t('Updated'))}</em>`;
   if (ev && ev._ov && ev._ov.mine) return ` <em class="yours">${esc(t('Edited'))}</em>`;
   const hn = ev && hotelStayLine(ev) ? (hotelCiLine(ev) ? hostHotelName(ev.title) : freeHotelName(ev.title)) : ''; // an undecided stay ("ryokan, not chosen yet") suggests nothing
-  if (cfg._sug && hn && !x.bk && !bookingForHotel(cfg, hn)) return ` <em class="sug-tag">${esc(t('Suggested'))}</em>`; // the plan's hotel, not the guest's until they choose it
+  if (cfg._sug && hn && !x.bk && !bookingForHotel(cfg, hn) && !hostBookedLine(ev)) return ` <em class="sug-tag">${esc(t('Suggested'))}</em>`; // the plan's hotel, not the guest's until they choose it
   return ONP && ev && !isTrip(cfg) && orgBookingLine(ev) ? ` <em class="yours ov-only">${esc(t('Only you'))}</em>` : ''; };
 
 // ---- Share my trip: a revocable link to the sharer's own bookings and planned places for this page ----

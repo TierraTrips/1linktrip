@@ -1,10 +1,10 @@
-// My trip's City × Category chips: each chip's number is exactly what My trip lists once that chip is tapped (Dylan 11/24:
-// "Under 'My trip' the numbers are off. It shows hotels 9, but then there are 3 in the itinerary"). The organizer's own
-// schedule ("Check in: …" / flight lines, shown on the Event tab) was added on top of the guest's bookings and spots.
-// A hosted trip (Tokyo → Kanazawa → Kyoto) whose schedule has 3 "Check in:" lines + 2 flight lines, and whose My trip has
-// 2 hotel bookings, 1 flight, 3 saved restaurants and 1 ☆ hotel. Checked for every chip: All cities, each city, and with a
-// search. Saved spots lists only what the guest ☆-saved: no second Hotels group of the stays (bookings + organizer check-ins,
-// already in Your itinerary — Dylan saw "Hotels 6" there under "Hotels 3"), nor a ☆ hotel that is one of those stays.
+// My trip's numbers are what it lists (Dylan 11/24: "It shows hotels 9, but then there are 3 in the itinerary": the
+// organizer's own schedule — "Check in: …" / flight lines, shown on the Event tab — was counted on top of the guest's
+// bookings and spots). My trip since 12/26: the guest's bookings grouped by type with a count each, city tabs, one Saved
+// places row (places without a day). A hosted trip (Tokyo → Kanazawa → Kyoto) whose schedule has 3 "Check in:" lines + 2
+// flight lines, and whose My trip has 2 hotel bookings, 1 flight, 3 saved restaurants (2 with a day) and 1 ☆ hotel.
+// Checked for All and each city tab. Saved places lists only what the guest ☆-saved without a day: never the stays
+// (bookings + organizer check-ins), nor a ☆ hotel that is one of those stays.
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/trip-counts.js
 const { chromium } = require(process.env.PW || 'playwright');
@@ -43,49 +43,41 @@ const STAR_BOOKED = { ...food('pl5', 'Hyatt Centric Kanazawa', 36.571, 136.657, 
     await page.addInitScript(([i, p]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('ep:itin:cnt1', JSON.stringify(i)); localStorage.setItem('ep:plan:cnt1', JSON.stringify(p)); sessionStorage.setItem('seeded', '1'); } }, [ITIN, plan]);
     await page.goto(BASE + '?e=count-test-ab12c');
     await page.waitForSelector('[data-tab-go="mytrip"][role="tab"]'); await page.click('[data-tab-go="mytrip"][role="tab"]');
-    await page.waitForSelector('[data-ccb="trip"] .cc-chip'); await page.waitForTimeout(500);
+    await page.waitForSelector('#sec-itinerary'); await page.waitForTimeout(500);
     return { ctx, page, err }; };
     const spots = (page) => page.$$eval('#sec-spots .sp-g', gs => gs.map(g => ({ k: g.dataset.spotG, n: +g.querySelector('.sp-n').textContent, names: [...g.querySelectorAll('li b')].map(b => b.textContent) })));
     let { ctx, page, err } = await load(PLAN);
-    const TRIP = '[data-ccb="trip"]';
-    const chips = () => page.$$eval(`${TRIP} .cc-chip`, cs => Object.fromEntries(cs.map(c => [c.dataset.ddV, +(c.querySelector('small') || { textContent: 0 }).textContent])));
-    const listed = () => page.$$eval('#sec-plan .plan-row', ls => ls.length);
-    const booked = (cat) => page.$$eval(`#sec-itinerary ul.bookings > li[data-cc-cat="${cat}"]:not([hidden])`, ls => ls.length);
+    const groups = () => page.$$eval('#sec-itinerary .mt-g', gs => Object.fromEntries(gs.map(g => [g.dataset.mtG, { n: g.querySelector('.mt-gh small').textContent, rows: g.querySelectorAll('.mt-row').length, names: [...g.querySelectorAll('.mt-row b')].map(b => b.firstChild.textContent.trim()) }])));
     const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(250); };
-    const checkAll = async (label) => {
-      const n = await chips();
-      for (const [cat, c] of Object.entries(n)) {
-        await tap(`${TRIP} [data-dd="cat"] [data-dd-v="${cat}"]`);
-        const l = await listed(); const b = await booked(cat);
-        ok(c === l, `${label}: ${cat} chip says ${c}, itinerary lists ${l}`);
-        if (cat === 'hotels' || cat === 'transport') ok(b <= c, `${label}: ${cat} bookings shown (${b}) within the chip's ${c}`);
-        await tap(`${TRIP} [data-dd="cat"] [data-dd-v="${cat}"]`); // tap again: clear
-      }
-      return n;
-    };
-    const n0 = await checkAll('all cities');
-    ok(n0.hotels === 3 && n0.transport === 1 && n0.restaurants === 3, `all cities: Hotels 3 (2 booked + 1 ☆) · Transport 1 · Restaurants 3, not the organizer's 3 check-in + 2 flight lines on top ${JSON.stringify(n0)}`);
+    let G = await groups();
+    ok(G.stay && G.stay.rows === 2 && G.move && G.move.rows === 1 && G.move.n === '1', `all cities: 2 stays + 1 flight, not the organizer's 3 check-in + 2 flight lines on top ${JSON.stringify(G)}`);
+    ok(/2 of 3 stops/.test(G.stay.n), `Stays: 2 of 3 stops have the guest's hotel (${G.stay.n})`);
+    ok(!Object.values(G).some(g => g.names.some(nm => /Gracery|Tsujita|Soba/.test(nm))), 'saved places are not bookings');
+    const savedN = async () => (await page.textContent('[data-mt-saved-n]')).trim();
+    ok(await savedN() === '2 places', `Saved places row: the 2 without a day (${await savedN()})`);
+    await page.click('[data-mt-open="spots"]'); await page.waitForSelector('#sec-spots');
     let S = await spots(page); let H = S.find(g => g.k === 'hotels');
-    ok(H && H.n === 1 && H.names.join() === 'Hotel Gracery Shinjuku', `Saved spots → Hotels: only the ☆ hotel (1), not the stays ${JSON.stringify(S)}`);
-    ok(!S.some(g => g.names.some(nm => /Metropolitan|Hyatt/.test(nm))), 'Saved spots: no booked or organizer check-in hotel');
-    ok(S.every(g => g.n === g.names.length), `Saved spots: each group's count = its rows ${JSON.stringify(S.map(g => g.k + ':' + g.n))}`);
-    const cities = await page.$$eval(`${TRIP} [data-dd="city"] [data-dd-v]`, bs => bs.map(b => b.dataset.ddV).filter(Boolean));
+    ok(H && H.n === 1 && H.names.join() === 'Hotel Gracery Shinjuku', `Saved places → Hotels: only the ☆ hotel (1), not the stays ${JSON.stringify(S)}`);
+    ok(!S.some(g => g.names.some(nm => /Metropolitan|Hyatt|Tsujita|Kaiten/.test(nm))), 'Saved places: no booked or organizer hotel, nothing with a day');
+    ok(S.every(g => g.n === g.names.length), `Saved places: each group's count = its rows ${JSON.stringify(S.map(g => g.k + ':' + g.n))}`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    const cities = await page.$$eval('[data-mt-city]', bs => bs.map(b => b.dataset.mtCity).filter(v => v !== '-1'));
     ok(cities.length === 3, `three city tabs (${cities})`);
-    for (const c of cities) { await tap(`${TRIP} [data-dd="city"] [data-dd-v="${c}"]`); await checkAll(`city ${c}`); }
-    await tap(`${TRIP} [data-dd="city"] [data-dd-v=""]`);
-    await page.fill(`${TRIP} [data-cct-q]`, 'hyatt'); await page.waitForTimeout(400);
-    const nq = await checkAll('search "hyatt"');
-    ok(nq.hotels === 1 && !nq.restaurants, `search "hyatt": Hotels 1, no Restaurants ${JSON.stringify(nq)}`);
+    const per = [];
+    for (const c of cities) { await tap(`[data-mt-city="${c}"]`); G = await groups(); per.push(Object.values(G).reduce((a, g) => a + g.rows, 0));
+      ok(Object.values(G).every(g => String(g.rows) === g.n || /of \d+ stops/.test(g.n)), `city ${c}: each group's number = its rows ${JSON.stringify(G)}`); }
+    ok(per.join() === '2,1,0', `bookings per city tab: Tokyo 2 (hotel + the flight that lands there), Kanazawa 1, Kyoto 0 (${per})`);
+    await tap('[data-mt-city="-1"]');
     ok(!err.length, `no page errors ${err.join(' | ')}`);
     await ctx.close();
-    // ☆ on a hotel that is already booked: not listed again in Saved spots
+    // ☆ on a hotel that is already booked: not listed again in Saved places
     ({ ctx, page, err } = await load(PLAN.concat([STAR_BOOKED])));
     S = await spots(page); H = S.find(g => g.k === 'hotels');
-    ok(H && H.n === 1 && H.names.join() === 'Hotel Gracery Shinjuku', `☆ on a booked hotel: Saved spots → Hotels still only Gracery ${JSON.stringify(H)}`);
+    ok(H && H.n === 1 && H.names.join() === 'Hotel Gracery Shinjuku', `☆ on a booked hotel: Saved places → Hotels still only Gracery ${JSON.stringify(H)}`);
     await ctx.close();
-    // only stays, nothing ☆: no Saved spots list at all
+    // only stays, nothing ☆: no list at all, just the hint
     ({ ctx, page, err } = await load([]));
-    ok((await spots(page)).length === 0 && /Tap ☆ on a place in Nearby/.test(await page.textContent('#sec-spots')), 'only stays, nothing ☆: Saved spots has no hotel group, just the hint');
+    ok((await spots(page)).length === 0 && /Tap ☆ on a place in Nearby/.test(await page.textContent('#sec-spots')) && /Tap ☆/.test(await page.textContent('[data-mt-saved-n]')), 'only stays, nothing ☆: Saved places has no hotel group, just the hint');
     await ctx.close();
   } finally { await browser.close(); }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nall passed'); process.exit(fails.length ? 1 : 0);

@@ -4,7 +4,7 @@
 // do, Shopping, Hotels); text search is scoped to the chosen city ("ramen" in Kyoto); sub-filters live in a bottom
 // sheet and show as removable pills. Each category has one icon + color: dropdown, list rows and map markers alike;
 // saved spots are their category's marker with a gold star; a small legend only when several categories are on the
-// map. My trip (itinerary, saved spots, bookings) shares one City × Category selection ("Kyoto · Restaurants"); the
+// map. My trip (12/26: one bookings list + Saved places) has city tabs only, sharing the city with Nearby's selection; the
 // Event tab's Itinerary has no bar (city headings instead) and is never filtered. The selection is kept per trip, and ?city=kyoto&cat=restaurants links to it. 390 + 320, ja.
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/city-category.js
@@ -169,36 +169,22 @@ const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
     await page.goto(BASE + '?demo=japan#t=nearby'); await page.waitForSelector('[data-gp-body] .place-row', { timeout: 15000 }); await page.waitForTimeout(500);
     ok(await label(page, 'city') === 'Kyoto' && await label(page, 'cat') === 'Restaurants', `@${w} reopened: still Kyoto · Restaurants`);
     ok((await page.$$eval('[data-gp-body] .place-row b', bs => bs.map(b => b.textContent))).every(x => /@34\.99/.test(x)), `@${w} reopened: Kyoto's places listed`);
-    // ---- My trip: Kyoto · Restaurants ----
-    await page.click('.ev-tabs [data-tab-go="mytrip"]'); await page.waitForSelector(`${TRIP} [data-dd="cat"]`);
-    ok(await label(page, 'city', TRIP) === 'All' && await label(page, 'cat', TRIP) === 'Hotels', `@${w} My trip opens on Hotels (Dylan 11/25: hotels first, by default)`);
-    const allPlan = await page.$$eval('#sec-plan .plan-row', xs => xs.length);
-    await pick(page, 'city', '1', TRIP); await pick(page, 'cat', 'hotels', TRIP); await pick(page, 'cat', 'restaurants', TRIP); // chips are multi-select: Hotels off, Restaurants on
-    const plan = await page.$$eval('#sec-plan .plan-row', xs => xs.map(x => x.querySelector('.plan-name, .plan-t > span:not(.cci)').textContent));
-    ok(plan.join() === 'Nishiki Market', `@${w} Kyoto · Restaurants in Your itinerary: ${plan} (of ${allPlan})`);
-    const spots = await page.$$eval('#sec-spots .sp-h', hs => hs.map(h => h.textContent)); const spotN = await page.$$eval('#sec-spots .spots li', xs => xs.map(x => x.querySelector('b').textContent.trim()));
-    ok(spots.join() === 'Restaurants' && spotN.length === 1 && /Nishiki Market/.test(spotN[0]), `@${w} Saved spots: Kyoto restaurants only → ${spots}: ${spotN}`);
-    ok(await page.$$eval('#sec-itinerary ul.bookings > li', xs => xs.every(x => x.hidden)) && await page.isVisible('#sec-itinerary .cc-none'), `@${w} bookings: none are Kyoto restaurants`);
-    await pick(page, 'cat', 'hotels', TRIP);
-    const bk = await page.$$eval('#sec-itinerary ul.bookings > li:not([hidden]) b', bs => bs.map(b => b.textContent));
-    ok(bk.join() === 'Hotel Granvia Kyoto', `@${w} Kyoto · Hotels → ${bk}`);
-    // Activities is one of the four main chips (always shown, 11/25), so it may read 0 here; the others are listed because they have rows
-    const catCounts = await page.$$eval(`${TRIP} [data-dd="cat"] [data-dd-v]:not([data-dd-v="activities"]) small`, xs => xs.map(x => +x.textContent));
-    await pick(page, 'cat', 'hotels', TRIP); await pick(page, 'cat', 'restaurants', TRIP); ok(await label(page, 'cat', TRIP) === 'All' && (await page.$$eval('#sec-itinerary ul.bookings > li:not([hidden])', xs => xs.length)) > 1, `@${w} tapping the active chips again clears them (All)`);
-    ok(catCounts.length >= 3 && catCounts.every(n => n > 0), `@${w} category list shows Kyoto counts ${catCounts}`);
-    // All cities · Cafés, then Saved only + search (focus kept while typing)
-    await pick(page, 'city', '', TRIP); await pick(page, 'cat', 'cafes', TRIP);
-    let cafes = await page.$$eval('#sec-plan .plan-row .plan-name', bs => bs.map(b => b.textContent));
-    ok(cafes.sort().join() === '% Arabica Kyoto Arashiyama,Blue Bottle Coffee Kiyosumi-Shirakawa', `@${w} All cities · Cafés → ${cafes}`);
-    await page.click(`${TRIP} [data-cc-filters]`); await page.click(`${TRIP} [data-cct-show="saved"]`); await page.click(`${TRIP} [data-cct-group="type"]`); await page.click(`${TRIP} .cc-sheet [data-cc-close].primary`);
-    ok((await page.$$eval(`${TRIP} [data-ccb-pills] .pill span`, ss => ss.map(s => s.textContent))).join() === 'Saved only' && await page.textContent('#sec-plan .sub-h') === 'Cafés', `@${w} Saved only as a pill; grouped by type`);
-    await page.click(`${TRIP} [data-cct-q]`); await page.keyboard.type('arab', { delay: 30 }); await page.waitForTimeout(300);
-    cafes = await page.$$eval('#sec-plan .plan-row .plan-name', bs => bs.map(b => b.textContent));
-    ok(cafes.join() === '% Arabica Kyoto Arashiyama' && await page.evaluate(() => document.activeElement.matches('[data-cct-q]')), `@${w} search “arab” → ${cafes} (focus kept)`);
+    // ---- My trip (12/26): city tabs only, no category chips / search / filters ----
+    await page.click('.ev-tabs [data-tab-go="mytrip"]'); await page.waitForSelector('[data-panel="mytrip"] [data-mt-city]');
+    ok(!(await page.$(`${TRIP}, [data-panel="mytrip"] .cc-chip, [data-panel="mytrip"] [data-cct-q]`)), `@${w} My trip: no category chips, search or filters`);
+    ok((await page.$$eval('[data-mt-city]', bs => bs.map(b => b.textContent))).join() === 'All,Tokyo,Kyoto,Osaka', `@${w} My trip: city tabs (Tokyo once)`);
+    await page.click('[data-mt-city="1"]'); await page.waitForTimeout(250);
+    const bk = await page.$$eval('#sec-itinerary .mt-row b', bs => bs.map(b => b.firstChild.textContent.trim()));
+    ok(bk.includes('Hotel Granvia Kyoto') && !bk.some(x => /Park Hotel|Cross Hotel|Gracery/.test(x)), `@${w} Kyoto tab → Kyoto's bookings ${bk}`);
+    await page.click('[data-mt-open="spots"]'); await page.waitForSelector('#sec-spots');
+    const spotN = await page.$$eval('#sec-spots .spots li', xs => xs.map(x => x.querySelector('b').textContent.trim()));
+    ok(spotN.length >= 1 && spotN.every(x => /Nishiki|Kyoto/.test(x)), `@${w} Saved places: Kyoto's (without a day) → ${spotN}`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/cc-mytrip-${w}.png` });
     ok((await overflow(page, '[data-panel="mytrip"]')).length === 0, `@${w} My trip: no overflow ${await overflow(page, '[data-panel="mytrip"]')}`);
+    await page.click('[data-mt-city="-1"]'); await page.waitForTimeout(200);
     // the Event tab's Itinerary has no City × Category bar and is never filtered by it (Dylan 12324): every city heading
-    await page.click('.ev-tabs [data-tab-go="event"]'); await page.waitForSelector('#sec-schedule .city-g');
+    await page.click('.ev-tabs [data-tab-go="event"]'); await require('./_itin').openItin(page); await page.waitForSelector('#sec-schedule .city-g'); // the trip's Itinerary sheet (12/26)
     ok(!(await page.$(ITIN)), `@${w} Itinerary: no city tabs / category bar`);
     const heads = await page.$$eval('#sec-schedule .city-h b', bs => bs.map(b => b.textContent));
     ok(heads.join() === 'Tokyo,Kyoto,Osaka,Tokyo', `@${w} Itinerary unfiltered, city headings ${heads}`);
@@ -216,7 +202,7 @@ const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
     const lists = reqs.filter(x => /searchNearby/.test(x.url) && (x.b.includedTypes || []).includes('restaurant') && x.b.maxResultCount === 20 && !x.b.rankPreference);
     ok(lists.length && lists.every(x => near(ctr(x).latitude, CITY.kyoto[0], 0.05)), `link: Kyoto restaurants searched, never Tokyo first (${lists.map(x => ctr(x).latitude.toFixed(3))})`);
     await page.click('.ev-tabs [data-tab-go="mytrip"]'); await page.waitForTimeout(200);
-    ok(await label(page, 'city', TRIP) === 'Kyoto' && await label(page, 'cat', TRIP) === 'Restaurants', 'link: My trip on Kyoto · Restaurants');
+    ok(await page.$eval('[data-mt-city="1"]', b => b.getAttribute('aria-selected')) === 'true', 'link: My trip on the Kyoto tab');
     ok(errors.length === 0, `link: no page errors ${errors.join(' ')}`);
     await ctx.close();
   }
@@ -224,10 +210,9 @@ const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
   {
     const { ctx, page, errors } = await mk(browser, 390, 'ja-JP');
     await page.goto(BASE); await page.waitForFunction(() => window.__ep); await page.evaluate(() => localStorage.clear());
-    await page.goto(BASE + '?demo=japan&lang=ja#t=mytrip'); await page.waitForSelector(`${TRIP} [data-dd="cat"]`, { timeout: 15000 }); await page.waitForTimeout(400);
-    const jaChips = await page.$$eval(`${TRIP} [data-dd="cat"] [data-dd-v] span:not(.cci)`, xs => xs.map(x => x.textContent));
-    ok(await label(page, 'city', TRIP) === 'すべて' && jaChips.includes('レストラン') && jaChips.includes('カフェ'), `ja: ${await label(page, 'city', TRIP)} · ${jaChips.join(' ')}`);
-    const ph = await page.getAttribute(`${TRIP} [data-cct-q]`, 'placeholder'); ok(ph === '旅行内を検索', `ja: search placeholder ${ph}`);
+    await page.goto(BASE + '?demo=japan&lang=ja#t=mytrip'); await page.waitForSelector('[data-mt-city]', { timeout: 15000 }); await page.waitForTimeout(400);
+    const jaTabs = await page.$$eval('[data-mt-city]', xs => xs.map(x => x.textContent));
+    ok(jaTabs[0] === 'すべて' && jaTabs.length === 4, `ja: My trip city tabs ${jaTabs.join(' ')}`);
     await page.click('.ev-tabs [data-tab-go="nearby"]'); await page.waitForSelector('[data-gp-body] .place-row', { timeout: 15000 });
     ok(/で検索$/.test(await page.getAttribute('[data-gp-q]', 'placeholder')) && await label(page, 'cat') !== 'Restaurants', `ja: Nearby “${await page.getAttribute('[data-gp-q]', 'placeholder')}” · ${await label(page, 'cat')}`);
     ok(errors.length === 0, `ja: no page errors ${errors.join(' ')}`);

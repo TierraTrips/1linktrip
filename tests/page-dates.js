@@ -41,8 +41,8 @@ const FLIGHTS = [{ id: 'b2', kind: 'flight', name: 'UA 7924 Tokyo HND → New Yo
   // the corrected page keeps the guest's bookings (same key)
   await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), st.saved)); await page.waitForSelector('.stub');
   ok(/Apr 25/.test(await page.textContent('.stub-cell b')), 'guest page of the corrected page: Apr 25');
-  await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('.bookings li', { timeout: 5000 }).catch(() => {});
-  ok((await page.$$('.bookings li')).length === 2, 'guest bookings still there after the fix');
+  await page.click('[data-tab-go="mytrip"]'); await page.waitForSelector('#sec-itinerary .mt-row', { timeout: 5000 }).catch(() => {});
+  ok((await page.$$('#sec-itinerary .mt-row')).length === 2, 'guest bookings still there after the fix');
   // reopening doesn't change it again; the good page is untouched by the builder
   await page.goto(BASE + '#page=pgood'); await page.waitForSelector('[data-save]', { state: 'attached' }); await page.waitForTimeout(400);
   const g = await page.evaluate(() => JSON.parse(localStorage.getItem('ep:pages')).find(x => x.pid === 'pgood').cfg);

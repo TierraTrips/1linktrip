@@ -154,7 +154,7 @@ const guest = (page) => page.evaluate(() => ({
       g = await guest(page);
       ok(g.kayak === 'CZM' && !g.stub, `@${w} a guest's own pick (CZM) beats the organizer's on their device ${JSON.stringify(g)}`);
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(300);
-      ok(await page.$eval('[data-slot="ap-mine"] select', s => s.value).catch(() => null) === 'CZM', `@${w} My trip: Flying into CZM once picked`);
+      ok(!(await page.$('[data-panel="mytrip"] [data-slot="ap-mine"]')), `@${w} My trip: no Flying into even once picked (the Travel tab owns it)`);
       await page.click('[data-tab-go="travel"]');
       ok((await overflow(page)).length === 0, `@${w} Travel with a pick: no overflow`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/fly-travel-pinned-${w}.png`, fullPage: true });

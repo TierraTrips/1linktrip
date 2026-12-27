@@ -33,7 +33,7 @@ const DOC = { start_date: '2027-04-01', end_date: '2027-04-15', schedule: [
   ok(cfg.schedule.find(x => /KIX/.test(x.title)).date === '2027-04-15' && cfg.schedule.find(x => /Suica/.test(x.title)).date === '', 'applied with the fitting dates');
   // the page's own misdated item (stored before this fix) is shown on the fitting day
   cfg.schedule.push({ date: '2026-04-03', time: '', title: 'Ghibli Museum', note: '', kind: 'activity' });
-  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), cfg)); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), cfg)); await page.waitForSelector('#sec-schedule', { state: 'attached' }); // a trip's Itinerary may be its tile's sheet (12/26)
   const days = await page.$$eval('#sec-schedule .day', ds => ds.map(d => [d.querySelector('.day-t').textContent.trim(), [...d.querySelectorAll('.tl b')].map(b => b.textContent.trim())]));
   const flat = days.map(([h, xs]) => `${h} :: ${xs.join(' | ')}`); console.log(flat.join('\n'));
   ok(/^Thu, Apr 1$/.test(days[0][0]) && /LAX → HND/.test(days[0][1][0]), 'outbound flight first, on the first day');
@@ -55,7 +55,7 @@ const DOC = { start_date: '2027-04-01', end_date: '2027-04-15', schedule: [
   // a page whose stored dates don't cover its own route shows the route's span
   const bad = { ...BASECFG, start: '2027-06-02', end: '2027-06-03', schedule: [{ date: '2027-04-02', time: '', title: 'Tsukiji', note: '' }] };
   await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), bad)); await page.waitForSelector('.stub');
-  const stub = await page.textContent('.stub-cell b');
+  const stub = await page.textContent('.stub-cell b, .tr-stub .trs-d');
   ok(/Apr 1/.test(stub) && /15/.test(stub), `header shows the route's span: ${stub}`);
   ok(/Apr 2$/.test(await page.$eval('#sec-schedule .day-t', h => h.textContent)) && await page.$$eval('#sec-schedule .day', ds => ds.length) === 1, 'its one day shows');
   ok(errors.length === 0, `no page errors ${errors.join(' ')}`);

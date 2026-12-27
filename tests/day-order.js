@@ -64,7 +64,7 @@ const closeSheet = async (page) => { await page.click('dialog.ds-sheet [data-ds-
       const { ctx, page } = await setup(browser, w);
 
       // ---- the example Japan trip, as Dylan saw it ----
-      await page.goto(BASE + '?demo=japan'); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(500); await openDays(page);
+      await page.goto(BASE + '?demo=japan'); await require('./_itin').openItin(page); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(500); await openDays(page); // the trip's Itinerary sheet (12/26)
       let d = await dayIdx(page, 'Fri, Apr 2'); let r = await dayRows(page, d);
       ok(r.map(x => x.title).join(' / ') === 'Land at Haneda / Check in · Park Hotel Tokyo Yours' && inOrder(r), `@${w} demo Day 1: Land 3:30 → Check in 6:00, in time order ${JSON.stringify(r.map(x => x.time + ' ' + x.title))}`);
       ok(r.filter(x => /Park Hotel/.test(x.title)).length === 1 && r[1].yours && r[1].mine, `@${w} demo Day 1: Park Hotel Tokyo once, folded into the check-in row and marked Yours`);

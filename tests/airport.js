@@ -68,16 +68,12 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   k = await kayak(); s = await state();
   ok(k.join() === 'CZM' && s.chip.join() === 'CZM', `rental picker → CZM moves Kayak + flights chip (${k}, ${s.chip})`);
 
-  // persists across reload, and shows in My trip
+  // persists across reload; My trip has no Flying into (12/26: the Travel tab owns it)
   await page.reload(); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(500);
   ok((await kayak()).join() === 'CZM', 'pick persists after reload');
-  const mine = await page.$eval('[data-slot="ap-mine"] select', s => s.value).catch(() => null);
-  ok(mine === 'CZM', `My trip shows Flying into CZM (${mine})`);
-
-  // edit in My trip → travel sections follow
-  await page.evaluate(() => { const s = document.querySelector('[data-slot="ap-mine"] select'); s.value = 'CUN'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForTimeout(300);
-  ok((await kayak()).join() === 'CUN', 'changing it in My trip re-points rentals');
+  ok(!(await page.$('[data-panel="mytrip"] [data-slot="ap-mine"], [data-panel="mytrip"] .ap-mine')), 'My trip has no Flying into');
+  await page.selectOption('[data-slot="rental"] [data-ap-sel]', 'CUN'); await page.waitForTimeout(300);
+  ok((await kayak()).join() === 'CUN', 'the rental picker re-points rentals');
 
   // Add to my trip from the rental section → prefilled card in My trip; save; edit; delete
   await page.click('[data-slot="rental"] [data-addtrip]'); await page.waitForTimeout(400);
@@ -85,11 +81,14 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   ok(form.tab && form.kind === 'car' && /CUN/.test(form.name) && /Canc/.test(form.address) && /^\d{4}-\d\d-\d\d$/.test(form.start) && /^\d{4}-\d\d-\d\d$/.test(form.end), `prefilled rental card ${JSON.stringify(form)}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mytrip-add-card.png` });
   await page.fill('#it-confNo', 'ABC123'); await page.click('[data-itin-save]'); await page.waitForTimeout(300);
-  const saved = await page.$$eval('#sec-itinerary .bookings li', ls => ls.map(l => l.textContent));
-  ok(saved.length === 1 && /ABC123/.test(saved[0]), `saved booking: ${saved}`);
+  // My trip lists it once; its confirmation is on its sheet (12/26), Edit there, then delete
+  const saved = await page.$$eval('#sec-itinerary .mt-row', ls => ls.map(l => l.textContent));
+  ok(saved.length === 1 && /CUN/.test(saved[0]), `saved booking: ${saved}`);
   if (SHOTS) await page.locator('#sec-itinerary').screenshot({ path: `${SHOTS}/mytrip-saved.png` });
-  await page.click('[data-itin-edit="0"]'); await page.click('[data-itin-del="0"]'); await page.waitForTimeout(300);
-  ok((await page.$$('#sec-itinerary .bookings li')).length === 0, 'edit → remove deletes it');
+  await page.click('#sec-itinerary .mt-row'); await page.waitForSelector('dialog.ds-sheet[open]');
+  ok(/ABC123/.test(await page.textContent('dialog.ds-sheet[open]')), 'its sheet has the confirmation');
+  await page.click('dialog.ds-sheet[open] [data-ds-edit]'); await page.waitForSelector('[data-itin-del="0"]'); await page.click('[data-itin-del="0"]'); await page.waitForTimeout(300);
+  ok((await page.$$('#sec-itinerary .mt-row')).length === 0, 'edit then delete removes it');
 
   // a flight added from the flights list sets the pick
   // CUN is settled, so Flights is folded to it: Change opens the other airports (cb70fdc)

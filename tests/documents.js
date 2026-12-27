@@ -265,7 +265,7 @@ function fakeSupabase(user) {
     await ctx.close();
     for (const w of [390, 320]) {
       const { ctx, page } = await mk(w);
-      await page.goto(BASE + '#e=' + packed); await page.waitForSelector('#sec-schedule .route-docs'); await page.waitForTimeout(500);
+      await page.goto(BASE + '#e=' + packed); await require('./_itin').openItin(page); await page.waitForSelector('#sec-schedule .route-docs'); /* a trip's Itinerary is its tile's sheet (12/26) */ await page.waitForTimeout(500);
       const d = await page.$eval('#sec-schedule .route-docs li:last-child', li => ({ name: li.querySelector('b').textContent, view: li.querySelectorAll('.doc-a a')[0].textContent, vh: li.querySelectorAll('.doc-a a')[0].href, dl: li.querySelectorAll('.doc-a a')[1].textContent, dh: li.querySelectorAll('.doc-a a')[1].href, tgt: li.querySelector('.doc-main').target }));
       ok(d.name === 'Japan itinerary.pdf' && d.view === 'View' && d.dl === 'Download' && d.tgt === '_blank' && /\?download=Japan%20itinerary\.pdf$/.test(d.dh) && d.vh.startsWith(SBURL), `@${w} route document ${JSON.stringify(d)}`);
       const cs = cfgAfter.custom.find(x => x.title === 'Emergency contacts' && cfgAfter.files.some(f => f.sec === 'c-' + x.id));
@@ -273,7 +273,7 @@ function fakeSupabase(user) {
       const of = await overflow(page); ok(of.length === 0, `@${w} guest page: no overflow ${of.join(' ')}`);
       if (SHOTS) { await page.locator('#sec-schedule').scrollIntoViewIfNeeded(); await page.locator('#sec-schedule').screenshot({ path: `${SHOTS}/doc-guest-route-${w}.png` }); }
       if (w === 320) { // guest language: labels translated, file name as written
-        await page.goto(BASE + '?lang=es#e=' + packed); await page.waitForSelector('#sec-schedule .route-docs'); await page.waitForTimeout(300);
+        await page.goto(BASE + '?lang=es#e=' + packed); await require('./_itin').openItin(page); await page.waitForSelector('#sec-schedule .route-docs'); await page.waitForTimeout(300);
         const es = await page.$$eval('#sec-schedule .route-docs .doc-a a', as => as.map(a => a.textContent).join('|'));
         ok(/^(Ver\|Descargar\|?)+$/.test(es), `es labels ${es}`);
       }

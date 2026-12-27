@@ -34,10 +34,10 @@ const STANDALONE = () => { // the installed app: display-mode standalone, naviga
   ok(/My pages/.test(await p.textContent('.pf-back')), 'owner page: labelled My pages');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/backnav-owner-390.png` });
   // tucks away scrolling down with the corner controls, back on scrolling up
-  await p.waitForFunction(() => document.documentElement.scrollHeight > 2500); await p.waitForTimeout(300);
-  await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(120); await p.evaluate(() => window.scrollTo(0, 1400)); await p.waitForTimeout(400);
+  await p.waitForFunction(() => document.documentElement.scrollHeight > 1700); await p.waitForTimeout(300); // a trip page is its route now (12/26): shorter
+  await p.evaluate(() => window.scrollTo(0, 400)); await p.waitForTimeout(120); await p.evaluate(() => window.scrollTo(0, 800)); await p.waitForTimeout(400);
   ok(!(await vis(p, '.pf-back')), 'owner page: scrolled down, it tucks away with the corner controls');
-  await p.evaluate(() => window.scrollTo(0, 1000)); await p.waitForTimeout(400);
+  await p.evaluate(() => window.scrollTo(0, 500)); await p.waitForTimeout(400);
   ok(await vis(p, '.pf-back'), 'owner page: scrolling up brings it back');
   // Settings (full screen on phones): Done is the way back; the exit stays reachable
   await p.click('.b-top [data-act="settings"]'); await p.waitForTimeout(300);
