@@ -1,5 +1,5 @@
 {
- "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap).",
+ "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap). Dec 26 2026: celebration, gameday, music, race replaced (Dylan picks).",
  "photos": {
   "wedding": {
    "commons": "https://commons.wikimedia.org/wiki/File:Aisle_for_a_Wedding_%28Unsplash%29.jpg",
@@ -9,11 +9,11 @@
    "credit": "https://unsplash.com/photos/fJzmPe-a0eU Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "race": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Brussels_marathon_runners_%28Unsplash%29.jpg",
-   "file": "File:Brussels marathon runners (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Relay_runner_(Unsplash).jpg",
+   "file": "File:Relay runner (Unsplash).jpg",
    "license": "CC0",
-   "author": "Martins Zemlickis mzemlickis",
-   "credit": "https://unsplash.com/photos/NPFu4GfFZ7E Image at the Wayback Machine Gallery at the Wayback Machine"
+   "author": "Braden Collum bradencollum",
+   "credit": "https://unsplash.com/photos/9HI8UJMSdZA Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "conference": {
    "commons": "https://commons.wikimedia.org/wiki/File:Ohio_University_Lecture_Hall.jpg",
@@ -39,11 +39,11 @@
    "use": "No longer on the type picker since Dylan 12/22 (kept for reference)."
   },
   "gameday": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Pontiac%2C_United_States_%28Unsplash%29.jpg",
-   "file": "File:Pontiac, United States (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:MLB_baseball_Chicago_(Unsplash).jpg",
+   "file": "File:MLB baseball Chicago (Unsplash).jpg",
    "license": "CC0",
-   "author": "Aaron Burden aaronburden",
-   "credit": "https://unsplash.com/photos/Xy-F5GptgR8 Image at the Wayback Machine Gallery at the Wayback Machine"
+   "author": "Matt Alaniz mattalaniz",
+   "credit": "https://unsplash.com/photos/foHClEBEATI archive copy at the Wayback Machine"
   },
   "performance": {
    "commons": "https://commons.wikimedia.org/wiki/File:Curtain-939464.jpg",
@@ -76,20 +76,18 @@
    "use": "Something else tile, and the setup hero before a pick (Dylan 12/22)."
   },
   "music": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Smoke_and_light_beams_(Unsplash).jpg",
-   "file": "File:Smoke and light beams (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Houston_audience_lifting_up_hands_(Unsplash).jpg",
+   "file": "File:Houston audience lifting up hands (Unsplash).jpg",
    "license": "CC0",
-   "author": "Daniel Robert danielrobertdinu",
-   "credit": "http://unsplash.com/photos/MRxD-J9-4ps",
-   "use": "Concert / Festival tile (Dylan 12/22): 1600x1066 hero + 144x144 pill. Crowd silhouettes from behind, no faces, no readable logos or text."
+   "author": "Chad Kirchoff cakirchoff",
+   "credit": "https://unsplash.com/photos/ivqGyYLtBI8 Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "celebration": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Ian_Schneider_2016_(Unsplash).jpg",
-   "file": "File:Ian Schneider 2016 (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Orange_sunset_celebration_(Unsplash).jpg",
+   "file": "File:Orange sunset celebration (Unsplash).jpg",
    "license": "CC0",
-   "author": "Ian Schneider goian",
-   "credit": "http://unsplash.com/photos/PAykYb-8Er8",
-   "use": "Celebration tile (Dylan 12/22): 1600x1066 hero + 144x144 pill. Two hands with sparklers at dusk, no faces, no logos."
+   "author": "Levi Guzman homeschool",
+   "credit": "https://unsplash.com/photos/zdSoe8za6Hs Image at the Wayback Machine Gallery at the Wayback Machine"
   }
  }
 }
