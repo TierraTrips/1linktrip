@@ -1820,9 +1820,7 @@ function wireHmStrip() {
   window.addEventListener('resize', debounce(() => { if (document.body.contains(ul)) paint(); }, 120));
   paint();
 }
-// one fixed hero photo: picking a type only highlights its icon tile (Dylan 12/26: the type art is icons now, not photos)
-const HERO_PHOTO = 'img/types/trip.webp';
-const hmPhoto = () => HERO_PHOTO;
+const hmPhoto = (type) => type ? suPhoto(type) : 'img/types/trip.webp';
 // the dark top while the home is on screen (Safari's top edge and the status bar tint to the photo), the usual paper elsewhere
 function homeChrome() {
   const on = !!document.querySelector('#app > .land.home'); const tc = document.querySelector('meta[name=theme-color]');
@@ -4236,13 +4234,16 @@ function suHeroHTML(prog, top, h) {
 }
 // every hero photo sits in the stack from the start (the current one shown), so a pick swaps instantly
 function suHeroImgs() {
-  return `<img class="on" src="${HERO_PHOTO}" data-src="${HERO_PHOTO}" alt="" decoding="async" fetchpriority="high">`; // fixed (see hmPhoto)
+  const cur = suPhoto(SU.pick); const seen = new Set();
+  return ['', ...SETUP_TYPES.map(x => x[0])].map(ty => suPhoto(ty)).filter(src => !seen.has(src) && seen.add(src))
+    .map(src => `<img class="${src === cur ? 'on' : ''}" src="${src}" data-src="${src}" alt="" decoding="async" fetchpriority="${src === cur ? 'high' : 'low'}">`).join('');
 }
 // a new pick: the caption, kit and photo change at once
 function suHero() {
   const hero = $('[data-su-hero]'); if (!hero) return;
-  const type = SU.pick;
+  const type = SU.pick; const src = suPhoto(type);
   $('[data-su-cap]', hero).innerHTML = suHeroCap(type); $('[data-su-kit]', hero).innerHTML = suKitHTML(type);
+  $$('.su-hero-ph img', hero).forEach(img => img.classList.toggle('on', img.dataset.src === src));
 }
 function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
