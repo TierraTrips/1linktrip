@@ -16,11 +16,11 @@
    "credit": "https://unsplash.com/photos/9HI8UJMSdZA Image at the Wayback Machine Gallery at the Wayback Machine"
   },
   "conference": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Ohio_University_Lecture_Hall.jpg",
-   "file": "File:Ohio University Lecture Hall.jpg",
-   "license": "CC0",
-   "author": "Garden Sprite",
-   "credit": "Own work"
+   "commons": "https://commons.wikimedia.org/wiki/File:Vice_President_Pence_at_the_2019_International_Astronautical_Congress_Opening_Ceremony_(48943045288).jpg",
+   "file": "File:Vice President Pence at the 2019 International Astronautical Congress Opening Ceremony (48943045288).jpg",
+   "license": "Public domain (US government work)",
+   "author": "The White House",
+   "use": "Conference: header photo on the home and setup hero (Dylan 12/27, C1)."
   },
   "concert": {
    "commons": "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg",
@@ -39,11 +39,11 @@
    "use": "No longer on the type picker since Dylan 12/22 (kept for reference)."
   },
   "gameday": {
-   "commons": "https://commons.wikimedia.org/wiki/File:MLB_baseball_Chicago_(Unsplash).jpg",
-   "file": "File:MLB baseball Chicago (Unsplash).jpg",
+   "commons": "https://commons.wikimedia.org/wiki/File:Well_lit_soccer_stadium_(Unsplash).jpg",
+   "file": "File:Well lit soccer stadium (Unsplash).jpg",
    "license": "CC0",
-   "author": "Matt Alaniz mattalaniz",
-   "credit": "https://unsplash.com/photos/foHClEBEATI archive copy at the Wayback Machine"
+   "author": "Mario Klassen marioklassen",
+   "use": "Sports: header photo on the home and setup hero (Dylan 12/27, S1)."
   },
   "performance": {
    "commons": "https://commons.wikimedia.org/wiki/File:Curtain-939464.jpg",
