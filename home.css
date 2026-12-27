@@ -44,7 +44,7 @@ html.on-home, body.on-home { background: var(--fog); }
 .hm-types { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; }
 .hm-chip { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; height: 140px; padding: 10px 6px; border-radius: 18px;
   border: 1.5px solid var(--rule); background: #fff; font: 650 14px/1.15 var(--sans); color: var(--forest); text-align: center; cursor: pointer; min-width: 0; }
-.hm-chip > span { overflow-wrap: anywhere; hyphens: auto; }
+.hm-chip > span { overflow-wrap: break-word; hyphens: manual; } /* break between words only: no "Festi-val" (Dylan 12/27) */
 .hm-chip:hover { border-color: var(--forest); }
 .hm-chip img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; }
 .hm-chip.on { background: var(--forest); border-color: var(--forest); color: #fff; } .hm-chip.on img { box-shadow: 0 0 0 2.5px #fff; }
