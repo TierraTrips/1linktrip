@@ -19,10 +19,10 @@ const CARS_TOWN = ['Hertz Baixa', 'Avis Marquês', 'Guerin Rent a Car', 'Bolt Dr
   const venue = { name: 'Praça do Comércio', address: 'Lisbon', lat: 38.7075, lon: -9.1364, city: 'Lisbon', country: 'Portugal', cc: 'pt' };
   const cfg = { v: 2, type: 'Party', title: 'Lisbon weekend', start: '2027-05-14T19:00', end: '2027-05-16', tz: 'Europe/Lisbon', venue, tools: { travel: true, stay: true, tours: true, nearby: false, weather: false, mytrip: false, packing: false } };
   for (const [w, lang] of [[390, ''], [320, 'es']]) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); await require('./_travel-open')(ctx); // Travel v2 (12/26): rental counters sit in the Drive leg's More
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
     await page.route('https://places.googleapis.com/**', (r) => {
-      const b = JSON.parse(r.request().postData() || '{}'); const c = b.locationRestriction.circle.center; const ty = (b.includedTypes || [])[0];
+      const b = JSON.parse(r.request().postData() || '{}'); const rc = b.locationRestriction && b.locationRestriction.rectangle; const c = rc ? { latitude: (rc.low.latitude + rc.high.latitude) / 2, longitude: (rc.low.longitude + rc.high.longitude) / 2 } : b.locationRestriction.circle.center; const ty = b.includedType || (b.includedTypes || [])[0]; // the stay search asks searchText with a rectangle
       const mk = (names, extra = () => ({})) => ({ places: names.map((n, i) => ({ id: `${ty}-${c.latitude.toFixed(2)}-${i}`, displayName: { text: n }, location: { latitude: c.latitude + (i + 1) * 0.002, longitude: c.longitude + (i % 3) * 0.001 }, types: [ty], ...extra(i) })) });
       let body = { places: [] };
       if (ty === 'car_rental') body = mk(c.latitude > 38.75 ? CARS_AIR : CARS_TOWN, (i) => ({ rating: [4.6, 3.9, 4.2, 3.1, 2.8, 4.8, 4.0, 3.5][i % 8], userRatingCount: 50 + i, currentOpeningHours: { openNow: i % 2 === 0 } }));
@@ -60,16 +60,16 @@ const CARS_TOWN = ['Hertz Baixa', 'Avis Marquês', 'Guerin Rent a Car', 'Bolt Dr
     const link = await page.$eval('[data-lf-box="cars"] .cars li b a', a => a.href); ok(/^https:/.test(link), `@${w} counter links out (${link})`);
     if (SHOTS) await page.locator('[data-slot="rental"]').screenshot({ path: `${SHOTS}/rental-${w}.png` });
     ok((await overflow(page, '[data-slot="rental"]')).length === 0, `@${w} rental: no overflow`);
-    // hotels
-    await page.waitForSelector('[data-lf-box="hotels"] [data-lf-q]');
-    const hn = () => page.$$eval('[data-lf-box="hotels"] li:not(.more):not(.more-li) b', bs => bs.map(b => b.textContent));
-    ok((await hn()).length === 3 && !!(await page.$('[data-lf-box="hotels"] [data-more]')), `@${w} hotels: 3 then Show more`);
-    await page.fill('[data-lf-box="hotels"] [data-lf-q]', 'pestana'); ok((await hn()).join() === 'Pestana Palace', `@${w} hotel search → ${await hn()}`);
-    await page.fill('[data-lf-box="hotels"] [data-lf-q]', ''); await openF(page, '[data-lf-box="hotels"]'); await page.click('[data-lf-box="hotels"] [data-lf-chip="walk"]');
-    const walk = await hn(); ok(walk.length > 0 && walk.length < 12, `@${w} Walking distance → ${walk.length} hotels`);
-    await page.selectOption('[data-lf-box="hotels"] [data-lf-sort]', 'rating'); await doneF(page, '[data-lf-box="hotels"]');
-    const rated = await page.$$eval('[data-lf-box="hotels"] li span', ss => ss.map(s => (s.textContent.match(/★ ([\d.]+)/) || [])[1]).filter(Boolean).map(Number));
+    // hotels: since Travel v2 (12/26) the stay search (step 2: Need a place to stay? -> Yes -> Browse); tests/stay-search.js has the rest
+    await page.click('[data-tv-mode="fly"]'); await page.click('[data-tv-done]'); await page.click('[data-tv-stay="yes"]'); await page.click('[data-ss-open]');
+    const ss = 'dialog[data-ss]'; await page.waitForSelector(`${ss}[open] .ss-c`);
+    const hn = () => page.$$eval(`${ss} [data-ss-list] .ss-c .ss-nm`, bs => bs.map(b => b.textContent));
+    await page.fill(`${ss} [data-ss-q]`, 'pestana'); ok((await hn()).join() === 'Pestana Palace', `@${w} hotel search -> ${await hn()}`);
+    ok(await page.evaluate((d) => document.activeElement.matches(`${d} [data-ss-q]`), ss), `@${w} hotel search keeps focus`);
+    await page.fill(`${ss} [data-ss-q]`, ''); await page.click(`${ss} [data-ss-sh="sort"]`); await page.click(`${ss} [data-ss-sheet] [data-ss-f="sort:rating"]`); await page.click(`${ss} [data-ss-sheet] .cc-foot [data-cc-close]`);
+    const rated = await page.$$eval(`${ss} [data-ss-list] .ss-c[data-r]`, cs => cs.map(c => +c.dataset.r));
     ok(rated.length && rated.every((x, i) => i === 0 || rated[i - 1] >= x), `@${w} hotels by rating ${rated.join(',')}`);
+    await page.click(`${ss} [data-ss-close]`);
     // sights (Nearby off; tours on → shown on Travel? they live where the page puts them)
     await page.click('.ev-tabs [data-tab-go="nearby"]'); await page.waitForTimeout(300);
     const sights = await page.$('[data-lf-box="sights"] [data-lf-q]');
@@ -77,7 +77,6 @@ const CARS_TOWN = ['Hertz Baixa', 'Avis Marquês', 'Guerin Rent a Car', 'Bolt Dr
     if (sights) { await page.fill('[data-lf-box="sights"] [data-lf-q]', 'museum'); const sn = await page.$$eval('[data-lf-box="sights"] li b', bs => bs.map(b => b.textContent)); ok(sn.join() === 'Gulbenkian Museum,Tile Museum', `@${w} sights search → ${sn.join(', ')}`); }
     if (SHOTS) await page.locator('[data-slot="sights"]').screenshot({ path: `${SHOTS}/sights-${w}.png` });
     await page.click('.ev-tabs [data-tab-go="travel"]'); await page.waitForTimeout(200);
-    if (SHOTS) await page.locator('[data-slot="hotels"]').screenshot({ path: `${SHOTS}/hotels-${w}.png` });
     ok((await overflow(page, '.ev')).length === 0, `@${w} page: no overflow ${(await overflow(page, '.ev')).join(' ')}`);
     ok(errors.length === 0, `@${w} no page errors ${errors.join(' ')}`);
     await ctx.close();
