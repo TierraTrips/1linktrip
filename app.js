@@ -2882,8 +2882,9 @@ const ssSort = (xs, s) => s === 'rating' ? xs.slice().sort((a, b) => (b.rating |
   : s === 'name' ? xs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), LANG, { sensitivity: 'base', numeric: true })) : xs.slice().sort((a, b) => a.d - b.d);
 const SS_SORTS = [['dist', 'Distance'], ['rating', 'Rating'], ['price', 'Price level'], ['name', 'Name']];
 const ssDists = (r) => [500, 1000, 1500, 3000, 5000].filter(x => x < r);
-const ssPhoto = (h) => { const src = gThumbURL(photoOf(h)) || h.img || '';
-  return `<span class="ss-ph${src ? ' has' : ''}" aria-hidden="true">${tvIc('bed')}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()">` : ''}</span>`; };
+// the place's own photo: Google's (its key is locked to this site, so the request keeps the page as referrer) or one the map names
+const ssPhoto = (h) => { const gs = gThumbURL(photoOf(h)); const src = gs || h.img || '';
+  return `<span class="ss-ph${src ? ' has' : ''}" aria-hidden="true">${tvIc('bed')}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async"${gs ? '' : ' referrerpolicy="no-referrer"'} onerror="this.parentNode.classList.remove('has');this.remove()">` : ''}</span>`; };
 function ssCardHTML(cfg, tg, h, i) {
   const tr = tripDates(cfg); const cc = tg.cc;
   const meta = [h.sub ? `${t(STAY_ONE[h.kind] || 'Hotel')} · ${t(h.sub)}` : t(STAY_ONE[h.kind] || 'Hotel'), h.stars ? `${h.stars}★` : '', h.rating ? `<span class="ss-rt">★ ${esc(nfix(h.rating, 1))}</span>` : '', h.price ? esc(h.price) : ''].filter(Boolean);
