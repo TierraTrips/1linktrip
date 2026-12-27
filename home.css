@@ -182,6 +182,26 @@ html.on-home, body.on-home { background: var(--fog); }
 @media (max-width: 359px) { .hm-nav:has(.hm-acct-b) > .brand .wm { display: none; } .hm-paste { padding: 6px; } .hm-in { gap: 6px; padding-left: 12px; } .hm-in input { font-size: 14.5px; } .hm-chip { height: 108px; font-size: 12.5px; gap: 5px; padding: 8px 4px; } .hm-chip img { width: 58px; height: 58px; } .hm-top h1 { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) { .hm-tg, .hm-tg::after, .hm-dots button::before { transition: none; } }
 
+/* Photo header back, shorter (Dylan 12/27): the type photo behind the logo bar and headline, the icon cards stay */
+html.on-home, body.on-home { background: #16323B; }
+.hm-hero { position: relative; height: calc(260px + env(safe-area-inset-top)); color: #fff; isolation: isolate; background: #16323B; }
+.hm-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; z-index: -2; }
+.hm-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8,30,33,.55) 0%, rgba(8,30,33,.1) 35%, rgba(8,30,33,.18) 60%, rgba(8,30,33,.66) 100%); }
+.hm-hero .hm-nav > .brand { background: rgba(255,255,255,.94); padding: 9px 14px 9px 11px; border-radius: 14px; box-shadow: 0 6px 20px -6px rgba(8,30,33,.45); }
+.hm-hero .hm-pill { color: #fff; border-color: transparent; background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hm-hero .hm-pill:hover { background: rgba(10,32,36,.6); }
+.hm-hero .hm-ib { color: #fff; border-color: rgba(255,255,255,.35); background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hm-hero h1 { position: absolute; left: 0; right: 0; bottom: 66px; margin: 0; color: #fff; font-size: 52px; text-shadow: 0 2px 18px rgba(0,0,0,.3); }
+.hm-hero + .hm-main .hm-start { margin-top: -44px; }
+@media (max-width: 720px) {
+  .hm-hero { height: calc(200px + env(safe-area-inset-top)); }
+  .hm-hero .hm-nav > .brand { padding: 8px 12px 8px 9px; border-radius: 12px; }
+  .hm-hero h1 { font-size: 32px; bottom: 58px; }
+  .hm-hero + .hm-main .hm-start { margin-top: -40px; }
+}
+@media (max-width: 359px) { .hm-hero h1 { font-size: 28px; } }
+
 /* The installed app's status bar is translucent (set for the old home photo; the setup hero still runs under it): every other screen keeps its content below it.
    Only in the installed app (display-mode: standalone); browser tabs are unchanged. */
 @media (display-mode: standalone) {

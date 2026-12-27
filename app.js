@@ -1824,11 +1824,12 @@ function wireHmStrip() {
   paint();
 }
 // the home's type cards: Dylan's icon at 288px (the 144px -t pill icon is soft at card size on 2x/3x screens)
+const hmPhoto = (type) => type ? suPhoto(type) : 'img/types/trip.webp';
 const hmIcon = (type) => `img/types/${SU_PHOTO[type] || 'party'}-m.webp`;
 // no header photo on the home (Dylan 12/27, option 4): Safari's top edge and the status bar tint to the plain page paper everywhere
 function homeChrome() {
   const on = !!document.querySelector('#app > .land.home'); const tc = document.querySelector('meta[name=theme-color]');
-  if (tc) tc.content = '#EDF4F1';
+  if (tc) tc.content = on ? '#16323B' : '#EDF4F1';
   document.documentElement.classList.toggle('on-home', on); document.body.classList.toggle('on-home', on);
 }
 new MutationObserver(homeChrome).observe(document.getElementById('app'), { childList: true });
@@ -1855,7 +1856,7 @@ function renderLanding() {
   const pick = HM.pick;
   $('#app').innerHTML = `
   <main class="land home hm">
-    <div class="hm-top">
+    <div class="hm-top hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
       <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
@@ -1886,6 +1887,7 @@ function hmPick(type) {
   HM.pick = HM.pick === type ? '' : type;
   $$('.hm-chip').forEach(x => { const on = x.dataset.hmType === HM.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   const nb = $('[data-hm-next]'); if (nb) nb.disabled = !HM.pick;
+  const img = $('.hm-ph'); if (img) img.src = hmPhoto(HM.pick);
 }
 // Start from a website / a document: the same AI import as setup step 0 (sign-in first; setup resumes it after)
 async function hmUrlGo() {
