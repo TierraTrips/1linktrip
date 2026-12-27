@@ -1,10 +1,10 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-12-27a';
+const VERSION = 'ep-2026-12-27b';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './home.css', './airports.js', './airlines.js', './examples.js', './osm-snapshots.js', './qrcode.js', './i18n.js', './supabase-config.js', './google-config.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg',
-  // setup step 0 (Spotlight): every pill photo and every hero, so a pick swaps instantly
-  ...['wedding', 'trip', 'race', 'conference', 'music', 'gameday', 'performance', 'celebration', 'party'].flatMap(n => [`./img/types/${n}-t.webp`, `./img/types/${n}.webp`]),
+  // setup step 0 (Spotlight): every pill icon and every hero, so a pick swaps instantly; -m = the home type cards' larger icons
+  ...['wedding', 'trip', 'race', 'conference', 'music', 'gameday', 'performance', 'celebration', 'party'].flatMap(n => [`./img/types/${n}-t.webp`, `./img/types/${n}.webp`, `./img/types/${n}-m.webp`]),
   // the home's What your guests get cards
   './img/home/hotels.webp', './img/home/food.webp', './img/home/todo.webp'];
 // The page's own data kept for offline (config, updates, documents, photos): written by the page, kept across versions.

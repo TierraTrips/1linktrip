@@ -1828,11 +1828,12 @@ function wireHmStrip() {
   window.addEventListener('resize', debounce(() => { if (document.body.contains(ul)) paint(); }, 120));
   paint();
 }
-const hmPhoto = (type) => type ? suPhoto(type) : 'img/types/trip.webp';
-// the dark top while the home is on screen (Safari's top edge and the status bar tint to the photo), the usual paper elsewhere
+// the home's type cards: Dylan's icon at 288px (the 144px -t pill icon is soft at card size on 2x/3x screens)
+const hmIcon = (type) => `img/types/${SU_PHOTO[type] || 'party'}-m.webp`;
+// no header photo on the home (Dylan 12/27, option 4): Safari's top edge and the status bar tint to the plain page paper everywhere
 function homeChrome() {
   const on = !!document.querySelector('#app > .land.home'); const tc = document.querySelector('meta[name=theme-color]');
-  if (tc) tc.content = on ? '#16323B' : '#EDF4F1';
+  if (tc) tc.content = '#EDF4F1';
   document.documentElement.classList.toggle('on-home', on); document.body.classList.toggle('on-home', on);
 }
 new MutationObserver(homeChrome).observe(document.getElementById('app'), { childList: true });
@@ -1859,7 +1860,7 @@ function renderLanding() {
   const pick = HM.pick;
   $('#app').innerHTML = `
   <main class="land home hm">
-    <div class="hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
+    <div class="hm-top">
       <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
@@ -1868,7 +1869,7 @@ function renderLanding() {
           <p class="hint hm-msg" data-hm-ai-msg data-hm-doc-msg role="status" aria-live="polite"></p><div data-hm-ai-signin data-hm-doc-signin></div></div>
       </div>
       <div class="hm-or">${t('or pick a type')}</div>
-      <div class="hm-types">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="hm-chip ${pick === type ? 'on' : ''}" aria-pressed="${pick === type}" data-hm-type="${esc(type)}"><img src="${suPhoto(type, true)}" alt="" width="44" height="44" decoding="async">${esc(t(label))}</button>`).join('')}</div>
+      <div class="hm-types">${SETUP_TYPES.map(([type, label]) => `<button type="button" class="hm-chip ${pick === type ? 'on' : ''}" aria-pressed="${pick === type}" data-hm-type="${esc(type)}"><img src="${hmIcon(type)}" alt="" width="66" height="66" decoding="async"><span>${esc(t(label))}</span></button>`).join('')}</div>
       <div class="hm-next"><button type="button" class="btn primary big" data-hm-next ${pick ? '' : 'disabled'}>${t('Next')}</button></div>
       ${myPagesHTML()}
       ${hmGetHTML()}
@@ -1885,12 +1886,11 @@ function wireHomeHeader() {
     copy(url);
   });
 }
-// a type picked on the home: the photo and the pill change; Next opens setup at name and date
+// a type picked on the home: its card fills; Next opens setup at name and date
 function hmPick(type) {
   HM.pick = HM.pick === type ? '' : type;
   $$('.hm-chip').forEach(x => { const on = x.dataset.hmType === HM.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   const nb = $('[data-hm-next]'); if (nb) nb.disabled = !HM.pick;
-  const img = $('.hm-ph'); if (img) img.src = hmPhoto(HM.pick);
 }
 // Start from a website / a document: the same AI import as setup step 0 (sign-in first; setup resumes it after)
 async function hmUrlGo() {

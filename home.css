@@ -1,30 +1,27 @@
 /* The home: "What are you planning?" (new design, Dylan 12/22; prototype in new-design/).
-   A full-bleed type photo runs to the top of the phone (viewport-fit=cover + black-translucent status bar); the logo sits on a
-   white tile, Sign in / Share are dark frosted pills; start from a website or a document; pick a type; My pages; what guests get. */
-html.on-home, body.on-home { background: #16323B; }
+   No header photo (Dylan 12/27, option 4): a slim bar with the logo and Sign in on the plain page paper, the headline in dark text;
+   start from a website or a document; pick a type (nine icon cards); My pages; what guests get. */
+html.on-home, body.on-home { background: var(--fog); }
 .land.home.hm { max-width: none; margin: 0; padding: 0; background: var(--fog); min-height: 100vh; }
-.hm-hero { position: relative; height: calc(400px + env(safe-area-inset-top)); color: #fff; isolation: isolate; background: #16323B; }
-.hm-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; z-index: -2; }
-.hm-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(8,30,33,.55) 0%, rgba(8,30,33,.08) 30%, rgba(8,30,33,.12) 55%, rgba(8,30,33,.66) 100%); }
-.hm-nav { display: flex; align-items: center; gap: 16px; padding: calc(22px + env(safe-area-inset-top)) max(48px, env(safe-area-inset-right)) 22px max(48px, env(safe-area-inset-left)); }
-.hm-nav > .brand { background: rgba(255,255,255,.94); color: var(--forest); padding: 9px 14px 9px 11px; border-radius: 14px; box-shadow: 0 6px 20px -6px rgba(8,30,33,.45);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 1.2rem; }
+.hm-top { color: var(--forest); }
+.hm-nav { display: flex; align-items: center; gap: 16px; padding: calc(22px + env(safe-area-inset-top)) max(48px, env(safe-area-inset-right)) 0 max(48px, env(safe-area-inset-left)); }
+.hm-nav > .brand { color: var(--forest); padding: 9px 2px; font-size: 1.2rem; }
 .hm-nav > .brand .wm .one { color: var(--route-ink); }
 .hm-r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.hm-pill { color: #fff; text-decoration: none; font: 600 15.5px/1 var(--sans); white-space: nowrap; background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  padding: 11px 15px; border-radius: 999px; }
-.hm-pill:hover { background: rgba(10,32,36,.6); }
-.hm-ib { width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; cursor: pointer; }
+.hm-pill { color: var(--forest); text-decoration: none; font: 600 15.5px/1 var(--sans); white-space: nowrap; background: #fff; border: 1.5px solid var(--rule);
+  padding: 10px 15px; border-radius: 999px; }
+.hm-pill:hover { border-color: var(--forest); }
+.hm-ib { width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid var(--rule); background: #fff;
+  display: flex; align-items: center; justify-content: center; color: var(--forest); padding: 0; cursor: pointer; }
+.hm-ib:hover { border-color: var(--forest); }
 .hm-ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 .hm-ib .hm-ic { width: 18px; height: 18px; }
-.hm-hero h1 { position: absolute; left: 0; right: 0; bottom: 108px; margin: 0; text-align: center; font: 500 68px/1 var(--brand); letter-spacing: -.02em; text-shadow: 0 2px 18px rgba(0,0,0,.3); padding: 0 20px; color: #fff; }
+.hm-top h1 { margin: 34px 0 0; text-align: center; font: 500 58px/1.05 var(--brand); letter-spacing: -.02em; padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); color: var(--forest); }
 .hm-main { max-width: 1040px; margin: 0 auto; padding: 0 max(40px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left)); }
 
-/* start from a website (paste) or a document (upload): the first thing under the photo */
-.hm-start { position: relative; z-index: 3; margin: -78px auto 0; max-width: 720px; }
-.hm-paste { background: #fff; border-radius: 22px; padding: 12px; box-shadow: 0 30px 50px -28px rgba(8,40,42,.6); min-width: 0; }
+/* start from a website (paste) or a document (upload): the first thing under the headline */
+.hm-start { position: relative; z-index: 3; margin: 28px auto 0; max-width: 720px; }
+.hm-paste { background: #fff; border-radius: 22px; padding: 12px; box-shadow: 0 18px 36px -24px rgba(8,40,42,.45); min-width: 0; }
 .hm-in { display: flex; align-items: center; gap: 12px; height: 64px; border-radius: 14px; border: 1.5px solid #CFDCD9; padding: 0 8px 0 18px; margin: 0; }
 .hm-in:focus-within { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(15,74,80,.12); }
 .hm-in > .hm-ic { width: 24px; height: 24px; color: var(--route-ink); }
@@ -43,14 +40,14 @@ html.on-home, body.on-home { background: #16323B; }
 /* or pick a type */
 .hm-or { display: flex; align-items: center; gap: 16px; margin: 30px 0 14px; font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--slate); }
 .hm-or::before, .hm-or::after { content: ''; flex: 1; border-top: 1px solid var(--rule); }
-.hm-types { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-/* Every tile the same width; a short last row is centered, never stretched (Dylan 12/26: "Something else" looked huge) */
-.hm-types > .hm-chip { flex: 0 0 auto; padding-right: 22px; white-space: nowrap; } /* sized to the label: no empty tail */
-.hm-chip { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 10px 0 7px; border-radius: 29px; border: 1.5px solid var(--rule); background: #fff; font: 650 15px/1.1 var(--sans);
-  color: var(--forest); text-align: left; cursor: pointer; min-width: 0; }
+/* nine icon cards (option 4): one row of nine on wide screens, 3x3 on phones; the picked card fills */
+.hm-types { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; }
+.hm-chip { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; height: 140px; padding: 10px 6px; border-radius: 18px;
+  border: 1.5px solid var(--rule); background: #fff; font: 650 14px/1.15 var(--sans); color: var(--forest); text-align: center; cursor: pointer; min-width: 0; }
+.hm-chip > span { overflow-wrap: anywhere; hyphens: auto; }
 .hm-chip:hover { border-color: var(--forest); }
-.hm-chip img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
-.hm-chip.on { background: var(--forest); border-color: var(--forest); color: #fff; } .hm-chip.on img { box-shadow: 0 0 0 2px #fff; }
+.hm-chip img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; }
+.hm-chip.on { background: var(--forest); border-color: var(--forest); color: #fff; } .hm-chip.on img { box-shadow: 0 0 0 2.5px #fff; }
 .hm-next { display: flex; justify-content: flex-end; margin-top: 14px; } .hm-next .btn { width: 220px; }
 .hm-next .btn:disabled { opacity: .4; cursor: default; }
 
@@ -149,21 +146,27 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-lang { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-weight: 400; color: var(--slate); }
 .hm-lang select { font: 600 15px/1 var(--sans); color: var(--forest); background: #fff; border: 1.5px solid var(--rule); border-radius: 10px; padding: 8px 10px; }
 
+/* tablet: nine in a row needs ~960px, so a 3x3 grid as wide as the box above it */
+@media (min-width: 721px) and (max-width: 1099px) {
+  .hm-types { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 720px; margin: 0 auto; }
+  .hm-chip { height: 136px; font-size: 15px; } .hm-chip img { width: 76px; height: 76px; }
+  .hm-next { max-width: 720px; margin-left: auto; margin-right: auto; }
+}
 /* phone */
 @media (max-width: 720px) {
-  .hm-hero { height: calc(330px + env(safe-area-inset-top)); }
-  .hm-nav { padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); gap: 10px; }
-  .hm-nav > .brand { padding: 8px 12px 8px 9px; border-radius: 12px; font-size: 1.1rem; }
-  .hm-r { gap: 8px; } .hm-pill { padding: 10px 13px; font-size: 15px; } .hm-ib { width: 36px; height: 36px; }
+  .hm-nav { padding: calc(14px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); gap: 10px; }
+  .hm-nav > .brand { padding: 8px 2px; font-size: 1.1rem; }
+  .hm-r { gap: 8px; } .hm-pill { padding: 9px 13px; font-size: 15px; } .hm-ib { width: 36px; height: 36px; }
   .hm-hide-s { display: none; }
-  .hm-hero h1 { font-size: 40px; bottom: 96px; }
+  .hm-top h1 { font-size: 34px; margin-top: 22px; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
   .hm-main { padding: 0 max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
-  .hm-start { margin-top: -76px; }
+  .hm-start { margin-top: 18px; }
   .hm-paste { padding: 10px; border-radius: 20px; }
   .hm-in { height: 56px; padding: 0 6px 0 14px; gap: 10px; } .hm-in input { font-size: 17px; } .hm-in .btn { min-height: 44px; padding: 0 16px; font-size: 16px; } .hm-in .hm-go { width: 44px; padding: 0; }
-  .hm-or { margin: 24px 0 12px; }
-  .hm-types { gap: 8px; } .hm-types > .hm-chip { flex: 0 0 calc((100% - 8px) / 2); padding-right: 10px; white-space: normal; }
-  .hm-chip { height: 52px; font-size: 14.5px; } .hm-chip img { width: 40px; height: 40px; }
+  .hm-or { margin: 22px 0 12px; }
+  .hm-types { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .hm-chip { height: 118px; font-size: 13.5px; padding: 10px 4px; } .hm-chip img { width: 66px; height: 66px; }
+  .hm-next { margin-top: 12px; }
   .hm-next .btn { width: 100%; }
   .hm .land-mine { margin-top: 34px; } .hm .land-mine h2, .hm-get h2 { font-size: 25px; }
   .hm .mp-list { grid-template-columns: 1fr; gap: 8px; }
@@ -176,10 +179,10 @@ html.on-home, body.on-home { background: #16323B; }
   .hm-foot { gap: 12px 20px; font-size: 14.5px; margin-top: 30px; }
   .hm-lang { margin-left: 0; }
 }
-@media (max-width: 359px) { .hm-chip { font-size: 13.5px; gap: 8px; } .hm-chip img { width: 34px; height: 34px; } .hm-nav > .brand .wm { display: none; } }
+@media (max-width: 359px) { .hm-nav:has(.hm-acct-b) > .brand .wm { display: none; } .hm-paste { padding: 6px; } .hm-in { gap: 6px; padding-left: 12px; } .hm-in input { font-size: 14.5px; } .hm-chip { height: 108px; font-size: 12.5px; gap: 5px; padding: 8px 4px; } .hm-chip img { width: 58px; height: 58px; } .hm-top h1 { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) { .hm-tg, .hm-tg::after, .hm-dots button::before { transition: none; } }
 
-/* The installed app's status bar is now translucent (for the home photo): every other screen keeps its content below it.
+/* The installed app's status bar is translucent (set for the old home photo; the setup hero still runs under it): every other screen keeps its content below it.
    Only in the installed app (display-mode: standalone); browser tabs are unchanged. */
 @media (display-mode: standalone) {
   .land:not(.home), .mine { padding-top: env(safe-area-inset-top); }

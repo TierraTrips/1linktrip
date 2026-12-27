@@ -54,6 +54,14 @@ function fakeSupabase(user) {
     ok(await page.getAttribute('#hm-url', 'placeholder') === 'Paste a link or add a file', 'home: "Paste a link or add a file"');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'home @390: no sideways scroll');
     const b = await page.$eval('.hm-start', e => e.getBoundingClientRect().height); ok(b < 110, `home @390: the box is compact (${Math.round(b)}px)`);
+    // no header photo (Dylan 12/27, option 4): nine icon cards in a 3x3 grid, Next on the first screen; picking fills the card, swaps no photo
+    const g = await page.evaluate(() => { const c = [...document.querySelectorAll('.hm-chip')].map(x => x.getBoundingClientRect()); const n = document.querySelector('[data-hm-next]').getBoundingClientRect();
+      return { photo: !!document.querySelector('.hm-hero, .hm-ph'), n: c.length, cols: new Set(c.map(r => Math.round(r.top))).size, icons: [...document.querySelectorAll('.hm-chip img')].every(i => /-m\.webp$/.test(i.getAttribute('src'))),
+        next: Math.round(n.bottom), vh: innerHeight, theme: document.querySelector('meta[name=theme-color]').content }; });
+    ok(!g.photo && g.n === 9 && g.cols === 3 && g.icons, `home @390: no photo, nine icon cards in three rows (${JSON.stringify(g)})`);
+    ok(g.next <= g.vh && g.theme === '#EDF4F1', `home @390: Next on the first screen (${g.next}/${g.vh}), status bar = page paper (${g.theme})`);
+    await page.click('[data-hm-type="Wedding"]'); ok(await page.$eval('[data-hm-type="Wedding"]', e => e.classList.contains('on') && e.getAttribute('aria-pressed') === 'true') && !(await page.$('.hm-ph')), 'home: Wedding picked → its card fills, no photo');
+    await page.click('[data-hm-type="Wedding"]'); ok(await page.$eval('[data-hm-next]', e => e.disabled), 'home: tap again → unpicked, Next off');
     // not a link → says so, nothing sent
     await page.fill('#hm-url', 'our wedding'); await page.click('[data-hm-go]'); await page.waitForTimeout(200);
     ok(/doesn’t look like a website link/.test(await page.textContent('[data-hm-ai-msg]')) && !page._ai.some(x => x.mode !== undefined && x.mode !== ''), 'text that isn’t a link → message, no import');
