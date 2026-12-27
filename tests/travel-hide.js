@@ -2,8 +2,8 @@
 // hide/remove the others"). Personal view state, per device — never the event.
 //  - Flights: once an airport is settled (the guest's pick, a booked flight's arrival, or the organizer's Fly into) the
 //    list folds to that one airport + one Change; Change brings the others back, a pick folds again.
-//  - Travel modes: a choice made earlier shows as just the chosen modes + Change (stays open while tapping).
-//  - Hide on Where to stay, Airlines, Hotels near the venue, Rental counters; one "Show hidden (N)" restores them.
+//  - (Travel modes and Where to stay's Hide went with the trip-plan checklist, 12/26.)
+//  - Hide on Airlines, Hotels near the venue, Rental counters; one "Show hidden (N)" restores them.
 // Also Between stops (Dylan: "it just opens up Google Maps between hotels"): each leg runs from the hotel at the stop
 // being left to the hotel at the next stop — the guest's own hotel (the organizer's check-in is a suggestion); no hotel → the stop.
 //
@@ -26,7 +26,7 @@ const PARK = { id: 'h1', kind: 'hotel', name: 'Park Hyatt Tokyo', address: 'Shin
 const ACE = { id: 'h2', kind: 'hotel', name: 'Ace Hotel Kyoto', address: 'Nakagyo, Kyoto', lat: 35.0081, lon: 135.7593, start: '2027-04-04T15:00', end: '2027-04-07T11:00', confNo: 'X1' };
 
 async function setup(browser, cfg = CFG, ls = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); await require('./_travel-open')(ctx); // the trip-plan rows and More sites folds, opened
   await ctx.route(/googleapis|gstatic|overpass|nominatim|maps\.mail\.ru|open-meteo|tile\.openstreetmap|timeapi|photon|functions\/v1|auth\/v1|rest\/v1/, r => r.abort());
   const page = await ctx.newPage(); page._err = []; page.on('pageerror', e => page._err.push(String(e)));
   await page.goto(BASE); await page.waitForFunction(() => window.__ep && window.AIRPORTS);
@@ -80,42 +80,22 @@ const shown = (page) => page.evaluate(() => { const v = (s) => { const e = docum
       ok(a.codes.split(',').length >= 2 && a.codes.includes('HND'), `Change shows the rest ${JSON.stringify(a)}`);
       await ctx.close();
     }
-    // ---- travel modes: open while choosing; settled after a reload; Change restores; leaving the tab settles ----
+    // ---- travel modes: the mode chips went with the trip-plan checklist (12/26, tests/travel-plan.js) ----
+    // ---- Hide + Show hidden (N), kept across reloads (Where to stay is a trip-plan row now; its Hide went with the section) ----
     {
       const { ctx, page } = await setup(browser);
-      const all = await modes(page); ok(/^All\|Flying\|Train\|Rental car/.test(all) && !/Change/.test(all), `modes start open: ${all}`);
-      await page.click('.mode-bar [data-tmode="fly"]'); await page.click('.mode-bar [data-tmode="train"]');
-      ok(await modes(page) === all, `still open while choosing`);
-      ok(!(await page.$eval('[data-slot="rental"]', e => e.checkVisibility())), `the unchosen Rental car part is hidden`);
-      await open(page); const m = await modes(page);
-      ok(m === 'Flying|Train|Change', `reload: just the chosen modes + Change (${m})`);
-      await page.click('[data-tmode-change]'); ok(await modes(page) === all, `Change: every mode back`);
-      await page.click('[data-tab-go="event"]'); await page.click('[data-tab-go="travel"]');
-      ok(await modes(page) === 'Flying|Train|Change', `leaving the tab settles the choice again`);
-      await page.click('.mode-bar [data-tmode="fly"]'); await page.click('.mode-bar [data-tmode="train"]');
-      ok(await modes(page) === all, `deselecting everything = All, open`);
-      await ctx.close();
-    }
-    // ---- Hide + Show hidden (N), kept across reloads ----
-    {
-      const { ctx, page } = await setup(browser);
-      let s = await shown(page); ok(s.stay && s.airlines && s.hotels && !s.show, `everything shown, no Show hidden ${JSON.stringify(s)}`);
+      ok(!(await page.$('.mode-bar')), 'no travel-mode chips on the trip plan');
+      let s = await shown(page); ok(s.airlines && s.hotels && !s.show, `everything shown, no Show hidden ${JSON.stringify(s)}`);
       const hides = await page.$$eval('[data-panel="travel"] [data-th-hide]', bs => bs.filter(b => b.checkVisibility()).map(b => b.dataset.thHide));
-      ok(['stay', 'airlines', 'hotels'].every(x => hides.includes(x)), `Hide on Where to stay, Airlines, Hotels near the venue (${hides})`);
+      ok(['airlines', 'hotels'].every(x => hides.includes(x)), `Hide on Airlines, Hotels near the venue (${hides})`);
       await page.click('.airline-pick [data-th-hide]'); await page.click('.th-hotels [data-th-hide]');
-      s = await shown(page); ok(!s.airlines && !s.hotels && s.stay && s.show === 'Show hidden (2)', `two hidden ${JSON.stringify(s)}`);
-      const col0 = await page.$eval('#sec-stay', e => e.classList.contains('cx-col'));
-      await page.click('#sec-stay [data-th-hide]');
-      s = await shown(page); ok(!s.stay && s.show === 'Show hidden (3)', `Where to stay hidden (its fold untouched) ${JSON.stringify(s)}`);
+      s = await shown(page); ok(!s.airlines && !s.hotels && s.show === 'Show hidden (2)', `two hidden ${JSON.stringify(s)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/travel-hide-hidden.png`, fullPage: true });
       const of = await overflow(page); ok(!of.length, `@390 no overflow ${of.join(' ')}`);
       await open(page); s = await shown(page);
-      ok(!s.stay && !s.airlines && !s.hotels && s.show === 'Show hidden (3)', `reload: still hidden ${JSON.stringify(s)}`);
+      ok(!s.airlines && !s.hotels && s.show === 'Show hidden (2)', `reload: still hidden ${JSON.stringify(s)}`);
       await page.click('[data-th-show]'); s = await shown(page);
-      ok(s.stay && s.airlines && s.hotels && !s.show, `Show hidden restores all ${JSON.stringify(s)}`);
-      ok(await page.$eval('#sec-stay', e => e.classList.contains('cx-col')) === col0, `the fold state was not touched by Hide`);
-      const hdr = await page.$$eval('#sec-stay > .sec-h button', bs => bs.map(b => b.className).join());
-      ok(/cx-h/.test(hdr) && /th-hide/.test(hdr) && hdr.split(',').length === 2, `Where to stay title row: fold + Hide (${hdr})`);
+      ok(s.airlines && s.hotels && !s.show, `Show hidden restores all ${JSON.stringify(s)}`);
       const ev = await page.evaluate(() => Object.keys(localStorage).filter(k => /thide:/.test(k)));
       ok(!ev.length, `cleared from this device after Show hidden (${ev})`);
       ok(!page._err.length, `no page errors ${page._err.join(' | ')}`);

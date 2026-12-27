@@ -2474,16 +2474,155 @@ function tripBarHTML(cfg) {
 }
 // the top pills: the arrival airport and its distance; the number of hotels / places in the list
 function setPill(art, slot, html) { const p = art.querySelector(`[data-slot="${slot}"]`); if (!p) return; if (p.innerHTML !== html) p.innerHTML = html; p.hidden = !html; }
+// ---------- Travel tab: the trip-plan checklist (Dylan 12/26, option B of three) ----------
+// The tab was "a page full of random flights, hotels, booking engines, car rentals". Now: one line for From · dates ·
+// guests, and one card with three rows (Flight, Place to stay, Getting there from the airport). Each row shows its pick
+// and To do / Booked (Booked = a matching booking in My trip); tapped open, its top 2–3 choices with only a name or code
+// and the distance from the event (Dylan: "the comments are a bit unnecessary. Can just post distance from the event"),
+// one primary link, "I booked it" (the prefilled booking form in My trip) and one More sites fold that holds every
+// link the tab had before (other airports, Kayak, airlines, trains, rental cars, parking, transit, all hotels,
+// Google Hotels, Booking.com, Airbnb). The flight map lives in the Flight fold.
+const tpKey = (cfg) => 'tplan:' + eventKey(cfg).slice(6);
+const TP_KINDS = { fly: ['flight'], stay: ['hotel', 'stay'], go: ['car', 'taxi'] };
+const tpBooked = (cfg, k) => itinLoad(cfg).filter(x => x && TP_KINDS[k].includes(x.kind)).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+// rows: Flight only with an airport to fly into; Place to stay with Stay on; Getting there with Travel on
+const tpRows = (cfg, air) => [['fly', 'Flight', 'flight'], ['stay', 'Place to stay', 'hotels'], ['go', 'Getting there', 'car']]
+  .filter(([k]) => k === 'stay' ? !!cfg.tools.stay : !!cfg.tools.travel && (k !== 'fly' || air.length > 0));
+const tpDays = (a, b) => dateRange(a, b).replace(/, \d{4}$/, '');
+const tpLineText = (cfg) => { const tr = tripDates(cfg); const o = cfg.tools.travel ? LS.get('origin') : ''; const oa = o && airportByCode(o);
+  return { from: oa ? t('From {a}', { a: oa[0] }) : '', rest: [tpDays(tr.arrive, tr.leave), tr.guests === 1 ? t('1 guest') : t('{n} guests', { n: tr.guests })].join(' · ') }; };
+// the From · dates · guests line, with the inputs it folds (a guest with no From yet sees the inputs)
+function tripLineHTML(cfg) {
+  const open = cfg.tools.travel && !LS.get('origin'); const L0 = tpLineText(cfg);
+  return `<div class="tripline" data-tripline${open ? ' hidden' : ''}><span class="tl-t"><b data-tl-from>${esc(L0.from)}</b><span data-tl-rest>${esc((L0.from ? ' · ' : '') + L0.rest)}</span></span><button type="button" class="btn sm" data-tl-edit aria-expanded="${open}" aria-controls="tp-tripbar">${t('Edit')}</button></div>
+    <div class="tp-tripbar" id="tp-tripbar"${open ? '' : ' hidden'}>${tripBarHTML(cfg)}<div class="btns tp-done"><button type="button" class="btn sm" data-tl-done>${t('Done')}</button></div></div>`;
+}
+function tpCardHTML(cfg, air) {
+  const v = cfg.venue; const rows = tpRows(cfg, air); if (!rows.length) return '';
+  const flights = `<div data-slot="flights"></div>${hasTrains(v, cfg) ? '<div data-slot="trains"></div>' : ''}`;
+  const more = {
+    fly: flights,
+    stay: `<div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>
+      <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`,
+    go: '' };
+  const drive = `<div class="tp-drive" data-tp-part="drive"><h3 class="sub-h">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`;
+  const transit = `<div class="tp-transit" data-tp-part="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>`;
+  const rental = '<div data-slot="rental" data-tp-part="rental"></div>';
+  // no airport to fly into (the organizer's No airport, or none nearby): ground options lead, the one flight search last
+  more.go = rows.some(r => r[0] === 'fly') ? rental + drive + transit : drive + transit + rental + `<div data-tp-part="fly">${flights}</div>`;
+  return `<section class="ev-sec tp" data-tp aria-labelledby="tp-title">
+    <div class="tp-head"><h2 id="tp-title">${t('Your trip plan')}</h2><span class="tp-n" data-tp-n role="status"></span></div>
+    <div class="tp-bar" aria-hidden="true"><i data-tp-bar></i></div>
+    ${rows.map(([k, label, ic]) => `<div class="tp-it" data-tp-it="${k}">
+      <button type="button" class="tp-h" data-tp-tog="${k}" aria-expanded="false" aria-controls="tp-b-${k}"><span class="tp-ib" aria-hidden="true">${ccSvg(ic)}</span><span class="tp-tx"><b>${t(label)}</b><span data-tp-sum></span></span><span class="tp-st" data-tp-st></span><i class="tp-chv" aria-hidden="true"></i></button>
+      <div class="tp-b" id="tp-b-${k}"><div data-tp-body></div><div class="tp-more" id="tp-m-${k}" hidden>${more[k]}</div></div></div>`).join('')}
+  </section>`;
+}
+// what each row offers now: its choices (top 2–3), the selected one, the primary link, the "I booked it" prefill
+function tpState(cfg, air, art, k) {
+  const v = cfg.venue; const tr = tripDates(cfg); const st = LS.get(tpKey(cfg), {}) || {}; const booked = tpBooked(cfg, k);
+  const ap = air.length ? chosenAirport(cfg, air) : null; const o = LS.get('origin'); const dist = (m) => fmtDist(m, v.cc);
+  const day = (x) => (x.start || '').slice(0, 10); const when = (x) => day(x) ? fmt(day(x), { month: 'short', day: 'numeric' }) : '';
+  const R = { k, choices: [], sel: '', sum: '', primary: null, add: null, note: '', more: t('More sites'), booked };
+  if (k === 'fly') {
+    const by = air.slice().sort((a, b) => a.d - b.d); const pin = cfg.flyInto && air.find(a => a.iata === cfg.flyInto);
+    let list = [...new Set([pin, ...by].filter(Boolean))].slice(0, 3); if (ap && !list.includes(ap)) list = list.slice(0, 2).concat(ap);
+    R.choices = list.map(a => ({ v: a.iata, name: a.city || a.name, code: a.iata, dist: dist(a.d), tag: a === pin ? t('Recommended') : !pin && a === by[0] && air.length > 1 ? t('Closest') : '' }));
+    R.sel = ap ? ap.iata : '';
+    R.sum = booked.length ? [booked[0].flight || booked[0].name || t('Flight'), when(booked[0])].filter(Boolean).join(' · ') : ap ? `${ap.city || ap.name} (${ap.iata}) · ${dist(ap.d)}` : '';
+    if (ap && o === ap.iata) R.note = t('That is your home airport.');
+    else if (ap) R.primary = { url: bookingLink('flights', 'gflights', { to: ap.iata, from: o, d1: tr.arrive, d2: tr.leave }).url, label: o ? t('Find flights {a} → {b}', { a: o, b: ap.iata }) : t('Find flights to {b}', { b: ap.iata }) };
+    if (ap) R.add = { kind: 'flight', iata: ap.iata, place: ap.name, label: t('Flight to {a}', { a: ap.iata }) };
+    R.more = t('More sites: Kayak, airlines');
+  } else if (k === 'stay') {
+    const d = cfg.type === 'Wedding' && !cfg.off.details ? typeData(cfg) : {}; const hasBlock = !!(d.blockHotel || d.blockUrl || d.blockCode || d.blockBy);
+    const hs = art && art._osm && art._osm.hotels ? art._osm.hotels.slice(0, 30).sort((a, b) => a.d - b.d) : null;
+    const bh = hasBlock && d.blockHotel && hs ? hs.find(h => nameLike(h.name, d.blockHotel)) : null;
+    const rest = (hs || []).filter(h => h !== bh).slice(0, hasBlock ? 2 : 3);
+    if (hasBlock) R.choices.push({ v: 'block', name: d.blockHotel || t('Room block'), dist: bh ? dist(bh.d) : '', tag: t('Room block'), h: bh || { name: d.blockHotel || '' } });
+    rest.forEach((h, i) => R.choices.push({ v: 'h:' + placeKey(h), name: h.name, dist: dist(h.d), tag: !hasBlock && i === 0 && rest.length > 1 ? t('Closest') : '', h }));
+    const c = R.choices.find(x => x.v === st.stay) || R.choices[0]; R.sel = c ? c.v : '';
+    R.sum = booked.length ? [booked[0].name || t('Hotel'), day(booked[0]) ? tpDays(day(booked[0]), (booked[0].end || '').slice(0, 10) || day(booked[0])) : ''].filter(Boolean).join(' · ') : c ? [c.name, c.dist].filter(Boolean).join(' · ') : '';
+    if (c && c.v === 'block') {
+      R.note = [d.blockCode ? t('Code {c}', { c: d.blockCode }) : '', d.blockRoom || '', blockByText(d.blockBy, (x) => fmt(x, { month: 'short', day: 'numeric' })), blockCancelText(d)].filter(Boolean).join(' · ');
+      if (d.blockUrl) R.primary = { url: d.blockUrl, label: t('Book the room block') };
+    }
+    if (c && !R.primary && c.h && c.h.name) { const n = hotelNights(cfg, c.h); R.primary = { url: priceLinks({ hotel: c.h.name, ...n })[0][1], label: t('See prices at {h}, {d}', { h: c.h.name, d: tpDays(n.d1, n.d2) }) }; }
+    if (!R.primary) R.primary = { url: bookingLink('hotels', 'ghotels', { q: placeLabel(v) || v.name, d1: tr.arrive, d2: tr.leave, n: tr.guests }).url, label: t('Hotels near the venue') };
+    if (c) R.add = { kind: 'hotel', place: (c.h && (c.h.address || [c.h.street, c.h.city].filter(Boolean).join(', '))) || c.name, label: c.name };
+    R.loading = !hs && !(art && art._osmFail); R.more = hs && hs.length ? `${t('All {n} hotels', { n: hs.length })}, Airbnb` : `${t('More sites')}: Airbnb, Booking.com`;
+  } else {
+    R.choices = ap ? [{ v: 'taxi', name: t('Taxi or rideshare') }, { v: 'car', name: t('Rental car') }] : [{ v: 'drive', name: t('Drive') }, { v: 'transit', name: t('Transit') }];
+    const c = R.choices.find(x => x.v === st.go) || R.choices[0]; R.sel = c.v;
+    R.sum = booked.length ? [booked[0].name || t(ITIN_KINDS[booked[0].kind]), when(booked[0])].filter(Boolean).join(' · ') : ap ? `${t('From {a}', { a: ap.iata })} · ${dist(ap.d)}` : c.name;
+    if (c.v === 'taxi') { R.primary = { url: L.route(ap, v), label: t('Directions from {a}', { a: ap.iata }) }; R.add = { kind: 'taxi', place: ap.name, label: t('Taxi or rideshare') }; }
+    else if (c.v === 'car') { R.primary = { url: bookingLink('cars', 'kayakCars', { iata: ap.iata, d1: tr.arrive, d2: tr.leave }).url, label: t('Rental cars at {a}', { a: ap.iata }) }; R.add = { kind: 'car', place: ap.name, label: t('Rental car at {a}', { a: ap.iata }) }; }
+    else { R.primary = { url: L.dir(v, c.v === 'drive' ? 'driving' : 'transit'), label: t(c.v === 'drive' ? 'Driving directions' : 'Transit directions') }; R.add = { kind: c.v === 'drive' ? 'car' : 'train', place: placeLabel(v) || v.name, label: c.name }; }
+    R.more = t('Rental cars, parking, transit');
+  }
+  return R;
+}
+function tpBodyHTML(cfg, R, moreOpen) {
+  const lbl = { fly: 'Flight', stay: 'Place to stay', go: 'Getting there' }[R.k];
+  const ch = R.choices.length ? `<div class="tp-ch" role="radiogroup" aria-label="${esc(t(lbl))}">${R.choices.map(c => { const on = c.v === R.sel; return `<button type="button" class="tp-c${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-tp-pick="${R.k}" data-tp-v="${esc(c.v)}"><span class="tp-rd" aria-hidden="true"></span><span class="tp-ct"><b>${esc(c.name)}${c.tag ? ` <em class="tp-tag">${esc(c.tag)}</em>` : ''}</b>${c.dist ? `<span class="tp-d">${esc(c.dist)}</span>` : ''}</span>${c.code ? `<span class="tp-code">${esc(c.code)}</span>` : ''}</button>`; }).join('')}</div>`
+    : R.loading ? `<p class="muted small tp-wait">${t('Loading {w}…', { w: t('hotels') })}</p>` : '';
+  const b = R.booked.length;
+  const add = !canAddTrip(cfg) ? '' : b ? `<button type="button" class="link tp-l" data-tab-go="mytrip">${t('See my booking')}</button>`
+    : R.add ? `<button type="button" class="link tp-l" data-addtrip="${esc(R.add.kind)}"${R.add.iata ? ` data-iata="${esc(R.add.iata)}"` : ''} data-at-place="${esc(R.add.place)}" data-at-label="${esc(R.add.label)}">${t('I booked it')}</button>` : '';
+  return `${ch}${R.primary ? `<a class="btn primary tp-go" href="${esc(R.primary.url)}" target="_blank" rel="noopener noreferrer">${esc(R.primary.label)} <span class="tp-ext" aria-hidden="true">↗</span></a>` : ''}${R.note ? `<p class="muted small tp-note">${esc(R.note)}</p>` : ''}
+    <div class="tp-foot">${add}<button type="button" class="link tp-l dim" data-tp-more="${R.k}" aria-expanded="${!!moreOpen}" aria-controls="tp-m-${R.k}">${esc(R.more)} <i class="tp-caret" aria-hidden="true"></i></button></div>`;
+}
+// paint the card from the current state; a row's open / fold state is the guest's own (kept across repaints)
+function tpPaint(cfg, art, air) {
+  const card = art.querySelector('[data-tp]');
+  const tl = art.querySelector('[data-tripline]'); if (tl) { const L0 = tpLineText(cfg); tl.querySelector('[data-tl-from]').textContent = L0.from; tl.querySelector('[data-tl-rest]').textContent = (L0.from ? ' · ' : '') + L0.rest; }
+  if (!card) return;
+  const rows = [...card.querySelectorAll('[data-tp-it]')]; const S = rows.map(el => tpState(cfg, air, art, el.dataset.tpIt));
+  const done = S.filter(R => R.booked.length).length;
+  if (art._tpOpen === undefined) { const f = S.find(R => !R.booked.length); art._tpOpen = f ? f.k : ''; }
+  art._tpMore = art._tpMore || new Set();
+  rows.forEach((el, i) => { const R = S[i]; const b = R.booked.length > 0; const open = art._tpOpen === R.k;
+    el.classList.toggle('done', b); el.classList.toggle('open', open);
+    el.querySelector('[data-tp-tog]').setAttribute('aria-expanded', String(open));
+    el.querySelector('[data-tp-sum]').textContent = R.sum;
+    const s = el.querySelector('[data-tp-st]'); s.textContent = b ? '✓ ' + t('Booked') : t('To do'); s.classList.toggle('ok', b);
+    const body = el.querySelector('[data-tp-body]'); const h = tpBodyHTML(cfg, R, art._tpMore.has(R.k)); if (body._h !== h) { body.innerHTML = h; body._h = h; }
+    el.querySelector('.tp-more').hidden = !art._tpMore.has(R.k); });
+  const n = card.querySelector('[data-tp-n]'); n.textContent = t('{n} of {m} done', { n: done, m: rows.length });
+  card.querySelector('[data-tp-bar]').style.width = `${Math.max(4, Math.round(done / (rows.length || 1) * 100))}%`;
+}
+function wireTripPlan(cfg, art, air) {
+  const pnl = art.querySelector('[data-panel="travel"]'); if (!pnl) return;
+  const paint = () => tpPaint(cfg, art, air); art._tpPaint = paint;
+  const tl = pnl.querySelector('[data-tripline]'), bar = pnl.querySelector('.tp-tripbar');
+  art._tpLine = (fold) => { if (!tl || !bar) return; tl.hidden = !fold; bar.hidden = fold; tl.querySelector('[data-tl-edit]').setAttribute('aria-expanded', String(!fold)); if (fold) art._tpEdit = false; paint(); };
+  pnl.addEventListener('click', (e) => {
+    if (e.target.closest('[data-tl-edit]')) { art._tpEdit = true; art._tpLine(false); const i = bar && bar.querySelector('input'); if (i) i.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-tl-done]')) { art._tpLine(true); return; }
+    const tg = e.target.closest('[data-tp-tog]'); if (tg) { art._tpOpen = art._tpOpen === tg.dataset.tpTog ? '' : tg.dataset.tpTog; paint(); return; }
+    const mb = e.target.closest('[data-tp-more]'); if (mb) { const k = mb.dataset.tpMore; art._tpMore = art._tpMore || new Set(); art._tpMore.has(k) ? art._tpMore.delete(k) : art._tpMore.add(k); paint(); if (k === 'go' && art._loadCounters) art._loadCounters(); return; }
+    const pk = e.target.closest('[data-tp-pick]'); if (pk) {
+      const k = pk.dataset.tpPick, v = pk.dataset.tpV;
+      if (k === 'fly') { if (art._setAirport) art._setAirport(v); }
+      else { const st = LS.get(tpKey(cfg), {}) || {}; st[k] = v; LS.set(tpKey(cfg), st); }
+      paint(); const b = art.querySelector(`[data-tp-pick="${k}"][data-tp-v="${CSS.escape(v)}"]`); if (b && document.activeElement !== b) b.focus({ preventScroll: true });
+    }
+  });
+  // arrow keys move within a row's choices (radio group)
+  pnl.addEventListener('keydown', (e) => {
+    const b = e.target.closest && e.target.closest('[data-tp-pick]'); if (!b || !/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
+    const bs = [...b.parentElement.querySelectorAll('[data-tp-pick]')]; const rtl = getComputedStyle(b).direction === 'rtl';
+    const fwd = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight'); const n = bs[(bs.indexOf(b) + (fwd ? 1 : bs.length - 1)) % bs.length];
+    e.preventDefault(); n.click();
+  });
+  (art._showFns = art._showFns || []).push((k) => { if (k === 'travel') paint(); });
+  paint();
+}
 function travelTabHTML(cfg, air) {
-  const v = cfg.venue; const T = cfg.tools; const out = [];
-  out.push(`<div class="ev-sec trip-sec">${tripBarHTML(cfg)}${T.travel ? modeBarHTML(cfg, air) : ''}${canAddTrip(cfg) ? `<div class="btns add-bk"><button type="button" class="btn primary" data-addbooking>+ ${t('Add a booking')}</button></div>` : ''}</div>`);
-  const parts = { fly: '<div data-slot="flights" data-mode="fly"></div>', train: hasTrains(v, cfg) ? '<div data-slot="trains" data-mode="train"></div>' : '', rental: '<div data-slot="rental" data-mode="rental"></div>',
-    drive: `<div data-mode="drive"><h3 class="sub-h vh">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`,
-    transit: `<div data-mode="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>` };
-  if (T.travel) out.push(sec('travel', t('Getting there'), modeOrder(cfg).map(k => parts[k]).join('\n'))); // plain header: the drawn map looked fake (Dylan 12/23)
-  if (T.stay) out.push(secArt('stay', t('Where to stay'), `${roomBlockHTML(cfg)}
-    <div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>
-    <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`, saPhoto(cfg) + saPill('stay-pill'), 'photo'));
+  const T = cfg.tools; const out = [];
+  out.push(`<div class="trip-sec tp-trip">${tripLineHTML(cfg)}</div>`);
+  if (T.travel || T.stay) out.push(tpCardHTML(cfg, air));
+  if (canAddTrip(cfg)) out.push(`<p class="muted small tp-add add-bk">${t('Booked something elsewhere?')} <button type="button" class="link" data-addbooking>${t('Add a booking')}</button></p>`);
   if (T.travel || T.stay) out.push(`<div class="th-foot"><button type="button" class="btn sm th-show" data-th-show hidden></button></div>`);
   return out.join('');
 }
@@ -2798,7 +2937,8 @@ function wireEvent(cfg, art, seq, air, opts) {
   art._applyModes = applyModes;
   // rental counters come from Google: fetch them only once the Travel tab is actually open
   const loadCounters = () => { const cs = slot('rental') && slot('rental').querySelector('[data-slot="car-counters"]'); const pnl = art.querySelector('[data-panel="travel"]');
-    const ap = chosenAirport(cfg, air); if (!cs || gpBroken || (pnl && pnl.hidden)) return; gpCarsAll(cfg, ap).then(rows => { if (rows.length && document.body.contains(cs)) { cs.innerHTML = carCountersHTML(cfg, ap, rows, art); art._th && art._th(); } }).catch(() => {}); };
+    const ap = chosenAirport(cfg, air); if (!cs || gpBroken || (pnl && pnl.hidden) || cs.closest('.tp-more[hidden]')) return; gpCarsAll(cfg, ap).then(rows => { if (rows.length && document.body.contains(cs)) { cs.innerHTML = carCountersHTML(cfg, ap, rows, art); art._th && art._th(); } }).catch(() => {}); };
+  art._loadCounters = loadCounters;
   (art._showFns = art._showFns || []).push((k) => { if (k === 'travel') loadCounters(); else if (art._modesOpen) { art._modesOpen = false; applyModes(); } }); // leaving Travel settles the mode choice
   const refreshTrip = () => {
     const ap = chosenAirport(cfg, air);
@@ -2813,7 +2953,7 @@ function wireEvent(cfg, art, seq, air, opts) {
     if (art._osm && slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(art._osm, art));
     art._th && art._th();
     $$('[data-k]', art).forEach(i => { const tr = tripDates(cfg); if (document.activeElement !== i && tr[i.dataset.k] != null) i.value = tr[i.dataset.k]; });
-    art._pack && art._pack();
+    art._pack && art._pack(); art._tpPaint && art._tpPaint();
   };
   // "Flying into": one saved pick per event; the flights list, rental and My trip pickers all write it
   let apLast = (chosenAirport(cfg, air) || {}).iata;
@@ -2824,6 +2964,7 @@ function wireEvent(cfg, art, seq, air, opts) {
     LS.set(apKey(cfg), iata); apLast = iata; refreshTrip();
     const n = name && slot(name) && slot(name).querySelector(q); if (n) window.scrollBy(0, n.getBoundingClientRect().top - top); // keep the control under the finger
   };
+  art._setAirport = (iata) => setAirport(iata);
   art._apRefresh = () => { const ap = chosenAirport(cfg, air); if (ap && ap.iata !== apLast) { apLast = ap.iata; refreshTrip(); } };
   art.addEventListener('click', (e) => { const b = e.target.closest('[data-ap]'); if (b) setAirport(b.dataset.ap, b); });
   art.addEventListener('click', (e) => { if (!e.target.closest('[data-ap-change]')) return; AP_OPEN.add(apKey(cfg)); refreshTrip(); const p = slot('flights') && slot('flights').querySelector('.ap-pick'); if (p) p.focus({ preventScroll: true }); });
@@ -2856,7 +2997,8 @@ function wireEvent(cfg, art, seq, air, opts) {
   const oi = art.querySelector('#ep-origin');
   if (oi) {
     const list = oi.nextElementSibling;
-    const pick = (a) => { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; list.hidden = true; refreshTrip(); };
+    const fold = () => { if (!art._tpEdit && art._tpLine) art._tpLine(true); }; // a first From folds into the trip line
+    const pick = (a) => { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; list.hidden = true; refreshTrip(); fold(); };
     oi.addEventListener('input', () => {
       const res = searchAirports(oi.value.replace(/\(.*\)/, ''));
       if (!oi.value.trim()) { LS.del('origin'); refreshTrip(); }
@@ -2872,10 +3014,11 @@ function wireEvent(cfg, art, seq, air, opts) {
     oi.addEventListener('change', () => {
       const v = oi.value.trim(); const m = v.match(/\(([A-Za-z]{3})\)\s*$/); const byCode = m && airportByCode(m[1].toUpperCase());
       const a = byCode || (v ? searchAirports(v.replace(/\(.*\)/, ''))[0] : null);
-      if (a) { if (LS.get('origin') !== a[0] || oi.value !== `${a[2] || a[1]} (${a[0]})`) { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; refreshTrip(); } }
+      if (a) { if (LS.get('origin') !== a[0] || oi.value !== `${a[2] || a[1]} (${a[0]})`) { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; refreshTrip(); fold(); } }
       else if (LS.get('origin')) { LS.del('origin'); refreshTrip(); }
     });
   }
+  wireTripPlan(cfg, art, air);
   refreshTrip(); applyModes();
 
   if (cfg.start && (slot('weather') || art._pack)) {
@@ -2913,6 +3056,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       if (!alive()) return; art._osm = d; art._useSrc(d.src === 'google' ? 'google' : 'osm');
       const at = art.querySelector('.ev-foot [data-slot="attrib"]'); if (at && d.snapshot && !art.querySelector('.ev-foot [data-slot="snap"]')) at.insertAdjacentHTML('beforebegin', `<p data-slot="snap">${esc(t('Nearby places as mapped on {d}', { d: /^\d{4}-\d{2}-\d{2}$/.test(d.snapshot) ? fmt(d.snapshot, { month: 'short', day: 'numeric', year: 'numeric' }) : d.snapshot }))}</p>`);
       if (slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(d, art));
+      art._tpPaint && art._tpPaint();
       setPill(art, 'stay-pill', d.hotels && d.hotels.length ? `${ccSvg('hotels')}${esc(t('{n} hotels', { n: Math.min(30, d.hotels.length) }))}` : '');
       if (slot('sights')) slot('sights').innerHTML = sightsHTML(cfg, withArt(d, art));
       if (slot('transit')) slot('transit').innerHTML = transitHTML(cfg, d);
@@ -2927,6 +3071,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       const msg = (what, q) => `<p class="muted">${t('Nearby places could not be loaded right now.')}</p>${ext(L.place(q, placeLabel(v)), t('Search on Google Maps'), 'btn')}`;
       if (slot('food')) slot('food').innerHTML = msg('restaurants', 'restaurants near ' + v.name);
       if (slot('hotels')) slot('hotels').innerHTML = msg('hotels', 'hotels near ' + v.name);
+      art._osmFail = true; art._tpPaint && art._tpPaint();
       if (slot('sights')) slot('sights').innerHTML = msg('sights', 'things to do near ' + v.name);
       if (slot('transit')) slot('transit').innerHTML = `<p class="muted">${t('Nearby stations could not be loaded right now.')}</p>${ext(L.dir(v, 'transit'), t('Transit directions'), 'btn')}`;
     });

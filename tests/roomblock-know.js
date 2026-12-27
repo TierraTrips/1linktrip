@@ -50,7 +50,7 @@ const WED = (x, more = {}) => ({ v: 2, type: 'Wedding', title: 'Maya & Leo — T
       ok(await overflow(page) === 0, `@${w} no overflow (Event)`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/roomblock-know-${w}.png`, fullPage: true });
       let tt = await travel(page);
-      ok(!!(await page.$('.ev-panel[data-panel="travel"] .block-row')) && /MAYALEO27/.test(tt) && /Book by Jan 15/.test(tt), `@${w} Travel → Where to stay still has the room block`);
+      ok(!!(await page.$('.ev-panel[data-panel="travel"] [data-tp-it="stay"] .tp-c[data-tp-v="block"]')) && /MAYALEO27/.test(tt) && /Book by Jan 15/.test(tt), `@${w} Travel → Place to stay still has the room block (first choice, terms under its button)`);
       ok(await overflow(page) === 0, `@${w} no overflow (Travel)`);
       // ---- 2. book-by date passed: said plainly on both tabs ----
       await open(page, WED({ ...BLOCK, blockBy: '2025-01-15' }));

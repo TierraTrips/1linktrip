@@ -16,7 +16,7 @@ const ESENCIA = { name: 'Hotel Esencia', address: '77734 Xpu Há, Quintana Roo, 
 const CFG = { v: 2, type: 'Wedding', title: 'Maya & Leo — Tulum', start: '2027-03-12', end: '2027-03-14', tz: 'America/Cancun', venue: ESENCIA,
   tools: { weather: false, travel: true, stay: true, nearby: false, tours: false, mytrip: true, packing: false, shopping: false } };
 async function setup(browser, w = 390) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, serviceWorkers: 'block' }); await require('./_travel-open')(ctx); // the trip-plan rows and More sites folds, opened
   await ctx.route(/googleapis|gstatic|overpass|nominatim|maps\.mail\.ru|open-meteo|tile\.openstreetmap|timeapi|photon|functions\/v1|auth\/v1|rest\/v1/, r => r.abort());
   const page = await ctx.newPage(); page._err = []; page.on('pageerror', e => page._err.push(String(e)));
   await page.goto(BASE); await page.waitForFunction(() => window.__ep && window.AIRPORTS);
@@ -173,14 +173,15 @@ const guest = (page) => page.evaluate(() => ({
         aps: document.querySelectorAll('[data-ap-sel], .ap-pick, .ap-code, .ap-transfer, [data-slot="ap-mine"] select').length,
         kayakCars: document.querySelectorAll('a[href*="kayak.com/cars"]').length,
         nearAp: [...document.querySelectorAll('[data-slot="stay-links"] a')].some(a => /Hotels near/.test(a.textContent)),
-        modes: [...document.querySelectorAll('.mode-bar [data-tmode]')].filter(b => !b.hidden).map(b => b.dataset.tmode),
-        order: [...document.querySelectorAll('#sec-travel [data-mode]')].map(e => e.dataset.mode),
+        rows: [...document.querySelectorAll('[data-tp-it]')].map(e => e.dataset.tpIt), // Travel's trip plan (12/26): no Flight row
+        modes: [...document.querySelectorAll('[data-tp-it="go"] [data-tp-pick]')].map(b => b.dataset.tpV),
+        order: [...document.querySelectorAll('#tp-m-go > [data-tp-part]')].map(e => e.dataset.tpPart),
         flights: [...document.querySelectorAll('[data-slot="flights"] a')].map(a => [a.textContent, decodeURIComponent(a.href)]),
         rental: [...document.querySelectorAll('[data-slot="rental"] a')].map(a => a.textContent),
       }));
       ok(nf.side[0] !== 'Fly into' && nf.side.join(' ') === 'Fri MAR 12', `@${w} No airport: ticket shows the date, not Fly into (${nf.side.join(' ')})`);
       ok(nf.aps === 0 && nf.kayakCars === 0 && !nf.nearAp, `@${w} No airport: no airport list, picker, transfer, airport rentals or Hotels near airport ${JSON.stringify(nf)}`);
-      ok(nf.order[0] === 'drive' && nf.order[nf.order.length - 1] === 'fly' && nf.modes[0] === 'all' && nf.modes[1] === 'drive' && nf.modes[nf.modes.length - 1] === 'fly', `@${w} No airport: Getting there leads with Driving, flights last (sections ${nf.order}, pills ${nf.modes})`);
+      ok(!nf.rows.includes('fly') && nf.order[0] === 'drive' && nf.order[nf.order.length - 1] === 'fly' && nf.modes.join() === 'drive,transit', `@${w} No airport: no Flight row; Getting there leads with Driving, flights last (rows ${nf.rows}, sections ${nf.order}, choices ${nf.modes})`);
       ok(nf.flights.length === 1 && /Flights to Xpu Há/.test(nf.flights[0][0]) && /Flights to Xpu Há/.test(nf.flights[0][1]) && !/[?&](utm_|aff|ref=)/.test(nf.flights[0][1]) && !/\b(CUN|CZM|TQO)\b/.test(nf.flights[0][1]), `@${w} No airport: one plain flight search to the town ${JSON.stringify(nf.flights)}`);
       ok(nf.rental.some(t => /Rental desks near the venue/.test(t)), `@${w} No airport: rental desks near the venue stay ${JSON.stringify(nf.rental)}`);
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(300);

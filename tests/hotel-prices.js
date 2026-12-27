@@ -20,7 +20,7 @@ const P = (name, lat, lon, from, to, country = 'Japan', cc = 'jp') => ({ name, a
     stops: [P('Tokyo', 35.6764, 139.65, '2027-04-01', '2027-04-04'), P('Kyoto', 35.0116, 135.7681, '2027-04-04', '2027-04-08'), P('Osaka', 34.6937, 135.5023, '2027-04-08', '2027-04-10')], schedule: [],
     tools: { travel: true, stay: true, tours: false, nearby: false, weather: false, mytrip: false, packing: false } };
   for (const w of [390, 320]) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); await require('./_travel-open')(ctx); // the trip-plan rows and More sites folds, opened
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
     await page.route('https://places.googleapis.com/**', (r) => {
       const b = JSON.parse(r.request().postData() || '{}'); const c = ((b.locationRestriction || b.locationBias || {}).circle || { center: { latitude: 0, longitude: 0 } }).center; const ty = (b.includedTypes || [])[0];
