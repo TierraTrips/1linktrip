@@ -58,11 +58,12 @@ function fakeSupabase(email) {
 
   // ---- signed in ----
   await signIn(); await p.goto(BASE + '#'); await p.reload(); await p.waitForSelector('[data-hm-acct-b]');
-  ok(/My pages/.test(await p.textContent('[data-hm-acct] a.hm-pill')), 'home, signed in: My pages instead of Sign in');
+  ok(!(await p.$('[data-hm-acct] a.hm-pill')) && !(await p.$('#share-app')), 'home, signed in: only the profile icon (no pill, no share)');
   ok(!/Sign in/.test(await p.textContent('.hm-nav')), 'home, signed in: no Sign in in the header');
   await p.click('[data-hm-acct-b]'); await p.waitForSelector('#hm-acct-m:not([hidden]) .acct-who b');
   ok((await p.textContent('#hm-acct-m .acct-who')).includes(EMAIL), 'home account menu: Signed in as <email>');
   ok(await vis('#hm-acct-m [data-acct-out]'), 'home account menu: Sign out button visible');
+  ok(await vis('#hm-acct-m a.hm-acct-mp[href="#mine"]'), 'home account menu: My pages link');
   ok(await p.getAttribute('[data-hm-acct-b]', 'aria-expanded') === 'true', 'home account button: aria-expanded');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/acct-home-signedin-390.png` });
   await p.click('.hm-main h2, .hm-or'); await p.waitForTimeout(150);

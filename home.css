@@ -219,3 +219,9 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-acct-m[hidden] { display: none; }
 .hm-acct-m .acct-row { flex-direction: column; align-items: stretch; }
 .hm-acct-m .acct-out { width: 100%; }
+
+/* the header keeps only Sign in or the profile icon (Dylan 12/27); My pages moved into the profile menu */
+.hm-acct-mp { display: block; font: 650 16px/1.2 var(--sans); color: var(--forest); text-decoration: none; padding: 4px 2px 12px; margin-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.hm-acct-mp:hover { text-decoration: underline; }
+/* the photo header is its own layer (isolation), so while the profile menu is open the header sits above the paste box */
+.hm-hero:has(#hm-acct-m:not([hidden])) { z-index: 5; }

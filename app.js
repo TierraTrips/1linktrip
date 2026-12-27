@@ -1837,7 +1837,7 @@ new MutationObserver(homeChrome).observe(document.getElementById('app'), { child
 const PERSON_IC = '<svg class="hm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6"/></svg>';
 function hmAcctHTML() {
   if (!SB || !LS.get('signedIn')) return `<a class="hm-pill" href="#mine">${t('Sign in')}</a>`;
-  return `<a class="hm-pill" href="#mine">${t('My pages')}</a><button type="button" class="hm-ib hm-acct-b" data-hm-acct-b aria-expanded="false" aria-controls="hm-acct-m" aria-label="${esc(t('Account'))}" title="${esc(t('Account'))}">${PERSON_IC}</button><div class="hm-acct-m" id="hm-acct-m" hidden><div data-hm-acct-row></div></div>`;
+  return `<button type="button" class="hm-ib hm-acct-b" data-hm-acct-b aria-expanded="false" aria-controls="hm-acct-m" aria-label="${esc(t('Account'))}" title="${esc(t('Account'))}">${PERSON_IC}</button><div class="hm-acct-m" id="hm-acct-m" hidden><a class="hm-acct-mp" href="#mine">${t('My pages')}</a><div data-hm-acct-row></div></div>`;
 }
 function hmAcctWire() {
   const w = $('[data-hm-acct]'); if (!w) return;
@@ -1857,7 +1857,7 @@ function renderLanding() {
   $('#app').innerHTML = `
   <main class="land home hm">
     <div class="hm-top hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" alt="" decoding="async" fetchpriority="high">
-      <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span>${navigator.share ? `<button type="button" class="hm-ib" id="share-app" aria-label="${esc(t('Share'))}">${hmIc('share')}</button>` : ''}</span></header>
+      <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span></span></header>
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
       <div class="hm-start">
