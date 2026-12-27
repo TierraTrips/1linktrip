@@ -233,3 +233,11 @@ window.EP_I18N = {"es":{"Apartments":"Apartamentos","Homes":"Casas","None nearby
   add('it', {"Stays": "Alloggi", "Flights & trains": "Voli e treni", "Other bookings": "Altre prenotazioni"});
   add('ja', {"Stays": "宿泊", "Flights & trains": "フライトと列車", "Other bookings": "その他の予約"});
 })(window.EP_I18N);
+(function (I) { const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', {"Sights near {c}": "Lugares de interés cerca de {c}"});
+  add('fr', {"Sights near {c}": "À voir près de {c}"});
+  add('pt', {"Sights near {c}": "Pontos turísticos perto de {c}"});
+  add('de', {"Sights near {c}": "Sehenswertes bei {c}"});
+  add('it', {"Sights near {c}": "Da vedere vicino a {c}"});
+  add('ja', {"Sights near {c}": "{c}周辺の見どころ"});
+})(window.EP_I18N);

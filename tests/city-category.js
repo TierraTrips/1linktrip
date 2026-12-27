@@ -78,7 +78,7 @@ async function mk(browser, w, lang = '') {
   await page.route(/overpass|maps\.mail\.ru|open-meteo|tile\.openstreetmap|timeapi|nominatim|photon|maps\.googleapis|upload\.wikimedia/, r => r.abort());
   return { ctx, page, errors, reqs };
 }
-const lastSearch = (reqs) => [...reqs].reverse().find(x => /searchNearby|searchText/.test(x.url) && !Object.keys(HOTELS).some(k => (x.b.textQuery || '').toLowerCase().startsWith(k)));
+const lastSearch = (reqs, type) => [...reqs].reverse().find(x => /searchNearby|searchText/.test(x.url) && (!type || (x.b.includedTypes || []).includes(type) || !!x.b.textQuery) /* a trip city's sights sweep runs alongside (12/27) */ && !Object.keys(HOTELS).some(k => (x.b.textQuery || '').toLowerCase().startsWith(k)));
 const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
 
 (async () => {
@@ -100,7 +100,7 @@ const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
     ok(lay.bar >= lay.map && lay.bar < lay.list && lay.tabs < lay.chips && lay.chips < lay.q, `@${w} under the map: city tabs, then category chips, then search ${JSON.stringify(lay)}`);
     // ---- City → that city's hotel, Category → the query ----
     await pick(page, 'city', '1'); await page.waitForTimeout(400);
-    s = lastSearch(reqs); ok(near(ctr(s).latitude, HOTELS['hotel granvia kyoto'][0], 0.002) && near(ctr(s).longitude, HOTELS['hotel granvia kyoto'][1], 0.002) && s.b.includedTypes.includes('restaurant'), `@${w} Kyoto: restaurants around Hotel Granvia Kyoto ${JSON.stringify(ctr(s))}`);
+    s = lastSearch(reqs, 'restaurant'); ok(near(ctr(s).latitude, HOTELS['hotel granvia kyoto'][0], 0.002) && near(ctr(s).longitude, HOTELS['hotel granvia kyoto'][1], 0.002) && s.b.includedTypes.includes('restaurant'), `@${w} Kyoto: restaurants around Hotel Granvia Kyoto ${JSON.stringify(ctr(s))}`);
     ok(near((await page.evaluate(() => window.__gmap.c)).lat, HOTELS['hotel granvia kyoto'][0], 0.002), `@${w} Kyoto: map re-centered on the Kyoto hotel`);
     ok(/Kyoto/.test(await page.textContent('[data-slot="hotel"]')), `@${w} Kyoto: the hotel bar follows`);
     ok(/[?&]city=kyoto/.test(page.url()), `@${w} the address bar carries city=kyoto (${page.url().split('?')[1]})`);
@@ -118,7 +118,7 @@ const ctr = (x) => (x.b.locationRestriction || x.b.locationBias).circle.center;
     }
     // Osaka works the same (every city, not just the first)
     await pick(page, 'city', '2'); await page.waitForTimeout(400);
-    s = lastSearch(reqs); ok(near(ctr(s).latitude, HOTELS['cross hotel osaka'][0], 0.002) && (s.b.includedTypes || []).includes('cafe'), `@${w} Osaka · Cafés around Cross Hotel Osaka`);
+    s = lastSearch(reqs, 'cafe'); ok(near(ctr(s).latitude, HOTELS['cross hotel osaka'][0], 0.002) && (s.b.includedTypes || []).includes('cafe'), `@${w} Osaka · Cafés around Cross Hotel Osaka`);
     // text search inside the city: "ramen" with Kyoto chosen
     await pick(page, 'city', '1'); await page.waitForTimeout(300);
     await page.fill('[data-gp-q]', 'ramen'); await page.click('[data-gp-go]'); await page.waitForTimeout(500);

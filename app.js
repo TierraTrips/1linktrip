@@ -1517,7 +1517,9 @@ function stayLinks(cfg, ap = chosenAirport(cfg)) {
     addTripBtn(cfg, 'hotel', q, t('Hotel in {c}', { c: v.city || q })), near, nearAdd].join('')}`;
 }
 function toursHTML(cfg) {
-  return `<h3 class="sub-h">${t('Sights near the venue')}</h3>
+  // a trip with a route: the sights around the city picked in Nearby (its hotel, or the city), never the one "venue" point
+  const c0 = tripRouted(cfg) ? hotelStops(cfg)[0] : null;
+  return `<h3 class="sub-h" data-sights-h>${c0 ? esc(t('Sights near {c}', { c: cityLabel(c0) })) : t('Sights near the venue')}</h3>
     <div data-slot="sights">${loading(t('sights'))}</div>
     <div class="row-links tiles2" data-slot="tour-links">${tourLinks(cfg)}</div>`;
 }
@@ -1537,7 +1539,7 @@ function sightsHTML(cfg, data) {
     return `<li class="scard${fold ? ' more' : ''}"><button type="button" class="sc-pic" ${at} tabindex="-1" aria-hidden="true">${cardImHTML('sights', photoOf(x), `<span class="sc-cap"><strong>${esc(x.name)}</strong><small>${r ? `<i>★</i> ${esc(nfix(r, 1))} · ` : ''}${esc(dl)}</small></span>`)}</button>
     <div><b class="vh">${esc(x.name)}</b><span class="vh">${esc([t(x.kind), r ? `★ ${nfix(r, 1)}` : ''].filter(Boolean).join(' · '))}</span>
       <div class="mini"><button type="button" class="mini-b" ${at}>${t('Details')}</button>${x.website ? ext(x.website, t('Website'), 'mini-b') : ''}</div></div>
-    <span class="dist vh">${esc(fmtDist(x.d, v.cc))}<small>${x.d < 2000 ? walkTxt(x.d) : t('from the venue')}</small></span></li>`; };
+    <span class="dist vh">${esc(fmtDist(x.d, v.cc))}<small>${x.d < 2000 ? walkTxt(x.d) : cfg._near ? t('from {a}', { a: cfg._near }) : t('from the venue')}</small></span></li>`; };
   if (art) return nearListRegister(art, 'sights', cfg, xs.slice(0, 30).map(x => ({ ...x, rating: (x.g && x.g.rating) || 0, count: (x.g && x.g.count) || 0 })), card, { more: 8, walkLabel: t('Walking distance'), ul: 'plist rich scards' });
   return `<ul class="plist rich scards">${xs.slice(0, 8).map(x => card(x, false)).join('')}</ul>${photoCredits(xs.slice(0, 8))}`;
 }
@@ -3476,10 +3478,19 @@ function wireEvent(cfg, art, seq, air, opts) {
   };
   if (mapCtl) mapCtl.onArea(osmAt);
   // the City dropdown on the OpenStreetMap list: that city's hotel (or the city) and its places
+  // Things to do on a trip: the sights around the picked city's hotel (or the city point), labelled with the city
+  art._tripSights = () => {
+    const el = slot('sights'); if (!el || !tripRouted(cfg)) return; const ss = hotelStops(cfg); const i = Math.min(art._stop || 0, ss.length - 1); const st = ss[i]; if (!st) return;
+    const h = art._hotelAt ? art._hotelAt(i) : null; const c = h && h.lat != null ? h : st;
+    const hd = art.querySelector('[data-sights-h]'); if (hd) hd.textContent = t('Sights near {c}', { c: cityLabel(st) });
+    const key = `${(+c.lat).toFixed(4)},${(+c.lon).toFixed(4)}`; if (el._at === key) return; el._at = key; el.innerHTML = loading(t('sights'));
+    nearby(c.lat, c.lon).then(d => { if (!alive() || el._at !== key) return; el.innerHTML = sightsHTML({ ...cfg, venue: { ...cfg.venue, name: cityLabel(st), lat: c.lat, lon: c.lon }, _near: cityLabel(st) }, withArt(d, art)); })
+      .catch(() => { if (alive() && el._at === key) el.innerHTML = `<p class="muted">${t('Nearby places could not be loaded right now.')}</p>${ext(L.place('things to do', cityLabel(st)), t('Search on Google Maps'), 'btn')}`; });
+  };
   art._osmCity = (i) => {
     const ss = hotelStops(cfg); if (!ss[i] || gmode) return; art._stop = i; const h = art._hotelAt ? art._hotelAt(i) : null;
     art._center = h || ss[i]; art._fromHotel = !!h; art._hotelPt = h; const c = ccCities(cfg)[i]; ccSet(cfg, 'nearby', { city: c ? c.k : '' });
-    if (mapCtl) mapCtl.center(art._center.lat, art._center.lon, h ? 15 : 13); art._hotelUI && art._hotelUI(); osmAt(art._center);
+    if (mapCtl) mapCtl.center(art._center.lat, art._center.lon, h ? 15 : 13); art._hotelUI && art._hotelUI(); osmAt(art._center); art._tripSights && art._tripSights();
   };
   gmode = wireGPlaces(cfg, art, mapCtl, () => {
     gmode = false; if (mapCtl) mapCtl.osmMode(); const s0 = slot('food'); if (s0) s0.innerHTML = loading(t('places to eat'));
@@ -3494,7 +3505,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       if (slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(d, art));
       art._tpPaint && art._tpPaint();
       setPill(art, 'stay-pill', d.hotels && d.hotels.length ? `${ccSvg('hotels')}${esc(t('{n} hotels', { n: Math.min(30, d.hotels.length) }))}` : '');
-      if (slot('sights')) slot('sights').innerHTML = sightsHTML(cfg, withArt(d, art));
+      if (slot('sights')) { if (tripRouted(cfg) && art._tripSights) art._tripSights(); else slot('sights').innerHTML = sightsHTML(cfg, withArt(d, art)); }
       if (slot('transit')) slot('transit').innerHTML = transitHTML(cfg, d);
       if (slot('access-wrap')) { slot('access-wrap').innerHTML = accessHTML(cfg, d); art._cx && art._cx(); }
       if (!Object.values(d.transit).some(xs => xs.length)) { const tb = art.querySelector('[data-tmode="transit"]'); if (tb) { tb.hidden = true; const bar = tb.parentElement; if ($$('[data-tmode]:not([hidden])', bar).length < 3) bar.hidden = true; } }
@@ -6999,7 +7010,7 @@ function wireGPlaces(cfg, art, mapCtl, onFail) {
   // a city: its hotel (or the city itself) becomes where searches start and distances are measured from
   art._nearCity = (i) => {
     if (!ss[i]) return; const st = ss[i]; art._stop = i; const h = art._hotelAt ? art._hotelAt(i) : null; art._center = h || st; art._fromHotel = !!h; art._hotelPt = h;
-    if (mapCtl) mapCtl.center(art._center.lat, art._center.lon, h ? 15 : 13); art._hotelUI && art._hotelUI(); started = true; load(); save(true);
+    if (mapCtl) mapCtl.center(art._center.lat, art._center.lon, h ? 15 : 13); art._hotelUI && art._hotelUI(); started = true; load(); save(true); art._tripSights && art._tripSights();
   };
   (art._showFns = art._showFns || []).push((k) => { if (k === 'nearby') go(); });
   bodyEl.innerHTML = gpHTML(cfg, art, null); renderBar();
@@ -8143,11 +8154,11 @@ function hotelBarHTML(cfg, art) {
   const sub = (x) => x.lat == null ? t('Finding it on the map…') : [hotelDates(x), x.src === 'booking' ? t('From your bookings') : x.src === 'host' ? t('From the itinerary') : (x.addr || '').split(',')[0]].filter(Boolean).join(' · ');
   const form = `<form class="hb-set" onsubmit="return false"><label for="hb-q">${esc(t('Other hotel…'))}${city ? ` <small class="muted">${esc(city)}</small>` : ''}</label><div class="search"><input id="hb-q" data-hotel-q placeholder="${t('Search your hotel')}" autocomplete="off"><button type="submit" class="btn sm" data-hotel-find>${t('Find')}</button></div><button type="button" class="link" data-hotel-cancel>${t('Cancel')}</button><p class="hint" data-hotel-msg role="status" aria-live="polite"></p></form>`;
   if (art._hotelEdit) return form;
-  const row = (x, k) => `<li class="hb-r${hs.length > 1 && k === pick ? ' on' : ''}"><button type="button" class="hb-go" data-hotel-pick="${k}" aria-pressed="${k === pick}"><img class="hb-ic" src="${HOTEL_PIN}" alt=""><span class="hb-t"><b>${esc(x.name)}</b><small class="muted">${esc(sub(x))}</small></span></button>${x.src !== 'host' && x.id ? `<button type="button" class="btn sm bk-rm hb-rm" data-hotel-del="${esc(x.id)}" aria-label="${esc(t('Remove {n}', { n: x.name }))}">${TRASH_IC}${t('Remove')}</button>` : ''}</li>`;
+  const row = (x, k) => `<li class="hb-r${hs.length > 1 && k === pick ? ' on' : ''}"><button type="button" class="hb-go" data-hotel-pick="${k}" aria-pressed="${k === pick}"><img class="hb-ic" src="${HOTEL_PIN}" alt=""><span class="hb-t"><b>${esc(trHotelLabel(x.name, ss[i]))}</b><small class="muted">${esc(sub(x))}</small></span></button>${x.src !== 'host' && x.id ? `<button type="button" class="btn sm bk-rm hb-rm" data-hotel-del="${esc(x.id)}" aria-label="${esc(t('Remove {n}', { n: x.name }))}">${TRASH_IC}${t('Remove')}</button>` : ''}</li>`;
   const browse = art._gp ? `<button type="button" class="btn sm hb-browse" data-hotel-browse>${ccIcon('hotels')}${t('Hotels')}</button>` : '';
   // the organizer's hotels for nights the guest has no hotel yet: suggestions, one tap to choose (invite link)
   const sugs = cfg._sug ? (hotelsNow(cfg, { sug: true })[i] || []).filter(h => h.src === 'sug') : [];
-  const srow = (x) => `<li class="hb-r hb-sr"><button type="button" class="hb-go" data-hotel-see="${esc(x.name)}"><img class="hb-ic" src="${HOTEL_PIN}" alt=""><span class="hb-t"><b>${esc(x.name)}</b><small class="muted">${esc([hotelDates(x), t('Suggested by the organizer')].filter(Boolean).join(' · '))}</small></span></button>${hsSlotHTML(cfg, { ...x, sug: 1, ci: i }, true)}</li>`;
+  const srow = (x) => `<li class="hb-r hb-sr"><button type="button" class="hb-go" data-hotel-see="${esc(x.name)}"><img class="hb-ic" src="${HOTEL_PIN}" alt=""><span class="hb-t"><b>${esc(trHotelLabel(x.name, ss[i]))}</b><small class="muted">${esc([hotelDates(x), t('Suggested by the organizer')].filter(Boolean).join(' · '))}</small></span></button>${hsSlotHTML(cfg, { ...x, sug: 1, ci: i }, true)}</li>`;
   const sugHTML = sugs.length ? `<p class="lbl hb-sl">${esc(t('Suggested'))}</p><ul class="hb-list hb-sugs">${sugs.map(srow).join('')}</ul>` : '';
   return `<div class="hb hb-box"><p class="lbl">${esc(lbl)}</p>${hs.length ? `<ul class="hb-list">${hs.map(row).join('')}</ul>` : `<p class="hb-none muted">${esc(t('No hotel yet'))}</p>`}${sugHTML}<div class="hb-acts">${browse}<button type="button" class="btn sm ghost" data-hotel-add>${t('Other hotel…')}</button></div></div>`;
 }

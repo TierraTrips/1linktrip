@@ -31,7 +31,10 @@ const meteo = (r) => { const u = new URL(r.request().url()); const a = u.searchP
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
     await page.route(/open-meteo/, meteo);
-    await page.route(/overpass|nominatim|googleapis\.com\/(?!css)|tile\.openstreetmap|timeapi|photon|ai-import|supabase/, r => r.abort());
+    // the OpenStreetMap places query (no Google here): remember where each search is centered, then refuse it
+    const around = []; page._around = around;
+    await page.route(/overpass|maps\.mail\.ru/, r => { const m = decodeURIComponent(r.request().postData() || '').match(/around:\d+,(-?[\d.]+),(-?[\d.]+)/); if (m) around.push([+m[1], +m[2]]); return r.abort(); });
+    await page.route(/nominatim|googleapis\.com\/(?!css)|tile\.openstreetmap|timeapi|photon|ai-import|supabase/, r => r.abort());
     await page.goto(BASE); await page.waitForFunction(() => window.__ep && window.EXAMPLES); await page.evaluate(() => localStorage.clear());
     return { ctx, page, errors };
   };
@@ -97,6 +100,11 @@ const meteo = (r) => { const u = new URL(r.request().url()); const a = u.searchP
     await page.click('dialog.tsheet[open] .tsh-pane:not([hidden]) [data-route-stop="3"]'); await page.waitForTimeout(500);
     ok(await page.$eval('.ev-panel[data-panel="nearby"]', p => !p.hidden) && !(await page.$('dialog.tsheet[open]')), 'Things to do in Kyoto: sheet closes, Nearby opens');
     ok(await page.$eval('.ev-panel[data-panel="nearby"] [data-slot="hotel"]', e => e.textContent).then(x => !/No hotel yet/.test(x) && /Hyatt Place Kyoto/.test(x)).catch(() => false), 'Nearby: Kyoto\'s booked hotel is the hotel (not "No hotel yet")');
+    ok(await page.$$eval('.ev-panel[data-panel="nearby"] [data-slot="hotel"] .hb-t b', bs => bs.map(b => b.textContent)).then(xs => xs.length && xs.every(x => !/\(Kyoto\)/.test(x))), 'Nearby hotel bar: no "(Kyoto)" after the name');
+    await page.waitForTimeout(600);
+    ok(await page.textContent('[data-sights-h]') === 'Sights near Kyoto', `Things to do: "${await page.textContent('[data-sights-h]')}"`);
+    const kyotoAsk = page._around.some(([la, lo]) => Math.abs(la - 35.01156) < 0.08 && Math.abs(lo - 135.76815) < 0.08);
+    ok(kyotoAsk, `sights searched around Kyoto, not the west-Tokyo venue point ${JSON.stringify(page._around.slice(-3))}`);
     // booked hotels are never "Suggested"
     ok((await page.$$('.ev-panel[data-panel="event"] .sug-tag, .ev-panel[data-panel="nearby"] .hb-sugs')).length === 0, 'no "Suggested" for the booked hotels (Event tab, Nearby)');
     await page.click('[data-tab-go="event"][role="tab"]'); await page.click('.tile[data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open]');
