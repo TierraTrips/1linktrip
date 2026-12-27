@@ -100,7 +100,7 @@ const overflow = (page) => page.evaluate(() => { const cw = document.documentEle
     ok(['wedding', 'conference', 'race'].every(k => links.includes(`?demo=${k}&view=organizer`) && links.includes(`?demo=${k}`)), `#examples: organizer + guest links for all three (${links.join(' ')})`);
     ok((await overflow(page)).length === 0, '#examples: no overflow at 390');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/examples-390.png`, fullPage: true });
-    await page.goto(BASE + '?demo=wedding'); await page.waitForSelector('#sec-schedule', { timeout: 30000 });
+    await page.goto(BASE + '?demo=wedding'); await page.waitForSelector('#sec-schedule', { timeout: 30000, state: 'attached' });
     ok(!(await page.$('#org-bar')), '?demo=wedding (no view=organizer) is still the guest page');
     await ctx.close();
   }

@@ -25,7 +25,7 @@ async function setup(browser, w = 390) {
 const pack = (page, c) => page.evaluate((c) => window.__ep.packEvent(window.__ep.normalize(JSON.parse(JSON.stringify(c)))), c);
 // everything on the guest page that names "the" airport
 const guest = (page) => page.evaluate(() => ({
-  stub: (document.querySelector('.stub-side .code') || {}).textContent || '',
+  stub: (document.querySelector('.stub-side .code, .tiles [data-tile="fly"]') || {}).textContent || '', // Dylan 12/26: no airport on the Event tab any more (Travel only)
   chip: [...document.querySelectorAll('[data-slot="flights"] .airports li.on .ap-code')].map(b => b.textContent).join(), // the chosen airport (a settled one is folded to it + Change)
   sel: [...document.querySelectorAll('[data-ap-sel]')].map(s => s.value),
   kayak: [...document.querySelectorAll('[data-slot="rental"] a[href*="kayak.com/cars"]')].map(a => (a.href.match(/cars\/(\w+)\//) || [])[1]).join(),
@@ -64,7 +64,7 @@ const guest = (page) => page.evaluate(() => ({
       await page.evaluate(() => localStorage.clear());
       await page.goto(BASE + '#e=' + await pack(page, CFG) + '&t=travel'); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(500);
       let g = await guest(page);
-      ok(g.stub === 'CUN' && g.chip === 'CUN' && g.sel.length && g.sel.every(x => x === 'CUN') && g.kayak === 'CUN' && /CUN/.test(g.transfer), `@${w} guest, automatic: ticket, flights, rental picker, Kayak cars, transfer all CUN ${JSON.stringify(g)}`);
+      ok(!g.stub && g.chip === 'CUN' && g.sel.length && g.sel.every(x => x === 'CUN') && g.kayak === 'CUN' && /CUN/.test(g.transfer), `@${w} guest, automatic: ticket, flights, rental picker, Kayak cars, transfer all CUN ${JSON.stringify(g)}`);
       ok(/CZM/.test(g.list) && /TQO/.test(g.list), `@${w} CZM and TQO still listed to pick (${g.list})`);
       ok((await overflow(page)).length === 0, `@${w} Travel tab: no overflow ${(await overflow(page)).join(' ')}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/fly-travel-auto-${w}.png`, fullPage: true });
@@ -82,15 +82,15 @@ const guest = (page) => page.evaluate(() => ({
       await page.selectOption('#f-fly', 'TQO'); await page.waitForTimeout(700);
       const dr = await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')));
       ok(dr && dr.flyInto === 'TQO', `@${w} picking TQO stores flyInto in the draft (${dr && dr.flyInto})`);
-      ok(await page.$eval('.b-frame .stub-side .code', e => e.textContent).catch(() => '') === 'TQO', `@${w} builder preview ticket follows: TQO`);
+      ok(!(await page.$('.b-frame .stub-side .code, .b-frame .tiles [data-tile="fly"]')) && /TQO/.test(await page.$eval('.b-frame [data-slot="flights"]', e => e.textContent).catch(() => '')), `@${w} builder preview: TQO on the Travel tab, no airport on the Event tab`);
       // the draft, packed and opened again in the builder, keeps it
       await page.goto(BASE + '#edit=' + await pack(page, dr)); await page.reload(); await page.waitForSelector('[data-acc="when"]'); await page.evaluate(() => { document.querySelector('[data-acc="when"]').open = true; }); await page.waitForSelector('#f-fly');
       ok(await page.$eval('#f-fly', s => s.value) === 'TQO', `@${w} builder reopened from the packed draft keeps TQO`);
       // No airport: stored, the preview ticket drops "Fly into" for the date, kept through a packed draft
       await page.selectOption('#f-fly', 'none'); await page.waitForTimeout(600);
       const drn = await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')));
-      const pv = await page.evaluate(() => ({ lbl: (document.querySelector('.b-frame .stub-side .lbl') || {}).textContent || '', code: (document.querySelector('.b-frame .stub-side .code') || {}).textContent || '' }));
-      ok(drn.flyInto === 'none' && pv.lbl !== 'Fly into' && pv.code === 'MAR', `@${w} No airport → draft flyInto 'none', preview ticket shows the date ${JSON.stringify([drn.flyInto, pv])}`);
+      const pv = await page.evaluate(() => ({ side: !!document.querySelector('.b-frame .stub-side'), tile: !!document.querySelector('.b-frame .tiles [data-tile="fly"]') }));
+      ok(drn.flyInto === 'none' && !pv.side && !pv.tile, `@${w} No airport → draft flyInto 'none', no airport on the preview's Event tab ${JSON.stringify([drn.flyInto, pv])}`);
       await page.goto(BASE + '#edit=' + await pack(page, drn)); await page.reload(); await page.waitForSelector('[data-acc="when"]'); await page.evaluate(() => { document.querySelector('[data-acc="when"]').open = true; }); await page.waitForSelector('#f-fly');
       ok(await page.$eval('#f-fly', s => s.value) === 'none', `@${w} builder reopened from the packed draft keeps No airport`);
       await page.selectOption('#f-fly', 'TQO'); await page.waitForTimeout(500);
@@ -119,14 +119,15 @@ const guest = (page) => page.evaluate(() => ({
       ({ ctx, page } = await setup(browser, w));
       await page.evaluate(() => localStorage.clear());
       await page.goto(BASE + '#edit=' + await pack(page, { ...CFG, flyInto: 'TQO' })); await page.waitForSelector('.b-form');
-      await page.click('.b-set-h [data-act="settings"]'); await page.waitForSelector('#preview .ev.onp .stub-side[data-ed="fly"] .onp-mk'); await page.waitForTimeout(500);
-      await page.click('#preview .stub-side .code'); await page.waitForSelector('#sheet[open] #sh-fly');
-      ok(await page.$eval('#sheet h2', e => e.firstChild.textContent) === 'Fly into' && await page.$eval('#sh-fly', s => s.value) === 'TQO', `@${w} on-page: tap the ticket's Fly into → Fly into sheet on TQO`);
+      await page.click('.b-set-h [data-act="settings"]'); await page.waitForSelector('#preview .ev.onp .stub-main[data-ed="when"]'); await page.waitForTimeout(500);
+      ok(!(await page.$('#preview [data-ed="fly"]')), `@${w} on-page: no Fly into target on the Event tab (Dylan 12/26)`);
+      await page.click('#preview .stub-main[data-ed="when"]'); await page.waitForSelector('#sheet[open] #sh-fly');
+      ok(await page.$eval('#sh-fly', s => s.value) === 'TQO', `@${w} on-page: tap the ticket → Date and place sheet with Fly into on TQO`);
       await page.selectOption('#sh-fly', 'none'); await page.waitForTimeout(600); await page.click('#sheet .btn.primary.big'); await page.waitForTimeout(500);
-      ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')).flyInto) === 'none' && await page.$eval('#preview .stub-side', e => !/Fly into/.test(e.textContent) && e.dataset.ed === 'fly'), `@${w} on-page: No airport saved; the ticket shows the date and stays editable`);
-      await page.click('#preview .stub-side[data-ed="fly"]'); await page.waitForSelector('#sheet[open] #sh-fly');
+      ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')).flyInto) === 'none', `@${w} on-page: No airport saved`);
+      await page.click('#preview .stub-main[data-ed="when"]'); await page.waitForSelector('#sheet[open] #sh-fly');
       await page.selectOption('#sh-fly', 'CUN'); await page.waitForTimeout(600); await page.click('#sheet .btn.primary.big'); await page.waitForTimeout(500);
-      ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')).flyInto) === 'CUN' && await page.$eval('#preview .stub-side .code', e => e.textContent) === 'CUN', `@${w} on-page: back to CUN from the ticket`);
+      ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:draft')).flyInto) === 'CUN' , `@${w} on-page: back to CUN from the same sheet`);
       await page.click('#preview .stub-main[data-ed="when"]'); await page.waitForSelector('#sheet[open]');
       ok(await page.$eval('#sh-fly', s => s.value).catch(() => null) === 'CUN', `@${w} on-page: Date and place sheet has Fly into too`);
       ok((await overflow(page)).length === 0, `@${w} on-page Fly into: no overflow ${(await overflow(page)).join(' ')}`);
@@ -141,7 +142,7 @@ const guest = (page) => page.evaluate(() => ({
       ok(un === 'TQO', `@${w} flyInto travels in the packed link (${un})`);
       await page.goto(BASE + '#e=' + packed + '&t=travel'); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(500);
       g = await guest(page);
-      ok(g.stub === 'TQO' && g.chip === 'TQO' && g.sel.every(x => x === 'TQO') && g.kayak === 'TQO' && /TQO/.test(g.rentalHead) && /TQO/.test(g.transfer), `@${w} organizer picked TQO: ticket, flights, rental, transfer follow ${JSON.stringify(g)}`);
+      ok(!g.stub && g.chip === 'TQO' && g.sel.every(x => x === 'TQO') && g.kayak === 'TQO' && /TQO/.test(g.rentalHead) && /TQO/.test(g.transfer), `@${w} organizer picked TQO: ticket, flights, rental, transfer follow ${JSON.stringify(g)}`);
       const gfl = await page.$$eval('[data-slot="flights"] li.on a[href*="google.com/travel/flights"]', as => as.map(a => decodeURIComponent(a.href)));
       ok(gfl.length && gfl.every(h => /Flights to TQO/.test(h)) && gfl.every(h => !/[?&](utm_|aff|ref=)/.test(h)), `@${w} the chosen airport's Google Flights search is TQO, plain link (${gfl[0]})`);
       // My trip doesn't presume flying: no "Flying into" until the guest picks an airport (or books a flight)
@@ -151,7 +152,7 @@ const guest = (page) => page.evaluate(() => ({
       // the organizer's Fly into settles Flights (folded to TQO): Change opens the others, then the guest picks (cb70fdc)
       await page.click('[data-tab-go="travel"]'); await page.click('[data-slot="flights"] [data-ap-change]'); await page.click('[data-ap="CZM"]'); await page.waitForTimeout(300);
       g = await guest(page);
-      ok(g.kayak === 'CZM' && g.stub === 'CZM', `@${w} a guest's own pick (CZM) beats the organizer's on their device ${JSON.stringify(g)}`);
+      ok(g.kayak === 'CZM' && !g.stub, `@${w} a guest's own pick (CZM) beats the organizer's on their device ${JSON.stringify(g)}`);
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(300);
       ok(await page.$eval('[data-slot="ap-mine"] select', s => s.value).catch(() => null) === 'CZM', `@${w} My trip: Flying into CZM once picked`);
       await page.click('[data-tab-go="travel"]');
@@ -162,14 +163,14 @@ const guest = (page) => page.evaluate(() => ({
       await page.evaluate(() => localStorage.clear());
       await page.goto(BASE + '#e=' + await pack(page, { ...CFG, flyInto: 'MID' }) + '&t=travel'); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(400);
       g = await guest(page);
-      ok(g.stub === 'MID' && g.chip === 'MID' && g.kayak === 'MID' && /MID/.test(g.list), `@${w} organizer pick outside the nearest three (MID) is listed and used ${JSON.stringify(g)}`);
+      ok(!g.stub && g.chip === 'MID' && g.kayak === 'MID' && /MID/.test(g.list), `@${w} organizer pick outside the nearest three (MID) is listed and used ${JSON.stringify(g)}`);
       ok(!page._err.length, `@${w} guest: no page errors ${page._err.join(' | ')}`);
 
       // ---- No airport: nothing presumes flying ----
       await page.evaluate(() => localStorage.clear());
       await page.goto(BASE + '#e=' + await pack(page, { ...CFG, flyInto: 'none' }) + '&t=travel'); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(500);
       const nf = await page.evaluate(() => ({
-        side: [...document.querySelectorAll('.stub-side > *')].map(e => e.textContent),
+        side: [...document.querySelectorAll('.stub-side > *')].map(e => e.textContent), fly: !!document.querySelector('.tiles [data-tile="fly"]'),
         aps: document.querySelectorAll('[data-ap-sel], .ap-pick, .ap-code, .ap-transfer, [data-slot="ap-mine"] select').length,
         kayakCars: document.querySelectorAll('a[href*="kayak.com/cars"]').length,
         nearAp: [...document.querySelectorAll('[data-slot="stay-links"] a')].some(a => /Hotels near/.test(a.textContent)),
@@ -179,7 +180,7 @@ const guest = (page) => page.evaluate(() => ({
         flights: [...document.querySelectorAll('[data-slot="flights"] a')].map(a => [a.textContent, decodeURIComponent(a.href)]),
         rental: [...document.querySelectorAll('[data-slot="rental"] a')].map(a => a.textContent),
       }));
-      ok(nf.side[0] !== 'Fly into' && nf.side.join(' ') === 'Fri MAR 12', `@${w} No airport: ticket shows the date, not Fly into (${nf.side.join(' ')})`);
+      ok(!nf.side.length && !nf.fly, `@${w} No airport: no Fly into on the Event tab (no ticket side, no tile) ${JSON.stringify([nf.side, nf.fly])}`);
       ok(nf.aps === 0 && nf.kayakCars === 0 && !nf.nearAp, `@${w} No airport: no airport list, picker, transfer, airport rentals or Hotels near airport ${JSON.stringify(nf)}`);
       ok(!nf.rows.includes('fly') && nf.order[0] === 'drive' && nf.order[nf.order.length - 1] === 'fly' && nf.modes.join() === 'drive,transit', `@${w} No airport: no Flight row; Getting there leads with Driving, flights last (rows ${nf.rows}, sections ${nf.order}, choices ${nf.modes})`);
       ok(nf.flights.length === 1 && /Flights to Xpu Há/.test(nf.flights[0][0]) && /Flights to Xpu Há/.test(nf.flights[0][1]) && !/[?&](utm_|aff|ref=)/.test(nf.flights[0][1]) && !/\b(CUN|CZM|TQO)\b/.test(nf.flights[0][1]), `@${w} No airport: one plain flight search to the town ${JSON.stringify(nf.flights)}`);

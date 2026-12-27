@@ -58,7 +58,7 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   await page.click('[data-ap="CUN"]'); await page.waitForTimeout(300);
   k = await kayak(); s = await state();
   ok(k.length === 1 && k[0] === 'CUN', `after tapping CUN: Kayak link is CUN (${k})`);
-  ok(s.chip.join() === 'CUN' && s.sel.every(x => x === 'CUN') && s.stub === 'CUN', `CUN synced to flights, rental picker, ticket (${JSON.stringify(s)})`);
+  ok(s.chip.join() === 'CUN' && s.sel.every(x => x === 'CUN') && !s.stub, `CUN synced to flights and rental picker; no airport on the Event tab's ticket (Dylan 12/26) (${JSON.stringify(s)})`);
   ok(s.near, '"Hotels near" Cancún link shown (110 km)');
   ok(/origin=21\.0/.test(s.transfer), 'transfer directions start at CUN');
   if (SHOTS) { await page.locator('[data-slot="flights"]').screenshot({ path: `${SHOTS}/flights-cun.png` }); await page.locator('[data-slot="rental"]').screenshot({ path: `${SHOTS}/rental-cun.png` }); await page.locator('#sec-stay').screenshot({ path: `${SHOTS}/stay-cun.png` }).catch(() => {}); }

@@ -36,7 +36,7 @@ const BODY = [CFG.description, CFG.schedule[0].note, CFG.schedule[1].note, CFG.n
   const allTagged = async (tag) => { const t0 = await text(); return BODY.filter(s => !t0.includes(`[${tag}] ${s}`)); };
 
   // 1. a real page, on demand
-  await page.goto(BASE + '?lang=es#e=' + packed); await page.waitForSelector('#sec-schedule');
+  await page.goto(BASE + '?lang=es#e=' + packed); await page.waitForSelector('#sec-schedule', { state: 'attached' });
   ok(await page.isVisible('.tr-note'), '"Translating…" while it runs');
   await page.waitForFunction(() => /\[ES\]/.test(document.querySelector('.ev-title').textContent), null, { timeout: 8000 }).catch(() => {});
   ok(/^\[ES\] /.test(await page.textContent('.ev-title')), `title translated: ${await page.textContent('.ev-title')}`);
@@ -48,7 +48,7 @@ const BODY = [CFG.description, CFG.schedule[0].note, CFG.schedule[1].note, CFG.n
   ok(calls.length === 1 && /sb_publishable_/.test(calls[0].auth) && calls[0].b.target === 'es' && calls[0].b.source === 'en'
     && ['description', 'schedule[0].note', 'notes[0].text', 'custom[0].text'].every(k => k in f), `asked once, signed out, with every text field (${calls.length})`);
   ok(!(await page.$('.tr-note')), 'note gone');
-  const n = calls.length; await page.reload(); await page.waitForSelector('#sec-schedule'); await page.waitForTimeout(500);
+  const n = calls.length; await page.reload(); await page.waitForSelector('#sec-schedule', { state: 'attached' }); await page.waitForTimeout(500);
   ok(calls.length === n && /^\[ES\] /.test(await page.textContent('.ev-title')) && !(await page.$('.tr-note')) && !(await allTagged('ES')).length, 'cached: no second request');
   // switch to Japanese from the picker
   await page.selectOption('.vbar [data-lang]', 'ja'); await page.waitForFunction(() => /\[JA\]/.test(document.querySelector('.ev-title').textContent), null, { timeout: 8000 }).catch(() => {});
@@ -60,7 +60,7 @@ const BODY = [CFG.description, CFG.schedule[0].note, CFG.schedule[1].note, CFG.n
   // 2. examples ship pre-translated: no AI call
   await page.evaluate(() => localStorage.clear()); const c0 = calls.length;
   for (const lang of ['es', 'ja']) {
-    await page.goto('about:blank'); await page.goto(BASE + `?demo=japan&lang=${lang}`); await page.waitForSelector('#sec-schedule'); await page.waitForTimeout(600);
+    await page.goto('about:blank'); await page.goto(BASE + `?demo=japan&lang=${lang}`); await page.waitForSelector('#sec-schedule', { state: 'attached' }); await page.waitForTimeout(600);
     const exp = await page.evaluate((l) => { const src = window.EXAMPLES['japan-trip'], tr = window.EXAMPLES_TR['japan-trip'][l];
       return { title: tr.title.t, en: src.schedule.map(x => x.title), tr: src.schedule.map((x, i) => tr[`schedule[${i}].title`] && tr[`schedule[${i}].title`].t) }; }, lang);
     ok(await page.textContent('.ev-title') === exp.title, `example ${lang}: title ${exp.title}`);

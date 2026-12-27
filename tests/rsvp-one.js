@@ -155,13 +155,15 @@ const formOnly = { ...WED, x: { Wedding: { rsvpBy: '2027-01-15' } } };
         await page.goto(BASE + '#e=' + await page.evaluate((c) => window.__ep.packEvent(c), { v: 2, type: 'Trip', title: 'Lisbon', start: '2027-06-01', end: '2027-06-05', venue: null })); await page.waitForSelector('.ev');
         ok(!(await page.$('[data-act="rsvp"]')), `@${w} trip: no RSVP button`);
         // the short link: the button jumps to the form, unfolding it
-        await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#rs-name');
+        await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#rs-name', { state: 'attached' });
         ok((await acts()).join(' | ').startsWith('RSVP | Add to calendar'), `@${w} short link: RSVP · Add to calendar · … (${(await acts()).join(' | ')})`);
         if (SHOTS) await page.locator('.stub').screenshot({ path: `${SHOTS}/rsvp-top-${w}.png` });
-        await page.click('#sec-rsvp .sec-h'); ok(!(await page.$eval('#rs-name', e => e.checkVisibility())), `@${w} RSVP section folds by its title`);
+        // Event pages (tiles, 12/26): the form lives in the RSVP tile's sheet; the button opens it
+        ok(!(await page.$eval('#rs-name', e => e.checkVisibility())) && !!(await page.$('.tiles [data-tile="rsvp"]')), `@${w} the RSVP form is behind its tile`);
         await page.evaluate(() => window.scrollTo(0, 0)); await page.click('[data-act="rsvp"]'); await page.waitForTimeout(700);
-        const inView = await page.$eval('#sec-rsvp', s => { const r = s.getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; });
-        ok(await page.$eval('#rs-name', e => e.checkVisibility()) && inView, `@${w} RSVP button unfolds the form and scrolls to it`);
+        const inView = await page.$eval('#sec-rsvp', s => { const r = s.getBoundingClientRect(); return !!s.closest('dialog.tsheet[open]') && r.top >= -2 && r.top < innerHeight; });
+        ok(await page.$eval('#rs-name', e => e.checkVisibility()) && inView, `@${w} RSVP button opens the form in its sheet`);
+        await page.keyboard.press('Escape'); await page.waitForTimeout(300);
         ok(!posted.length, `@${w} nothing sent by tapping`);
         const ov = await overflow(page); ok(!ov.length, `@${w} guest: no overflow ${ov}`);
         // the wedding example: button + a form that stays on the device

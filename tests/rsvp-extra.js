@@ -68,6 +68,8 @@ async function setup(browser, { w = 390, cfg = WED, user = null, db = {} } = {})
 }
 const parse = (page, note) => page.evaluate((n) => window.__ep.rqParse(n), note);
 
+// event pages (tiles, 12/26): the form lives in the RSVP tile's sheet; the ticket's RSVP button opens it
+const openRsvp = async (page) => { await page.waitForSelector('#rs-name', { state: 'attached' }); if (!(await page.$eval('#rs-name', e => e.checkVisibility()))) { await page.click('.stub [data-act="rsvp"]'); await page.waitForSelector('#rs-name'); } };
 (async () => {
   const browser = require('./_open-settings')(await chromium.launch());
   try {
@@ -113,7 +115,7 @@ const parse = (page, note) => page.evaluate((n) => window.__ep.rqParse(n), note)
       // ---------- guest: the form asks only what is on; answers in note ----------
       {
         const { ctx, page, errors, posted } = await setup(browser, { w, cfg: { ...WED, rsvpq: RQ } });
-        await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#rs-name');
+        await page.goto(BASE + '?e=' + SLUG); await openRsvp(page);
         ok(!!(await page.$('#rs-meal')) && !!(await page.$('#rs-diet')) && !!(await page.$('#rs-q0')) && !(await page.$('#rs-q1')), `@${w} guest: meal, dietary needs, question 1 (question 2 blank → not asked)`);
         ok((await page.$$eval('#rs-meal option', os => os.map(o => o.textContent).join('|'))) === 'Choose…|Chicken|Fish|Vegetarian', `@${w} guest: the organizer's meal options`);
         ok((await page.$$eval('[data-rs-ev]', is => is.map(i => i.nextElementSibling.textContent + ':' + i.checked).join('|'))) === 'Welcome dinner:true|Ceremony:true|Reception:true', `@${w} guest: events asked, all ticked, the left-out one and the untitled one missing`);
@@ -157,7 +159,7 @@ const parse = (page, note) => page.evaluate((n) => window.__ep.rqParse(n), note)
     // ---------- guest: page without the questions is unchanged ----------
     {
       const { ctx, page, errors, posted } = await setup(browser, { cfg: { ...WED, rsvpq: { ...RQ, meal: false, diet: false, plus: false, events: false, qs: false } } });
-      await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#rs-name');
+      await page.goto(BASE + '?e=' + SLUG); await openRsvp(page);
       ok(!(await page.$('[data-rsvp-x]')), 'all off: no extra fields');
       await page.fill('#rs-name', 'Sam'); await page.fill('#rs-note', 'See you there'); await page.click('[data-rsvp="send"]'); await page.waitForSelector('.rsvp-done');
       ok(posted[0] && posted[0].note === 'See you there', 'all off: note sent exactly as typed');
@@ -166,7 +168,7 @@ const parse = (page, note) => page.evaluate((n) => window.__ep.rqParse(n), note)
     }
     {
       const { ctx, page, posted } = await setup(browser, { cfg: { ...WED } });
-      await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#rs-name');
+      await page.goto(BASE + '?e=' + SLUG); await openRsvp(page);
       ok(!(await page.$('[data-rsvp-x]')), 'page that never set questions: no extra fields');
       await page.fill('#rs-name', 'Sam'); await page.click('[data-rsvp="send"]'); await page.waitForSelector('.rsvp-done');
       ok(posted[0] && posted[0].note === null, 'page that never set questions: empty note stays null');
@@ -183,7 +185,7 @@ const parse = (page, note) => page.evaluate((n) => window.__ep.rqParse(n), note)
       await ctx.close();
       const s2 = await setup(browser, { cfg: { ...cfg, tr: { es: tr } } });
       const pg = s2.page;
-      await pg.goto(BASE + '?e=' + SLUG + '&lang=es'); await pg.waitForSelector('#rs-meal');
+      await pg.goto(BASE + '?e=' + SLUG + '&lang=es'); await openRsvp(pg); await pg.waitForSelector('#rs-meal');
       ok((await pg.textContent('label[for="rs-meal"]')) === 'Menú' && (await pg.textContent('label[for="rs-diet"]')) === 'Necesidades alimentarias (opcional)' && /¿A qué eventos irás\?/.test(await pg.textContent('.rs-evs legend')), 'Spanish: Menú, Necesidades alimentarias, ¿A qué eventos irás?');
       ok((await pg.$$eval('#rs-meal option', os => os.map(o => o.textContent).join('|'))) === 'Elige…|Pollo|Pescado|Vegetariano', 'Spanish: the organizer’s meal options translated');
       ok(/¿Necesitas transporte/.test(await pg.textContent('label[for="rs-q0"]')) && /Recepción/.test(await pg.textContent('.rs-evs')), 'Spanish: the question and event titles translated');

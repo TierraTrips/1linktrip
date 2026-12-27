@@ -2715,3 +2715,63 @@ a.vbar-note { text-decoration: none; }
 @media (max-width: 360px) { .tp-b { padding-inline-start: 0; } .tp-more { margin-inline-start: 0; } }
 @media (min-width: 700px) { .tp-b { max-width: 640px; } }
 @media (max-width: 380px) { .tp-more .sp-menu .menu-pop { left: auto; right: 0; } } /* a hotel row's See prices menu stays on a 320px screen */
+
+/* ================= Event tab "At a glance" tiles (Dylan 12/26, option 3) ================= */
+.stub.ess { grid-template-columns: minmax(0, 1fr); }
+.stub.ess .stub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stub.ess .stub-actions > *, .stub.ess .stub-actions summary.btn { width: 100%; box-sizing: border-box; }
+.stub.ess .stub-actions .btn { min-height: 44px; font-size: .92rem; }
+.stub.ess .stub-actions > .primary:first-child, .stub.ess .stub-actions > :only-child, .stub.ess .stub-actions > .primary:first-child + :last-child { grid-column: 1 / -1; }
+.stub.ess .stub-actions > details.menu > .menu-pop { inset-inline-start: 0; }
+.stub.ess details.dir-l { align-self: flex-start; margin-top: 2px; }
+.stub.ess details.dir-l > summary { color: var(--accent); font-weight: 650; font-size: .9rem; padding: 4px 0; }
+.ev.dark .stub.ess details.dir-l > summary { filter: brightness(1.2); }
+@container (min-width: 600px) {
+  .stub.ess { grid-template-columns: minmax(0, 1fr); }
+  .stub.ess .stub-actions { display: flex; }
+  .stub.ess .stub-actions > *, .stub.ess .stub-actions summary.btn { width: auto; }
+}
+.tl-glance { min-width: 0; }
+.tl-glance .glh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 6px 4px 10px; }
+.tl-glance .glh h2 { font: 700 1.25rem/1.1 var(--display); margin: 0; }
+.tl-glance .glh small { color: var(--muted); font-size: .8rem; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@container (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.wide { grid-column: auto; } }
+.tile { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 8px; align-content: start; min-height: 96px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; box-sizing: border-box; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, box-shadow .15s; }
+.tile:active { transform: scale(.98); }
+.tile:hover { box-shadow: 0 6px 18px -12px rgba(0,0,0,.35); }
+.tile:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.tile .ti { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--card)); color: var(--tc, var(--accent)); }
+.ev.dark .tile .ti { color: color-mix(in srgb, var(--tc, var(--accent)) 55%, #fff); background: color-mix(in srgb, var(--tc, var(--accent)) 26%, var(--card)); }
+.tile .ti svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tile .k { align-self: center; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font: 600 .6rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-inline-end: 12px; }
+.tile b { grid-column: 1 / -1; font-weight: 680; font-size: 1.02rem; line-height: 1.22; margin-top: 9px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tile small { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tile:not(.add)::after { content: ''; position: absolute; top: 21px; inset-inline-end: 14px; width: 7px; height: 7px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .55; }
+[dir="rtl"] .tile:not(.add)::after { transform: rotate(-135deg); }
+.tile.wide { grid-column: 1 / -1; min-height: 0; }
+.tile.alert b { color: var(--route-ink); }
+.ev.dark .tile.alert b { color: #F2917F; }
+.tile.add { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+.tile.add b { color: var(--accent); margin-top: 9px; }
+.tile.add .ti { grid-row: 1; }
+.tile.add b { grid-column: 2; grid-row: 1; align-self: center; margin-top: 0; }
+.tile.add small { grid-row: 2; margin-top: 8px; }
+/* the bottom sheet a tile opens */
+dialog.tsheet { padding: 0; border: 0; background: var(--card, #fff); color: var(--ink, #12141B); width: min(560px, 100vw); max-width: 100vw; max-height: min(88vh, 900px); max-height: min(88dvh, 900px); margin: auto auto 0; border-radius: 22px 22px 0 0; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -18px 50px -20px rgba(0,0,0,.45); padding-bottom: env(safe-area-inset-bottom, 0px); }
+dialog.tsheet::backdrop { background: rgba(10, 12, 18, .45); }
+@media (min-width: 760px) { dialog.tsheet { margin: auto; border-radius: 22px; max-height: min(86vh, 860px); padding-bottom: 0; } }
+@media (prefers-reduced-motion: no-preference) { dialog.tsheet[open] { animation: tsh-up .22s cubic-bezier(.2,.8,.2,1); } @keyframes tsh-up { from { transform: translateY(28px); opacity: .4; } } }
+.tsh-top { position: sticky; top: 0; z-index: 3; height: 0; }
+.tsh-top .grab { position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
+.tsh-x { position: absolute; top: 14px; inset-inline-end: 14px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.tsh-x:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.tsh-b { padding: 24px 20px 20px; }
+.tsheet .ev-sec { background: transparent; border-radius: 0; padding: 0; box-shadow: none; margin: 0; }
+.tsheet .sec-h { padding-inline-end: 44px; min-height: 36px; margin-bottom: 14px; }
+.tsheet .sec-h::before { display: none; }
+.tsheet .stub-like, .tsheet .rm-box { max-height: none; }
+.tsh-own { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 22px; }
+.tsh-own .btn { min-height: 42px; font-size: .9rem; }
+.tsh-own .btn svg { width: 16px; height: 16px; }
+.cs-sum { font-weight: 600; margin: 0 0 10px; }

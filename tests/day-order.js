@@ -9,6 +9,8 @@
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/day-order.js
 const { chromium } = require(process.env.PW || 'playwright');
+const { openTile, closeTile } = require('./_tile'); // tiles (12/26): sections live in their tile's sheet
+
 const BASE = process.env.BASE || 'http://127.0.0.1:18765/';
 const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails.push(m); };
 const overflow = (page) => page.evaluate(() => { const cw = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter(e => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; const r = e.getBoundingClientRect(); return r.width && r.right > cw + 1; }).length; });
@@ -43,7 +45,7 @@ const open = async (page, cfg, itin, plan) => {
   const key = await page.evaluate((c) => window.__ep.itinKeyOf(window.__ep.normalize(JSON.parse(JSON.stringify(c)))).slice(5), cfg);
   await page.evaluate(([k, it, pl]) => { localStorage.clear(); localStorage.setItem('ep:itin:' + k, JSON.stringify(it)); localStorage.setItem('ep:plan:' + k, JSON.stringify(pl)); }, [key, itin, plan]);
   const packed = await page.evaluate((c) => window.__ep.packEvent(c), cfg);
-  await page.goto(BASE + '#e=' + packed); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(300);
+  await page.goto(BASE + '#e=' + packed); await openTile(page, '#sec-schedule .day'); await page.waitForTimeout(300);
 };
 // the rows of one day in the Itinerary: [time, title, mine?]
 const dayRows = (page, n) => page.$$eval('#sec-schedule .day', (ds, n) => [...ds[n].querySelectorAll('.tl > li')].map(l => ({ time: (l.querySelector('time') || {}).textContent || '',

@@ -146,8 +146,7 @@ const ROUTE = /open-meteo|overpass|nominatim|googleapis|tile\.openstreetmap|time
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/groups-guest-make-it-mine-390.png` });
     await open({ ...WED, off: { details: true } });
     ok(!(await page.$('#sec-details')), 'a section switched off is gone for guests');
-    await page.click('#sec-schedule .sec-h'); await page.waitForTimeout(200);
-    ok(!(await page.$eval('#sec-schedule .sec-b', b => b.checkVisibility())) && !!(await page.$('.mi-bar')), 'the sections left still fold on a title tap; Make it mine stays');
+    ok(!!(await page.$('.tiles [data-tile="schedule"]')) && !(await page.$('.tiles [data-tile="details"]')) && !!(await page.$('.mi-bar')), 'the sections left are tiles (Need to know gone); Make it mine stays');
     await open({ ...WED, off: { mine: true } });
     ok(!(await page.$('.mi-bar')), 'organizer switched it off: no bar');
     await open({ ...plain, type: 'Trip', x: {} });

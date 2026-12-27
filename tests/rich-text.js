@@ -8,6 +8,8 @@
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/rich-text.js
 const { chromium } = require(process.env.PW || 'playwright');
+const { openTile, closeTile } = require('./_tile'); // tiles (12/26): sections live in their tile's sheet
+
 const BASE = process.env.BASE || 'http://127.0.0.1:18765/';
 const SHOTS = process.env.SHOTS || '';
 const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails.push(m); };
@@ -75,10 +77,10 @@ async function ctxPage(browser, w, init) {
       ok(h.sched.some(s => s === 'Meet at the <strong>north</strong> gate, <mark>7 pm sharp</mark>'), `@${w} schedule note on the Event row: ${h.sched.join(' ‖ ')}`);
       ok(h.bad === 0 && !h.pwn, `@${w} XSS: no injected elements (${h.bad}), nothing ran (${h.pwn})`);
       // the schedule row's sheet
-      await page.click('#sec-schedule .tl-go:has-text("Dinner")'); await page.waitForSelector('dialog.ds-sheet[open]'); await page.waitForTimeout(200);
+      await openTile(page, '#sec-schedule .tl-go'); await page.click('#sec-schedule .tl-go:has-text("Dinner")'); await page.waitForSelector('dialog.ds-sheet[open]'); await page.waitForTimeout(200);
       const ds = await page.$eval('dialog.ds-sheet[open] .ds-note', e => e.innerHTML); ok(ds === 'Meet at the <strong>north</strong> gate, <mark>7 pm sharp</mark>', `@${w} item sheet note: ${ds}`);
       if (SHOTS && w === 390) await page.screenshot({ path: `${SHOTS}/rich-sheet-390.png` });
-      await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(200); await closeTile(page);
       if (SHOTS) { await page.evaluate(() => document.querySelector('#sec-about').scrollIntoView()); await page.screenshot({ path: `${SHOTS}/rich-about-${w}.png` }); }
       // the guest's own note in My trip
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(400);

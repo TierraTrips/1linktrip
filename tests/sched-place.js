@@ -8,6 +8,8 @@
 //
 //   python3 -m http.server 18765 --bind 127.0.0.1 &  node tests/sched-place.js
 const { chromium } = require(process.env.PW || 'playwright');
+const { openTile, closeTile } = require('./_tile'); // tiles (12/26): sections live in their tile's sheet
+
 const BASE = process.env.BASE || 'http://127.0.0.1:18765/';
 const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails.push(m); };
 const overflow = (page) => page.evaluate(() => { const cw = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter(e => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; const r = e.getBoundingClientRect(); return r.width && r.right > cw + 1; }).length; });
@@ -69,7 +71,7 @@ const settle = (page) => page.waitForTimeout(450);
     for (const w of [390, 320]) {
       const { ctx, page } = await setup(browser, w);
       // ---- guest: item with a place → its sheet points there ----
-      await page.goto(BASE + '#e=' + await pack(page, CFG)); await page.waitForSelector('#sec-schedule');
+      await page.goto(BASE + '#e=' + await pack(page, CFG)); await openTile(page, '#sec-schedule');
       const row0 = await page.textContent('#sec-schedule [data-ds="ev:0"]');
       ok(/Taboo Beach Club Tulum · Dress: beach casual/.test(row0), `@${w} the item shows its place on the page (${row0.trim().replace(/\s+/g, ' ')})`);
       let s = await openEv(page, 0);

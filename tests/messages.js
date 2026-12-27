@@ -12,6 +12,8 @@
 //
 // Needs Playwright. Exit code 1 on any failure.
 const { chromium } = require(process.env.PW || 'playwright');
+const { openTile, closeTile } = require('./_tile'); // tiles (12/26): sections live in their tile's sheet
+
 const BASE = process.env.BASE || 'http://127.0.0.1:18765/';
 const SHOTS = process.env.SHOTS || '';
 const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails.push(m); };
@@ -113,20 +115,20 @@ const shot = async (loc, name) => { if (SHOTS) await loc.screenshot({ path: `${S
   // ---------- 2. guest signed out: sign-in prompt, group picker at RSVP ----------
   {
     const { ctx, page, errors, posted } = await setup(browser, { db: { event_groups: groups } });
-    await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#sec-gm .gm-signin');
+    await page.goto(BASE + '?e=' + SLUG); await openTile(page, '#sec-gm .gm-signin');
     ok(/Sign in first/.test(await page.textContent('#sec-gm')), 'signed out: "Message the host" asks to sign in');
-    await page.waitForSelector('#rs-group');
+    await openTile(page, '#rs-group');
     const opts = await page.$$eval('#rs-group option', os => os.map(o => o.textContent));
     ok(opts.join('|') === 'Choose|Full marathon|Half marathon', 'RSVP group picker lists only pickable groups: ' + opts.join(' | '));
     await page.fill('#rs-name', 'Gia Park'); await page.fill('#rs-email', 'gia@example.com'); await page.selectOption('#rs-group', GF);
     await page.locator('#sec-rsvp').screenshot(SHOTS ? { path: `${SHOTS}/rsvp-group-picker.png` } : {});
-    await page.locator('#sec-gm').screenshot(SHOTS ? { path: `${SHOTS}/guest-signed-out.png` } : {});
-    await page.click('[data-rsvp="send"]'); await page.waitForSelector('.rsvp-done');
+    await openTile(page, '#sec-gm'); await page.locator('#sec-gm').screenshot(SHOTS ? { path: `${SHOTS}/guest-signed-out.png` } : {});
+    await openTile(page, '[data-rsvp="send"]'); await page.click('[data-rsvp="send"]'); await page.waitForSelector('.rsvp-done');
     ok(posted.rsvps.length === 1 && posted.rsvps[0].group_id === GF, 'RSVP sends the picked group');
     ok(await page.evaluate((id) => JSON.parse(localStorage.getItem('ep:grpPick:' + id)), EID) === GF, 'signed out: the pick waits for sign-in on this device');
     // the Google button returns the guest to this page and tab
     await page.evaluate(() => { const a = document.querySelector('.gm-signin [data-si-oauth]'); if (a) a.addEventListener('click', e => e.preventDefault()); });
-    if (await page.$('.gm-signin [data-si-oauth]')) { await page.click('.gm-signin [data-si-oauth]'); ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:afterSignIn'))) === '?e=' + SLUG, 'sign-in comes back to the hosted page'); }
+    if (await page.$('.gm-signin [data-si-oauth]')) { await openTile(page, '.gm-signin [data-si-oauth]'); await page.click('.gm-signin [data-si-oauth]'); ok(await page.evaluate(() => JSON.parse(localStorage.getItem('ep:afterSignIn'))) === '?e=' + SLUG, 'sign-in comes back to the hosted page'); }
     ok(!errors.length, 'guest signed out: no script errors ' + errors.join(' | '));
     await ctx.close();
   }
@@ -140,7 +142,7 @@ const shot = async (loc, name) => { if (SHOTS) await loc.screenshot({ path: `${S
     db.event_messages.unshift({ id: 'm-1', event_id: EID, guest: GUEST.id, from_host: false, guest_name: 'Gia Park', guest_email: GUEST.email, body: 'Hi! Is there parking?', created_at: '2026-11-11T08:00:00Z' });
     const { ctx, page, errors, posted } = await setup(browser, { user: GUEST, db, notify: 401 });
     await page.addInitScript((id) => { if (!localStorage.getItem('ep:signedIn')) { localStorage.setItem('ep:signedIn', 'true'); localStorage.setItem('ep:grpPick:' + id, JSON.stringify('c0000000-0000-4000-8000-000000000002')); } }, EID);
-    await page.goto(BASE + '?e=' + SLUG); await page.waitForSelector('#sec-gm textarea');
+    await page.goto(BASE + '?e=' + SLUG); await openTile(page, '#sec-gm textarea');
     await page.waitForFunction(() => !localStorage.getItem('ep:grpPick:11111111-1111-4111-8111-111111111111'));
     ok(await page.evaluate(() => window.__db.event_group_members.some(m => m.group_id === 'c0000000-0000-4000-8000-000000000002' && m.email === 'gia@example.com' && m.added_by === 'guest')), 'signed in: the RSVP group pick is saved to the account');
     ok(await page.$eval('[data-tab-go="mytrip"][role="tab"]', b => b.classList.contains('has-new')), 'My trip tab shows a dot for a new host message');
@@ -152,7 +154,7 @@ const shot = async (loc, name) => { if (SHOTS) await loc.screenshot({ path: `${S
     for (let i = 0; i < 30 && !posted.notify.length; i++) await page.waitForTimeout(100);
     ok(posted.notify.length === 1 && posted.notify[0].kind === 'message', 'email notification requested once the notify function answers');
     await page.locator('#sec-gm').screenshot(SHOTS ? { path: `${SHOTS}/guest-event-compose.png` } : {});
-    await page.click('[data-tab-go="mytrip"][role="tab"]'); await page.waitForSelector('#sec-gmt .msg-list');
+    await closeTile(page); await page.click('[data-tab-go="mytrip"][role="tab"]'); await page.waitForSelector('#sec-gmt .msg-list');
     const txt = await page.textContent('#sec-gmt');
     ok(/VIP dinner at 7/.test(txt) && /VIPs/.test(txt), 'My trip: the VIP update shows, tagged with its group');
     ok(!/Shuttle leaves/.test(txt), 'My trip: updates for everyone stay on the Event tab, not duplicated');

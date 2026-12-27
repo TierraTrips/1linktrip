@@ -48,7 +48,7 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]);
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
   ok(!(await page.$('#rs-name')), 'a trip page has no RSVP form');
   // the party page, opened once online too
-  await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name');
+  await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name', { state: 'attached' });
   await page.goto(BASE + '?e=japan-trip-ab2cd'); await page.waitForSelector('#sec-schedule');
   // My trip data the guest made
   const k = await page.evaluate(() => Object.keys(localStorage).find(x => x.startsWith('ep:modes:')) || '');
@@ -83,7 +83,7 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2000, 32)]);
   ok(/Showing the copy saved on this device/.test(await page.textContent('[data-offline-st]')), 'My trip says it is the saved copy');
   await page.click('#sec-shop summary'); ok(/Matcha/.test(await page.textContent('#sec-shop')), 'shopping list offline');
   // RSVP offline → kept, sent when back online
-  await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name', { timeout: 15000 });
+  await page.goto(BASE + '?e=spring-party-ab2cd'); await page.waitForSelector('#rs-name', { timeout: 15000, state: 'attached' }); await page.click('.stub [data-act="rsvp"]'); await page.waitForSelector('#rs-name'); // tiles (12/26): the form is in the RSVP sheet
   ok(await page.textContent('.ev-title') === 'Spring party', 'party page opens offline');
   await page.fill('#rs-name', 'Sam'); await page.click('[data-rsvp="send"]'); await page.waitForSelector('[data-rsvp-pending]');
   ok(rsvps.length === 0 && (await page.evaluate(() => JSON.parse(localStorage.getItem('ep:outbox')).length)) === 1, 'RSVP kept on the device');

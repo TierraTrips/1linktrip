@@ -26,6 +26,9 @@ async function mk(browser, w, time) {
   return { ctx, page };
 }
 const go = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); await page.waitForSelector('#sec-schedule .day'); await page.waitForTimeout(1500); };
+// event pages (tiles, 12/26): the schedule is behind its tile; open its sheet to read the days
+const goEv = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); await page.waitForSelector('.tiles [data-tile="schedule"]'); await page.waitForTimeout(1500); await page.click('.tiles [data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open] #sec-schedule .day'); await page.waitForTimeout(300); };
+const tileText = (page, k) => page.$eval(`.tiles [data-tile="${k}"]`, e => e.textContent).catch(() => '');
 
 (async () => {
   const browser = await chromium.launch();
@@ -79,14 +82,14 @@ const go = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); awai
 
       // ---------- wedding ----------
       ({ ctx, page } = await mk(browser, w));
-      await go(page, 'wedding'); D = await days(page);
+      await goEv(page, 'wedding'); D = await days(page);
       ok(D.length >= 3 && D.filter(x => x.open).map(x => x.d).join() === '2027-03-13' && D.every(x => x.n > 0), `@${w} wedding: the wedding day is open, other days one line (${D.map(x => x.d + (x.open ? '*' : '')).join()})`);
       const wd = await page.$$eval('#sec-schedule .day[data-day="2027-03-13"] .tl > li', ls => ls.map(l => [l.querySelector('time').textContent.trim(), l.querySelector('b').firstChild.textContent.trim()]));
       ok(wd.length >= 3 && wd.every(x => /\d:\d\d/.test(x[0])) && /Ceremony/.test(wd[0][1]), `@${w} wedding: an hourly schedule ${JSON.stringify(wd)}`);
       ok(await page.$$eval('#sec-schedule li.mine', ls => ls.length > 0 && ls.every(l => !l.querySelector('.tl-tx > span'))), `@${w} wedding: the guest's bookings are one line each`);
-      let Fw = await folded(page);
-      ok(/Dress code/.test((Fw.find(x => x.id === 'details') || {}).sum || '') && Fw.find(x => x.id === 'details').col, `@${w} wedding: Need to know folded to "${(Fw.find(x => x.id === 'details') || {}).sum}"`);
-      ok(!Fw.find(x => x.id === 'schedule').col && (!Fw.find(x => x.id === 'rsvp') || !Fw.find(x => x.id === 'rsvp').col), `@${w} wedding: schedule and RSVP form open`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+      ok(/Dress code/i.test(await tileText(page, 'details')), `@${w} wedding: Need to know tile leads with the dress code "${await tileText(page, 'details')}"`);
+      ok(!(await page.$('[data-panel="event"] .cx-col')) && !!(await page.$('.tiles [data-tile="rsvp"]')), `@${w} wedding: no folded cards; schedule and RSVP are tiles`);
       ok(!(await page.$('#sec-schedule [data-sched]')), `@${w} wedding: no Everything / Event only switch`);
       ok((await overflow(page)).length === 0, `@${w} wedding: no overflow ${await overflow(page)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/eventtab-wedding-${w}.png`, fullPage: true });
@@ -95,12 +98,12 @@ const go = async (page, demo) => { await page.goto(BASE + '?demo=' + demo); awai
 
       // ---------- race ----------
       ({ ctx, page } = await mk(browser, w));
-      await go(page, 'race'); D = await days(page);
+      await goEv(page, 'race'); D = await days(page);
       ok(D.filter(x => x.open).map(x => x.d).join() === '2027-05-16', `@${w} race: race day open (${D.map(x => x.d + (x.open ? '*' : '')).join()})`);
       const rd = await page.$$eval('#sec-schedule .day[data-day="2027-05-16"] .tl > li b', bs => bs.map(b => b.firstChild.textContent.trim()));
       ok(rd.some(x => /wave|start/i.test(x)), `@${w} race: race-day schedule ${rd.join(' | ')}`);
-      Fw = await folded(page);
-      ok(/Start/.test(Fw.find(x => x.id === 'details').sum) && /Packet pickup/.test(Fw.find(x => x.id === 'details').sum), `@${w} race: race info summary "${Fw.find(x => x.id === 'details').sum}"`);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+      ok(/Start/.test(await tileText(page, 'details')) && /Packet pickup/.test(await tileText(page, 'details')), `@${w} race: race info on the Need to know tile "${await tileText(page, 'details')}"`);
       ok((await overflow(page)).length === 0, `@${w} race: no overflow ${await overflow(page)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/eventtab-race-${w}.png`, fullPage: true });
       ok(!page._err.length, `@${w} race: no page errors ${page._err.join(' | ')}`);

@@ -33,7 +33,8 @@ const wx = (page) => page.evaluate(() => {
     folded: s.classList.contains('cx-col'), saved: localStorage.getItem('ep:tempUnit') };
 });
 // the Event tab's info sections start folded to one line: open Weather (once per page; the choice is kept)
-const ready = async (page) => { await page.waitForSelector('#sec-weather .wx-units', { timeout: 20000, state: 'attached' }); if (await page.$eval('#sec-weather', s => s.classList.contains('cx-col'))) await page.click('#sec-weather .sec-h'); await page.waitForSelector('#sec-weather .wx-units'); };
+// event pages (tiles, 12/26): Weather is a tile; its sheet has the section
+const ready = async (page) => { await page.waitForSelector('#sec-weather .wx-units', { timeout: 20000, state: 'attached' }); if (await page.$('.tiles [data-tile="weather"]')) { if (!(await page.$('dialog.tsheet[open] #sec-weather'))) await page.click('.tiles [data-tile="weather"]'); } else if (await page.$eval('#sec-weather', s => s.classList.contains('cx-col'))) await page.click('#sec-weather .sec-h'); await page.waitForSelector('#sec-weather .wx-units'); };
 const overflow = (page) => page.evaluate(() => { const cw = document.documentElement.clientWidth; return [...document.querySelectorAll('#sec-weather, #sec-weather *')].filter(e => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; const r = e.getBoundingClientRect(); return r.width && r.right > cw + 1; }).map(e => e.className).slice(0, 3); });
 
 (async () => {

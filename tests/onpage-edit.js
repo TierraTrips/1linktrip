@@ -40,7 +40,10 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
     await page.goto(BASE); await page.waitForFunction(() => window.__ep && window.EXAMPLES); await page.evaluate(() => localStorage.clear());
     await page.goto(BASE + '#edit-ex=' + ex); await page.waitForSelector('#preview .ev.onp'); await settle(page); return page;
   };
-  const tap = async (page, ed) => { await page.click(`#preview [data-ed="${ed}"]`); await page.waitForSelector('#sheet[open]'); await page.waitForTimeout(150); };
+  // event pages (tiles, 12/26): a section's content is in its tile's sheet; open that sheet before tapping inside it
+  const reveal = async (page, sel) => { const k = await page.evaluate((sel) => { const el = document.querySelector(sel); const p = el && el.closest('.tsh-pane'); return p && !el.closest('dialog[open]') ? p.dataset.tsh : ''; }, sel);
+    if (k) { await page.click(`#preview .tiles [data-tile="${k}"]`); await page.waitForSelector('#preview dialog.tsheet[open]'); await page.waitForTimeout(150); } };
+  const tap = async (page, ed) => { await reveal(page, `#preview [data-ed="${ed}"]`); await page.click(`#preview [data-ed="${ed}"]`); await page.waitForSelector('#sheet[open]'); await page.waitForTimeout(150); };
   const done = async (page) => { await page.click('#sheet .btn.primary.big'); await page.waitForFunction(() => !document.querySelector('#sheet[open]')); await settle(page); };
   const more = async (page) => { await page.click('#sheet [data-sh-more]'); await page.waitForSelector('#sheet .sh-menu:not([hidden])'); }; // move / remove / hide live in the sheet's … menu
   const openDay = (page, d) => page.evaluate((d) => { const b = document.querySelector(`#preview [data-day-tog="${d}"]`); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, d);
@@ -87,7 +90,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   const togs = await page.$$eval('#preview [data-day-tog]', es => es.map(e => [e.dataset.dayTog, e.getAttribute('aria-expanded')]));
   if (togs.length) {
     const [d0, ex0] = togs.find(x => x[1] === 'false') || togs[0];
-    await page.click(`#preview [data-day-tog="${d0}"]`); await page.waitForTimeout(200);
+    await reveal(page, `#preview [data-day-tog="${d0}"]`); await page.click(`#preview [data-day-tog="${d0}"]`); await page.waitForTimeout(200);
     ok(!(await page.$('#sheet[open]')) && await page.getAttribute(`#preview [data-day-tog="${d0}"]`, 'aria-expanded') !== ex0, 'day toggle toggles the day, no sheet');
   }
   // one schedule item: just that item; edit; delete asks, then Undo brings it back
@@ -146,7 +149,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
 
   // custom section: just it; move; hide + Undo
   const csId = eds.find(x => /^sec:c-/.test(x)).slice(4);
-  await page.click(`#preview #sec-${csId} .sec-h`); await page.waitForSelector('#sheet[open]'); await page.waitForTimeout(150);
+  await reveal(page, `#preview #sec-${csId} .sec-h`); await page.click(`#preview #sec-${csId} .sec-h`); await page.waitForSelector('#sheet[open]'); await page.waitForTimeout(150);
   ok(await page.$$eval('#sheet .cs-row', es => es.length) === 1 && !(await page.$('#sheet [data-b="add-custom"]')), 'custom section heading → just that section');
   const ord0 = await page.$$eval('#preview .ev-panel[data-panel="event"] [data-sec]', es => es.map(e => e.dataset.sec));
   if (ord0.indexOf(csId) > 0) {
@@ -170,7 +173,8 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   // Preview as guest: every affordance gone, taps do what they do for guests; back on
   await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page);
   ok(!(await page.$(AFF)), 'Preview as guest: no edit targets, marks or + buttons');
-  await page.click('#preview #sec-about'); await page.waitForTimeout(300); ok(!(await page.$('#sheet[open]')), 'Preview as guest: tapping does nothing');
+  await reveal(page, '#preview #sec-about'); await page.click('#preview #sec-about'); await page.waitForTimeout(300); ok(!(await page.$('#sheet[open]')), 'Preview as guest: tapping does nothing');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/onp-guest-preview-390.png` });
   await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page); ok(!!(await page.$('#preview .ev.onp [data-ed="hero"]')), 'Preview as guest off: tap to edit back');
 
@@ -260,7 +264,7 @@ const AFF = '#preview [data-ed], #preview .onp, #preview .onp-mk, #preview .onp-
   ok(await page.textContent('.vbar a.btn') === 'Edit a copy' && !(await page.$('[data-ed], .onp, .onp-mk, .b-top')), 'short link, not the organizer: guest page, Edit a copy, no affordances');
   await page.evaluate((r) => localStorage.setItem('ep:pages', JSON.stringify([{ pid: 'p-test', cfg: r.config, hosted: { id: r.id, slug: r.slug }, url: '', updated: Date.now(), edited: 1 }])), row);
   await page.goto(BASE + '?e=ana-leo-test#'); await page.reload(); await page.waitForSelector('#preview .ev.onp'); await settle(page);
-  ok(/\?e=ana-leo-test/.test(page.url()) && !(await page.$('.vbar-edit')) && await page.isVisible('#preview [data-ed="sec:about"]'), 'organizer on their short link: the page with tap to edit, no Edit page step');
+  ok(/\?e=ana-leo-test/.test(page.url()) && !(await page.$('.vbar-edit')) && await page.isVisible('#preview .tiles [data-tile="about"]') && !!(await page.$('#preview [data-ed="sec:about"]')), 'organizer on their short link: the page with tap to edit, no Edit page step');
   await tap(page, 'hero'); ok(await page.textContent('#sheet h2') === 'Title and photo×', 'organizer short link: tap → editor'); await done(page);
   await page.evaluate(() => document.querySelector('.b-top')?.classList.remove('pf-hide')); await page.click('.b-top [data-pf-menu]'); await page.click('.onp-tg'); await settle(page);
   ok(!(await page.$(AFF)), 'organizer short link: Preview as guest hides every affordance');

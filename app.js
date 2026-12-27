@@ -1977,7 +1977,9 @@ function wireGuestMsgs(cfg, art, hosted) {
     const on = !!cfg.guestMessages;
     if (on && evBody && !art.querySelector('#sec-gm')) {
       const html = sec('gm', t('Message the host'), '<div data-slot="gm-ev"></div>');
-      const after = evBody.querySelector('#sec-rsvp'); if (after) after.insertAdjacentHTML('afterend', html); else evBody.insertAdjacentHTML('beforeend', html);
+      const tsb = evBody.querySelector('dialog.tsheet .tsh-b'); // event pages with tiles: its own tile, before Files
+      if (tsb) { tsb.insertAdjacentHTML('beforeend', `<div class="tsh-pane" data-tsh="gm" hidden>${html}</div>`); const d = tsb.closest('dialog'); const o = d.dataset.order.split(','); o.splice(Math.max(0, o.indexOf('files')), 0, 'gm'); d.dataset.order = o.join(','); }
+      else { const after = evBody.querySelector('#sec-rsvp'); if (after) after.insertAdjacentHTML('afterend', html); else evBody.insertAdjacentHTML('beforeend', html); }
     }
     if (tripBody && G.user && !art.querySelector('#sec-gmt')) tripBody.insertAdjacentHTML('afterbegin', `<div data-slot="gm-trip-wrap"></div>`);
     const seenKey = 'msgSeen:' + hosted.id;
@@ -2238,15 +2240,17 @@ function blankEvent(type) {
 // already out there keep the RSVP they have.
 const rsvpDefaultOff = (type) => type !== 'Wedding';
 function freshEvent(type) { const c = blankEvent(type); if (rsvpDefaultOff(c.type)) c.off = { ...c.off, rsvp: true }; return c; }
-// the organizer's own sections: cfg.custom = [{ id, title, text, label, url, img }]; on the page as section 'c-<id>'
+// the organizer's own sections: cfg.custom = [{ id, title, sum?, text, label, url, img }]; on the page as section 'c-<id>'
+// (sum: an optional one-line summary, the answer on its Event-tab tile)
 const blankCustom = () => ({ id: Math.random().toString(36).slice(2, 8), title: '', text: '', label: '', url: '', img: '' });
 const customSid = (x) => 'c-' + x.id;
 function normCustom(xs) {
   const seen = new Set(); const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
   return (Array.isArray(xs) ? xs : []).filter(x => x && typeof x === 'object').slice(0, 20).map((x, i) => {
     let id = typeof x.id === 'string' && /^[a-z0-9]{1,12}$/.test(x.id) ? x.id : 's' + i; while (seen.has(id)) id += 'x'; seen.add(id);
-    return { id, title: str(x.title, 80), text: str(x.text, 3000), label: str(x.label, 80), url: str(x.url, 800), img: str(x.img, 800) };
-  }).filter(x => x.title || x.text || x.label || x.url || x.img);
+    const sum = str(x.sum, 120).trim();
+    return { id, title: str(x.title, 80), ...(sum ? { sum } : {}), text: str(x.text, 3000), label: str(x.label, 80), url: str(x.url, 800), img: str(x.img, 800) };
+  }).filter(x => x.title || x.sum || x.text || x.label || x.url || x.img);
 }
 // Old links (v1) carried a `sections` list and a generic `links` list. Map them onto tools, notes and type cards so they open as before.
 // a schedule item's own place (picked with Places search in the builder): { name, address, lat, lon, gid }, or null
@@ -2342,7 +2346,7 @@ function notesHTML(cfg) {
 function customSecHTML(cfg, sid) {
   const x = (cfg.custom || []).find(y => customSid(y) === sid); if (!x || !(x.title || '').trim() || cfg.off[sid]) return '';
   const img = httpsUrl(x.img), url = httpsUrl(x.url);
-  const body = (img ? `<img class="cs-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '')
+  const body = ((x.sum || '').trim() ? `<p class="cs-sum">${esc(x.sum)}</p>` : '') + (img ? `<img class="cs-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '')
     + ((x.text || '').trim() ? `<div class="rm-box">${rtParas(x.text)}</div>` : '')
     + (url ? `<ul class="links"><li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc((x.label || '').trim() || hostOf(url))}</b>${(x.label || '').trim() ? `<span>${esc(hostOf(url))}</span>` : ''}${arrow}</a></li></ul>` : '')
     + docsHTML(cfg, [sid]);
@@ -2445,20 +2449,23 @@ function ticketHTML(cfg, air, opts = {}) {
   const rsvp = rsvpTopOK(cfg, opts);
   const sameDay = cfg.start && cfg.start.slice(0, 10) === (cfg.end || '').slice(0, 10);
   const dirModes = [['driving', 'Drive'], ['transit', 'Transit'], ['walking', 'Walk'], ['bicycling', 'Bike']];
-  return `<section class="stub" aria-label="${t('Event summary')}">
+  // event pages with tiles: one column (the airport is a tile), Directions a link under the venue, RSVP full width
+  const tl = tilesOn(cfg);
+  const dir = v ? `<details class="menu${tl ? ' dir-l' : ''}"><summary class="${tl ? 'lnk' : 'btn'}">${t('Directions')}</summary><div class="menu-pop">${dirModes.map(([m, l]) => ext(L.dir(v, m), t(l), '')).join('')}${ext(L.uber(v, v.name), 'Uber', '')}${LYFT_CC.has(v.cc) ? ext(L.lyft(v), 'Lyft', '') : ''}</div></details>` : '';
+  return `<section class="stub${tl ? ' ess' : ''}" aria-label="${t('Event summary')}">
       <div class="stub-main">
         <div class="stub-cell"><span class="lbl">${t('Date')}</span><b>${esc(dateRange(cfg.start, cfg.end))}</b>${countdown(cfg) ? `<small class="cd">${esc(countdown(cfg))}</small>` : ''}</div>
         ${cfg.start && cfg.start.length >= 16 ? `<div class="stub-cell"><span class="lbl">${sameDay || !cfg.end ? t('Time') : t('Starts')}</span><b>${esc(sameDay ? timeRange(cfg.start, cfg.end) : fmtTime(cfg.start.slice(11, 16)))}</b></div>` : ''}
-        <div class="stub-cell wide"><span class="lbl">${t(isTrip(cfg) ? 'Destination' : 'Venue')}</span><b>${v ? esc(v.name) : t('To be announced')}</b>${v && v.address && v.address !== v.name ? `<small>${esc(v.address)}</small>` : ''}</div>
+        <div class="stub-cell wide"><span class="lbl">${t(isTrip(cfg) ? 'Destination' : 'Venue')}</span><b>${v ? esc(v.name) : t('To be announced')}</b>${v && v.address && v.address !== v.name ? `<small>${esc(v.address)}</small>` : ''}${tl ? dir : ''}</div>
       </div>
-      <div class="stub-tear" aria-hidden="true"></div>
+      ${tl ? '' : `<div class="stub-tear" aria-hidden="true"></div>
       <div class="stub-side">
-        ${stubSideHTML(cfg, v ? chosenAirport(cfg, air) : null)}
-      </div>
+        ${stubSideHTML(cfg, null)}
+      </div>`}
       <div class="stub-actions">
         ${rsvp ? (R.via === 'link' ? ext(R.url, t('RSVP'), 'btn primary') : `<button type="button" class="btn primary" data-act="rsvp">${t('RSVP')}</button>`) : ''}
         ${cfg.start ? `<details class="menu"><summary class="btn ${rsvp ? '' : 'primary'}">${t('Add to calendar')}</summary><div class="menu-pop"><button type="button" data-act="ics">${t('Apple or Outlook (.ics)')}</button>${ext(L.gcal(cfg, location.href), t('Google Calendar'), '')}</div></details>` : ''}
-        ${v ? `<details class="menu"><summary class="btn">${t('Directions')}</summary><div class="menu-pop">${dirModes.map(([m, l]) => ext(L.dir(v, m), t(l), '')).join('')}${ext(L.uber(v, v.name), 'Uber', '')}${LYFT_CC.has(v.cc) ? ext(L.lyft(v), 'Lyft', '') : ''}</div></details>` : ''}
+        ${tl ? '' : dir}
         <button class="btn" data-act="share">${t('Share')}</button>
       </div>
     </section>`;
@@ -2671,7 +2678,7 @@ function myTripTabHTML(cfg) {
   if (T.packing) out.push(`<section class="ev-sec" id="sec-packing"><details class="pack-wrap"><summary><h2 class="sec-h">${t('Packing list')}</h2><span class="pack-sum" data-slot="pack-sum"></span></summary><div data-slot="pack-list"></div><div class="pack-add"><input placeholder="${t('Add an item')}" aria-label="${t('Add an item')}" maxlength="80"><button type="button" class="btn" data-pack-add>${t('Add')}</button></div></details>${docsHTML(cfg, ['bring'])}</section>`);
   return out.join('');
 }
-function eventTabHTML(cfg) {
+function eventTabHTML(cfg, air = []) {
   const parts = {
     route: () => routeInItin(cfg) ? '' : sec('route', t('Route'), routeGuestHTML(cfg) + (cfg.off.route ? '' : docsHTML(cfg, ['route']))),
     about: () => sec('about', t('About'), aboutHTML(cfg) + (cfg.off.about ? '' : docsHTML(cfg, ['about']))),
@@ -2686,6 +2693,7 @@ function eventTabHTML(cfg) {
   const site = cfg.site ? siteCardHTML(cfg, false) : '';
   // trips: the route lives inside the Itinerary, which takes whichever of the two slots comes first
   const o = sectionOrder(cfg); if (routeInItin(cfg) && o.indexOf('route') < o.indexOf('schedule')) { o.splice(o.indexOf('schedule'), 1); o.splice(o.indexOf('route'), 1, 'schedule'); }
+  if (tilesOn(cfg)) return site + tilesShellHTML(cfg, air, o.map(id => [id, parts[id] ? parts[id]() : customSecHTML(cfg, id)]));
   return site + o.map(id => parts[id] ? parts[id]() : customSecHTML(cfg, id)).join('');
 }
 function siteCardHTML(cfg, only) {
@@ -2693,6 +2701,145 @@ function siteCardHTML(cfg, only) {
   return `<section class="ev-sec to-card${only ? ' only' : ''}">${only ? `<p>${t('Everything about the event is on its website. Here: getting there, where to stay, what’s nearby and your own trip.')}</p>` : ''}
     ${cfg.site ? `<a class="btn ${only ? 'primary' : ''} to-site" href="${esc(cfg.site)}" target="_blank" rel="noopener noreferrer">${t('Event website')} <span aria-hidden="true">↗</span><small>${esc(hostOf(cfg.site))}</small></a>` : ''}
     ${go.length ? `<div class="to-go">${go.map(([k, l]) => `<button type="button" class="btn" data-tab-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[k]}</svg>${t(l)}</button>`).join('')}</div>` : ''}</section>`;
+}
+// ================= Event tab: "At a glance" tiles (Dylan 12/26: option 3, "I like tiles. And you can just make it easy to add more tiles.") =================
+// Event pages (not trips, not travel-only): the essentials card on top, then a 2-column grid of tiles. A tile is one
+// section: icon, small label, a one-line answer, a sub-line. A tap opens a bottom sheet with that section's full content.
+// The sections are rendered exactly as before, inside the sheet (one <dialog> in the Event tab's body, one pane per
+// section, only the open one shown), so slots filled later (RSVP form, weather, access), detail sheets and the owner's
+// on-page editing keep working. A tile shows only when its section has content. Order: the page's section order (default
+// TILE_ORDER), "Files" (every document on the tab, once) last. No airport here (Dylan 12/26: flights are the Travel tab's). The organizer's "+ Add tile" makes a
+// custom section (cfg.custom, with an optional one-line `sum` for the tile); its sheet has Edit and Remove (Hide for
+// built-in sections). Back, Esc, the × and a tap outside close a sheet.
+const tilesOn = (cfg) => !!cfg && !isTrip(cfg) && !cfg.travelOnly;
+const TILE_ORDER = ['schedule', 'details', 'weather', 'rsvp', 'access', 'about', 'route'];
+const TILE_IC = {
+  list: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  plane: '<path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-1 1z"/>',
+  shirt: '<path d="M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  car: '<path d="M5 16v-5l2-5h10l2 5v5"/><path d="M3 11h18v6H3z"/><path d="M6 17v2M18 17v2"/>',
+  pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>'
+};
+const TILE_LOOK = { schedule: ['list', '#0B7A75'], details: ['info', '#8A5A00'], weather: ['sun', '#5B57A6'], rsvp: ['check', '#B4402F'], access: ['car', '#41655F'], about: ['info', '#0B7A75'], route: ['pin', '#3A6EA5'], files: ['doc', '#5D6372'], gm: ['chat', '#3A6EA5'], custom: ['star', '#7A4E9C'] };
+function tilesShellHTML(cfg, air, list) {
+  const pane = (id, h) => h ? `<div class="tsh-pane" data-tsh="${esc(id)}" hidden>${h}</div>` : '';
+  const keys = list.map(x => x[0]); keys.push('files');
+  return `<section class="tl-glance" aria-labelledby="tl-h"><div class="glh"><h2 id="tl-h">${t('At a glance')}</h2><small>${t('Tap for details')}</small></div><div class="tiles" data-slot="tiles"></div></section>
+    <dialog class="tsheet" data-order="${esc(keys.join(','))}"><div class="tsh-top"><span class="grab" aria-hidden="true"></span><button type="button" class="tsh-x" data-tsh-close aria-label="${t('Close')}">×</button></div><div class="tsh-b">${list.map(([id, h]) => pane(id, h)).join('')}<div class="tsh-pane" data-tsh="files" hidden></div></div><div class="tsh-own" data-slot="tsh-own" hidden></div></dialog>`;
+}
+// does a section's sheet have anything in it
+function tileHas(k, p) {
+  const s = p.querySelector('.ev-sec'); if (!s) return false;
+  if (k === 'schedule') return !!p.querySelector('.tl > li:not(.onp-li), ul.docs > li, .city-h');
+  if (k === 'weather') { const ws = p.querySelector('[data-slot="weather"]'); return !!(ws && (ws._wx || ws.querySelector('.skel'))); }
+  const b = s.querySelector('.sec-b'); return !!b && (!!b.textContent.trim() || !!b.querySelector('img'));
+}
+// a tile's words: { ic, tc, k: small label, b: the answer, s: the sub-line, alert }
+function tileInfo(cfg, art, k, p) {
+  const s = p.querySelector('.ev-sec'); const h = s.querySelector('.sec-h'); const title = h ? h.textContent.trim() : '';
+  const one = (x) => { if (x && x.nodeType) { const ps = [...x.querySelectorAll('p, li')]; x = ps.length ? ps.map(y => y.textContent).join(' ') : x.textContent; } x = String(x || '').replace(/\s+/g, ' ').trim(); const m = x.match(/^.{12,}?[.!?](\s|$)/); return (m ? m[0] : x).trim(); };
+  const labs = () => [...new Set([...s.querySelectorAll('.sec-b li b, .sec-b .note > b, .sec-b h3')].map(x => x.textContent.trim()).filter(x => x && x.length <= 40))];
+  const look = TILE_LOOK[/^c-/.test(k) ? 'custom' : k] || TILE_LOOK.custom; const r = { ic: look[0], tc: look[1], k: title, b: '', s: '' };
+  const docs = [...p.querySelectorAll('ul.docs > li')]; const docKind = () => [...new Set(docs.map(li => (li.querySelector('.doc-ic') || {}).textContent || ''))].filter(Boolean).join(' · ');
+  if (k === 'schedule') {
+    const ds = [...new Set([...p.querySelectorAll('.day[data-day]')].map(x => x.dataset.day).filter(isoDay))].sort(); const n = p.querySelectorAll('.tl > li:not(.onp-li)').length; const a = ds[0], z = ds[ds.length - 1];
+    r.b = !ds.length ? (n ? t('{n} items', { n }) : docs.length === 1 ? docs[0].querySelector('b').textContent : t('{n} files', { n: docs.length })) : ds.length === 1 ? fmt(a, { weekday: 'short', month: 'short', day: 'numeric' }) : daysBetween(a, z) < 7 ? `${fmt(a, { weekday: 'short' })} – ${fmt(z, { weekday: 'short' })}` : shortRange({ from: a, to: z });
+    r.s = [ds.length && n ? (n === 1 ? t('1 item') : t('{n} items', { n })) : '', docKind()].filter(Boolean).join(' · ');
+  } else if (k === 'details') {
+    const ls = labs(); const dl = t('Dress code'); const dr = [...s.querySelectorAll('.sec-b li.note')].find(li => (li.querySelector('b') || {}).textContent === dl);
+    if (dr) { r.ic = 'shirt'; r.k = dl; r.b = one(dr.querySelector('span').textContent).replace(/\.$/, ''); r.s = ls.filter(x => x !== dl).slice(0, 3).join(' · '); }
+    else { r.b = ls[0] || one(s.querySelector('.sec-b').textContent); r.s = ls.slice(1, 4).join(' · '); }
+  } else if (k === 'weather') { const w = ovSummary(cfg, art, s).split(' · '); r.b = w[0] || '…'; r.s = w.slice(1).join(' · ') || (w[0] ? '' : t('Loading weather…'));
+  } else if (k === 'rsvp') {
+    const m = art._rsvpKey ? LS.get(art._rsvpKey) : null; const R = rsvpOf(cfg); const form = s.querySelector('form.rsvp, .rsvp-done');
+    if (!form) { r.b = one(s.querySelector('.sec-b').textContent); }
+    else if (m && !m.editing) { r.b = m.attending ? t('Going') : t('Not going'); r.s = m.attending && m.guests > 1 ? t('{n} people', { n: m.guests }) : m.name || ''; }
+    else { r.k = t('Your RSVP'); r.b = t('Not replied'); r.alert = true; r.s = R.by ? t('Reply by {d}', { d: fmt(R.by, { month: 'short', day: 'numeric' }) }) : t('Tap to reply'); }
+  } else if (k === 'about') { const bx = s.querySelector('.rm-box'), ho = s.querySelector('.host'); r.b = one(bx || (ho ? ho.textContent : s.querySelector('.sec-b'))); r.s = bx && ho ? ho.textContent.trim() : docKind();
+  } else if (k === 'files') { r.b = docs.length === 1 ? docs[0].querySelector('b').textContent : t('{n} files', { n: docs.length }); r.s = docKind();
+  } else if (/^c-/.test(k)) {
+    const x = (cfg.custom || []).find(y => customSid(y) === k) || {}; const bx = s.querySelector('.rm-box'); const lk = s.querySelector('.sec-b > ul.links a');
+    const txt = bx ? one(bx) : ''; const link = lk ? (lk.querySelector('b') || lk).textContent.trim() : '';
+    r.b = (x.sum || '').trim() || txt || link || (s.querySelector('.cs-img') ? t('Photo') : docs.length ? docs[0].querySelector('b').textContent : title);
+    r.s = (x.sum || '').trim() ? txt || link || docKind() : txt ? link || docKind() : docKind();
+  } else { const ls = labs(); r.b = ls[0] || one(s.querySelector('.sec-b').textContent); r.s = ls.slice(1, 4).join(' · '); }
+  if (r.s === r.b) r.s = '';
+  return r;
+}
+function tilesPaint(cfg, art, opts) {
+  const grid = art.querySelector('[data-slot="tiles"]'), d = art.querySelector('dialog.tsheet'); if (!grid || !d) return;
+  // Files: every document in the other sheets, once
+  const fp = d.querySelector('.tsh-pane[data-tsh="files"]');
+  if (fp) { const seen = new Set(); const lis = [...d.querySelectorAll('.tsh-pane:not([data-tsh="files"]) ul.docs > li')].filter(li => { const a = li.querySelector('a.doc-main'); const u = a && a.getAttribute('href'); if (!u || seen.has(u)) return false; seen.add(u); return true; });
+    const sig = [...seen].join('|'); if (fp._sig !== sig) { fp._sig = sig; fp.innerHTML = lis.length ? sec('files', t('Files'), `<ul class="docs">${lis.map(li => li.outerHTML).join('')}</ul>`) : ''; } }
+  const R = rsvpOf(cfg); const own = !!(opts.onpage && typeof B !== 'undefined' && B);
+  const xs = (d.dataset.order || '').split(',').filter(Boolean).map(k => {
+    if (k === 'rsvp' && R.on && R.via === 'link' && R.url && !(d.querySelector('.tsh-pane[data-tsh="rsvp"] .ev-sec'))) return { key: k, href: R.url, ic: 'check', tc: TILE_LOOK.rsvp[1], k: t('RSVP'), b: t('Reply'), s: R.by ? t('Reply by {d}', { d: fmt(R.by, { month: 'short', day: 'numeric' }) }) : hostOf(R.url) };
+    const p = d.querySelector(`.tsh-pane[data-tsh="${CSS.escape(k)}"]`);
+    if (!p || !tileHas(k, p)) return null;
+    return { key: k, ...tileInfo(cfg, art, k, p) };
+  }).filter(Boolean);
+  const n = xs.length + (own ? 1 : 0);
+  const one = (x, i) => { const wide = n % 2 && i === n - 1 ? ' wide' : ''; const st = `--tc:${x.tc}`;
+    const inner = `<span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC[x.ic] || TILE_IC.star}</svg></span><span class="k">${esc(x.k)}</span><b>${esc(x.b)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}`;
+    return x.href ? `<a class="tile${wide}" style="${st}" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-tile-k="${esc(x.key)}">${inner}</a>`
+      : `<button type="button" class="tile${x.alert ? ' alert' : ''}${wide}" style="${st}" data-tile="${esc(x.key)}"${x.go ? ` data-tab-go="${x.go}"` : ` aria-haspopup="dialog"`}${x.ed ? ` data-ed="${x.ed}"` : ''}>${inner}</button>`; };
+  const add = own ? `<button type="button" class="tile add${n % 2 ? ' wide' : ''}" data-tile-add><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC.plus}</svg></span><b>${t('Add tile')}</b><small>${t('Your own info: a title, a line, a photo or a link')}</small></button>` : '';
+  const html = xs.map(one).join('') + add;
+  if (grid._h !== html) { grid._h = html; grid.innerHTML = html; }
+  grid.closest('.tl-glance').hidden = !n;
+}
+// the open sheet's owner buttons: Edit, and Remove (the organizer's own tiles) or Hide (built-in sections)
+function tshOwnHTML(cfg, id) {
+  if (typeof B === 'undefined' || !B || !onpOn()) return '';
+  const cs = /^c-/.test(id); const edit = cs || ONP_SEC[id]; const hide = !cs && EVENT_SECTIONS.some(x => x[0] === id);
+  if (!edit && !hide) return '';
+  return `${edit ? `<button type="button" class="btn" data-tsh-edit="${esc(id)}">${esIc('pencil')}${t('Edit')}</button>` : ''}${cs ? `<button type="button" class="btn bk-rm" data-tsh-rm="${esc(id)}">${TRASH_IC}${t('Remove')}</button>` : hide ? `<button type="button" class="btn" data-tsh-hide="${esc(id)}">${esIc('hide')}${t('Hide')}</button>` : ''}`;
+}
+function tshOpen(art, id, push = true) {
+  const d = art && art.querySelector('dialog.tsheet'); const p = d && d.querySelector(`.tsh-pane[data-tsh="${CSS.escape(id)}"]`); if (!p || !p.querySelector('.ev-sec')) return;
+  d.querySelectorAll('.tsh-pane').forEach(x => { x.hidden = x !== p; });
+  const h = p.querySelector('.sec-h'); if (h) { if (!h.id) h.id = 'tsh-h-' + id.replace(/[^\w-]/g, ''); d.setAttribute('aria-labelledby', h.id); }
+  const ow = d.querySelector('[data-slot="tsh-own"]'); const oh = tshOwnHTML(art._hsCfg, id); ow.innerHTML = oh; ow.hidden = !oh;
+  d.dataset.open = id;
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+  if (push && !(history.state && history.state.ept === id)) { try { history.pushState({ ept: id }, '', location.href); } catch { /* sandboxed */ } }
+  d.querySelector('[data-tsh-close]').focus({ preventScroll: true });
+}
+function tshClose(art, fromPop) {
+  const d = art && art.querySelector('dialog.tsheet'); if (!d || !d.open) return;
+  const id = d.dataset.open; d.close(); delete d.dataset.open;
+  if (!fromPop && history.state && history.state.ept) history.back();
+  const tb = id && art.querySelector(`[data-tile="${CSS.escape(id)}"]`); if (tb && !fromPop) tb.focus({ preventScroll: true });
+}
+function wireTiles(cfg, art, opts) {
+  const d = art.querySelector('dialog.tsheet'); if (!d) return;
+  const paint = () => { if (document.body.contains(art)) tilesPaint(cfg, art, opts); };
+  art._tiles = paint; paint();
+  new MutationObserver(debounce(paint, 60)).observe(d.querySelector('.tsh-b'), { childList: true, subtree: true });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); tshClose(art); });
+  d.addEventListener('click', (e) => {
+    if (e.target === d || e.target.closest('[data-tsh-close]')) { tshClose(art); return; }
+    const b = e.target.closest('[data-tsh-edit],[data-tsh-rm],[data-tsh-hide]'); if (!b || typeof B === 'undefined' || !B) return;
+    const id = b.dataset.tshEdit || b.dataset.tshRm || b.dataset.tshHide; const c = B.cfg; tshClose(art);
+    if (b.dataset.tshEdit) setTimeout(() => onpGo('sec:' + id), 0);
+    else if (b.dataset.tshRm) { const i = c.custom.findIndex(y => customSid(y) === id); if (i >= 0) setTimeout(() => onpDelete(c, 'cs', i), 0); }
+    else { const snap = clone(c); setSectionShown(c, id, false); changed(); undoToast('Section hidden', () => { B.cfg = snap; changed(true); }); }
+  });
+  art.addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-tile]'); if (tb && art.contains(tb) && !tb.dataset.tabGo && !tb.dataset.ed) { tshOpen(art, tb.dataset.tile); return; }
+    if (e.target.closest('[data-tile-add]') && typeof B !== 'undefined' && B) { const x = blankCustom(); B.cfg.custom.push(x); changed(); onpOpen('custom', { k: 'cs', o: x, fresh: true }, customSid(x)); }
+  });
+  (art._showFns = art._showFns || []).push(() => tshClose(art));
+  if (!window._tshPop) { window._tshPop = true; window.addEventListener('popstate', () => { const dd = document.querySelector('dialog.tsheet[open]'); if (dd && !(history.state && history.state.ept === dd.dataset.open)) tshClose(dd.closest('.ev'), true); }); }
 }
 // A trip whose destination is a country or region ("Japan") has no useful point for maps, searches or airports: use the
 // first route stop's point instead (the destination name stays as written). Stops without a map point are found by city.
@@ -2817,7 +2964,7 @@ function renderEvent(cfg, root, opts = {}) {
         </div>
       </header>
       ${ticketHTML(cfg, air, opts)}
-      <div class="ev-body">${cfg.travelOnly ? eventTabHTML(cfg) : ''}${mineOn(cfg) ? `<div class="mi-wrap" data-slot="mine">${mineBarHTML(cfg, null, !!opts.onpage)}</div>` : ''}${cfg.travelOnly ? '' : eventTabHTML(cfg)}</div>
+      <div class="ev-body">${cfg.travelOnly ? eventTabHTML(cfg, air) : ''}${mineOn(cfg) ? `<div class="mi-wrap" data-slot="mine">${mineBarHTML(cfg, null, !!opts.onpage)}</div>` : ''}${cfg.travelOnly ? '' : eventTabHTML(cfg, air)}</div>
     </div>
     ${tabs.some(x => x[0] === 'travel') ? panel('travel', travelTabHTML(cfg, air), tabHead('travel')) : ''}
     ${tabs.some(x => x[0] === 'nearby') ? panel('nearby', nearbyTabHTML(cfg), tabHead('nearby')) : ''}
@@ -2842,6 +2989,7 @@ function renderEvent(cfg, root, opts = {}) {
   if (opts.hosted && typeof wireHosted === 'function') wireHosted(cfg, art, opts.hosted, opts);
   else if (demoRsvp(cfg, opts) && typeof wireHosted === 'function') wireHosted(cfg, art, { id: 'demo-' + opts.exampleId, demo: true }, opts); // an example's RSVP form: answers stay on this device
   art.addEventListener('click', (e) => { const b = e.target.closest('[data-route-stop]'); if (!b || !art.querySelector('[data-panel="nearby"]')) return; showTab(art, 'nearby', opts); const ci = cityOfStop(cfg, +b.dataset.routeStop); if (art._nearCity) art._nearCity(ci); else if (art._osmCity) art._osmCity(ci); });
+  if (tilesOn(cfg)) wireTiles(cfg, art, opts);
   if (opts.onpage && typeof onpDecorate === 'function') onpDecorate(cfg, art);
 }
 function wireTravelHide(cfg, art) {
@@ -2913,7 +3061,7 @@ function wireEvent(cfg, art, seq, air, opts) {
     else if (a.dataset.more != null) { a.closest('ul').querySelectorAll('.more').forEach(x => x.classList.remove('more')); a.closest('li').remove(); }
     else if (a.dataset.act === 'ics') { a.closest('details')?.removeAttribute('open'); downloadICS(cfg); }
     else if (a.dataset.act === 'share') shareSheet(cfg, opts, art);
-    else if (a.dataset.act === 'rsvp') { const s = art.querySelector('#sec-rsvp'); if (!s) return; if (s.classList.contains('cx-col') && art._cxOpen) art._cxOpen('rsvp'); s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    else if (a.dataset.act === 'rsvp') { const s = art.querySelector('#sec-rsvp'); if (!s) return; const tp = s.closest('[data-tsh]'); if (tp) { tshOpen(art, tp.dataset.tsh); return; } if (s.classList.contains('cx-col') && art._cxOpen) art._cxOpen('rsvp'); s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
     else if (a.dataset.food) { const s = slot('food'); s.innerHTML = foodHTML(cfg, art._osm, a.dataset.food); }
   });
   // one open menu at a time; tapping elsewhere closes it
@@ -2947,7 +3095,6 @@ function wireEvent(cfg, art, seq, air, opts) {
     if (slot('rental')) { slot('rental').innerHTML = rentalHTML(cfg, air, ap); loadCounters(); }
     if (slot('stay-links')) slot('stay-links').innerHTML = stayLinks(cfg, ap);
     if (slot('ap-mine')) slot('ap-mine').innerHTML = apMineHTML(cfg, air);
-    const side = art.querySelector('.stub-side'); if (side && ap) side.innerHTML = stubSideHTML(cfg, ap);
     if (ap) $$('[data-ap-sel]', art).forEach(s => { if (s.value !== ap.iata) s.value = ap.iata; });
     if (slot('tour-links')) slot('tour-links').innerHTML = tourLinks(cfg);
     if (art._osm && slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(art._osm, art));
@@ -3558,6 +3705,7 @@ function renderSheet() {
   else if (id === 'notes') body = `${c.notes.map((x, i) => !only('n', i) ? '' : `<div class="rowed"><input data-n="${i}" data-k="label" value="${esc(x.label)}" placeholder="${t('Title')}" aria-label="${t('Title')}"><input data-n="${i}" data-k="text" value="${esc(x.text || '')}" placeholder="${t('Text')}" aria-label="${t('Text')}"><input data-n="${i}" data-k="url" type="url" value="${esc(x.url || '')}" placeholder="${t('Link (optional)')}" aria-label="${t('Link')}">${F ? '' : B.onp ? `<div class="plan-ctl"><span class="mv"><button type="button" data-onp-mv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${t('Move up')}">↑</button><button type="button" data-onp-mv="${i}" data-dir="1" ${i === c.notes.length - 1 ? 'disabled' : ''} aria-label="${t('Move down')}">↓</button></span><button type="button" class="ic del" data-ndel="${i}" aria-label="${t('Remove')}">${t('Remove')}</button></div>` : `<button type="button" class="ic del" data-ndel="${i}" aria-label="${t('Remove')}">${t('Remove')}</button>`}</div>`).join('')}
     ${one('n') ? '' : `<button type="button" class="btn sm" data-b="add-note">+ ${t('Add note')}</button>`}`;
   else if (id === 'custom') body = `${c.custom.map((x, i) => !only('cs', i) ? '' : `<div class="rowed cs-row"><input data-cs="${i}" data-k="title" value="${esc(x.title)}" placeholder="${t('Title')}" aria-label="${t('Title')}" maxlength="80" required>
+    <input data-cs="${i}" data-k="sum" value="${esc(x.sum || '')}" placeholder="${t('One-line summary (optional)')}" aria-label="${t('One-line summary')}" maxlength="120">
     <textarea data-cs="${i}" data-k="text" rows="4" placeholder="${t('Text')}" aria-label="${t('Text')}" maxlength="3000">${esc(x.text)}</textarea>
     <div class="two"><input data-cs="${i}" data-k="label" value="${esc(x.label)}" placeholder="${t('Link name')}" aria-label="${t('Link name')}" maxlength="80"><input data-cs="${i}" data-k="url" type="url" value="${esc(x.url)}" placeholder="${t('Link, https://…')}" aria-label="${t('Link')}"></div>
     ${SB ? photoCtlHTML('cs:' + i, x.img, `<input data-cs="${i}" data-k="img" type="url" value="${esc(x.img)}" placeholder="${t('or a photo link, https://…')}" aria-label="${t('Photo link')}">`) : `<div class="cover-row">${httpsUrl(x.img) ? `<img src="${esc(x.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<input data-cs="${i}" data-k="img" type="url" value="${esc(x.img)}" placeholder="${t('Photo link, https://…')}" aria-label="${t('Photo link')}"></div>`}
@@ -3653,7 +3801,7 @@ function wireInputs(root) {
     else if (d.cdel != null) {
       const x = cfg.custom[+d.cdel]; if (!x) return;
       const drop = () => { const sid = customSid(x); const i = cfg.custom.indexOf(x); if (i < 0) return; cfg.custom.splice(i, 1); delete cfg.off[sid]; if (Array.isArray(cfg.order)) cfg.order = cfg.order.filter(k => k !== sid); changed(true); };
-      if (![x.title, x.text, x.label, x.url, x.img].join('').trim()) drop();
+      if (![x.title, x.sum, x.text, x.label, x.url, x.img].join('').trim()) drop();
       else confirmDlg({ title: t('Delete “{n}”?', { n: x.title.trim() || t('Custom section') }), ok: t('Delete') }).then(yes => { if (yes) drop(); });
     }
     else if (d.xadd) { const x = (cfg.x[cfg.type] = cfg.x[cfg.type] || {}); (x[d.xadd] = x[d.xadd] || []).push({ label: '', url: '' }); changed(true); }
@@ -3681,8 +3829,7 @@ function onpDecorate(cfg, art) {
   const sm = art.querySelector('.stub-main');
   if (sm && !sm.dataset.ed) { target(sm, 'when', isTrip(cfg) ? 'Edit dates and destination' : 'Edit date and place'); sm.classList.add('onp-box'); sm.insertAdjacentHTML('beforeend', mark); }
   // the ticket's "Fly into" (or, with No airport, the date in its place): tap → just that choice
-  const ss = art.querySelector('.stub-side');
-  if (ss && !ss.dataset.ed && flyIntoFieldHTML(cfg)) { target(ss, 'fly', 'Edit fly into airport'); ss.classList.add('onp-side'); ss.insertAdjacentHTML('afterbegin', mark); }
+  // Fly into is no longer on the Event tab (Dylan 12/26): the airport is set in Date and place and in Settings
   // other tagged items (itinerary rows, notes, stops, need-to-know rows) are focusable taps too
   $$('[data-ed]', art).forEach(el => { if (el.tabIndex < 0 && !/^(BUTTON|A)$/.test(el.tagName)) { el.tabIndex = 0; el.setAttribute('role', 'button'); } });
   const body = art.querySelector('.ev-panel[data-panel="event"] .ev-body'); if (!body) return;
@@ -3710,12 +3857,12 @@ function onpDecorate(cfg, art) {
 // they do for guests. An item (a row, a stop, the cover, the ticket) is edited wherever it's tapped.
 function onpTap(e) {
   if (!B || !onpOn()) return;
-  const art = e.target.closest('.ev.onp'); if (!art || e.target.closest('.ev-tabs, dialog')) return;
+  const art = e.target.closest('.ev.onp'); if (!art || e.target.closest('.ev-tabs, dialog:not(.tsheet)')) return; // a tile's sheet is the page itself
   if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target.closest('[data-ed]'); if (!el || !art.contains(el)) return;
   if (e.type === 'keydown' && el.tagName === 'BUTTON') return; // a button's own click follows
   if (/^sec:/.test(el.dataset.ed)) { const ia = e.target.closest('a[href], button, summary, input, select, textarea, label, [data-ds]'); if (ia && el.contains(ia)) return; }
-  e.preventDefault(); e.stopPropagation(); onpGo(el.dataset.ed);
+  e.preventDefault(); e.stopPropagation(); if (el.closest('dialog.tsheet')) tshClose(art); onpGo(el.dataset.ed);
 }
 function onpGo(ed) {
   const c = B.cfg; const [k, a = '', b = ''] = ed.split(':');
@@ -3737,7 +3884,7 @@ function onpGo(ed) {
   if (k === 'add' && a === 'n') { const x = { label: '', text: '', url: '' }; c.notes.push(x); changed(); return onpOpen('notes', { k: 'n', o: x, fresh: true }); }
 }
 const onpArr = (c, k) => ({ s: c.schedule, n: c.notes, st: c.stops || [], cs: c.custom }[k]);
-const onpEmpty = (k, x) => !x || (k === 'cs' ? ![x.title, x.text, x.label, x.url, x.img].join('').trim() : k === 'st' ? !x.name : k === 'n' ? !(x.label || x.text || x.url) : !(x.title || x.note || x.place));
+const onpEmpty = (k, x) => !x || (k === 'cs' ? ![x.title, x.sum, x.text, x.label, x.url, x.img].join('').trim() : k === 'st' ? !x.name : k === 'n' ? !(x.label || x.text || x.url) : !(x.title || x.note || x.place));
 // the focused item's index now (it may have moved, or been replaced when a stop was found on the map)
 function onpIdx(c) {
   const F = B.focus; if (!F || !F.k || F.k === 'day') return -1; const arr = onpArr(c, F.k);
@@ -3787,7 +3934,7 @@ function onpTitle(c, id) {
   if (F.k === 's') return x.date ? (isTrip(c) && c.start && x.date >= c.start.slice(0, 10) ? `${t('Day {n}', { n: daysBetween(c.start, x.date) + 1 })} · ${fmt(x.date, { weekday: 'short', month: 'short', day: 'numeric' })}` : friendlyDate(x.date)) : t(schedTitle(c));
   if (F.k === 'st') return x.name || t('Stop');
   if (F.k === 'n') return x.label || t('Note');
-  if (F.k === 'cs') return x.title || t('Custom section');
+  if (F.k === 'cs') return x.title || t(tilesOn(c) ? 'New tile' : 'Custom section');
   return '';
 }
 // the bottom of an on-page sheet: Show all (one item) and the section's place on the page
@@ -4784,7 +4931,7 @@ function wireHosted(cfg, art, hosted, opts = {}) {
   const src = opts.src || cfg;
   const body = art.querySelector('.ev-panel[data-panel="event"] .ev-body'); if (!body) return;
   body.insertAdjacentHTML('afterbegin', '<div data-slot="ann"></div>');
-  const R = rsvpOf(cfg); const HH = !!(hosted.hh && !isTrip(cfg)); const INFO = HH && otGuestNoRsvp(src);
+  const R = rsvpOf(cfg); const HH = !!(hosted.hh && !isTrip(cfg)); const INFO = HH && otGuestNoRsvp(src); art._rsvpKey = 'rsvp:' + hosted.id;
   if ((R.on && R.via === 'form' && !src.travelOnly && !otGuestNoRsvp(src)) || HH) {
     const html = INFO ? sec('rsvp', otYour(src), `<div data-slot="rsvp">${hhInfoHTML(cfg, hosted.hh)}</div>`) : sec('rsvp', t('RSVP'), `<div data-slot="rsvp">${HH ? hhFormHTML(cfg, src, hosted) : rsvpFormHTML(cfg, hosted, src)}</div>`);
     const wrap = body.querySelector('[data-slot="rsvp-wrap"]');
@@ -6799,7 +6946,7 @@ function wireCollapse(cfg, art) {
   const isCol = (x, booked, id, u) => x.c[id] === 1 || (x.c[id] !== 0 && (!!booked[id] || !!x.h[id] || ov(u)));
   const units = () => {
     const out = [];
-    $$('.ev-panel .ev-sec[data-sec]', art).forEach(s => { const h = s.querySelector(':scope > .sec-h'); if (h) out.push({ id: s.dataset.sec, el: s, h, kind: 'sec' }); });
+    $$('.ev-panel .ev-sec[data-sec]', art).forEach(s => { if (s.closest('dialog.tsheet')) return; const h = s.querySelector(':scope > .sec-h'); if (h) out.push({ id: s.dataset.sec, el: s, h, kind: 'sec' }); });
     CX_PARTS.forEach(([m, label]) => { const el = art.querySelector(`[data-panel="travel"] [data-mode="${m}"]`); if (el) out.push({ id: 'm-' + m, el, title: t(label), kind: 'part' }); });
     return out;
   };
@@ -7487,7 +7634,7 @@ function dsRefresh(art) { const d = art && art.querySelector(':scope > dialog.ds
 const RM_SEL = '[data-panel="event"] .rm-box, [data-panel="event"] li.note > span';
 function readMorePaint(art) {
   $$(RM_SEL, art).forEach(el => {
-    if (el.classList.contains('rm-open') || !el.offsetParent) return;
+    if (el.classList.contains('rm-open') || !el.offsetParent || el.closest('dialog.tsheet')) return;
     el.classList.add('rm'); const over = el.scrollHeight > el.clientHeight + 6;
     let b = el.nextElementSibling && el.nextElementSibling.matches('.rm-b') ? el.nextElementSibling : null;
     if (!over) { el.classList.remove('rm'); el.classList.add('rm-fit'); if (b) b.remove(); return; }
@@ -9083,7 +9230,7 @@ function editRule(cfg, path) {
   if ((m = path.match(/^stops\[(\d+)\]\.name$/)) && (cfg.stops || [])[+m[1]]) return { ok: (v) => typeof v === 'string' && !!v.trim() && v.length <= 80, label: `Route · ${cfg.stops[+m[1]].name}`, after: (next, i = +m[1]) => { const s = next.stops[i]; ['lat', 'lon', 'address', 'city', 'region'].forEach(k => delete s[k]); } };
   if (path === 'stops[]') return { add: true, ok: (v) => v && typeof v === 'object' && typeof v.name === 'string' && !!v.name.trim() && (!v.from || isDate(v.from)) && (!v.to || isDate(v.to)), fix: (v) => ({ name: cleanText(v.name, 80), from: v.from || '', to: v.to || '' }), label: 'Route · new city' };
   if ((m = path.match(/^stops\[(\d+)\]$/)) && (cfg.stops || [])[+m[1]]) return { remove: true, label: `Route · ${cfg.stops[+m[1]].name}${stopRange(cfg.stops[+m[1]]) ? ' · ' + stopRange(cfg.stops[+m[1]]) : ''}` };
-  if ((m = path.match(/^custom\[(\d+)\]\.(title|text|label|url|img)$/)) && (cfg.custom || [])[+m[1]]) return { ok: m[2] === 'url' || m[2] === 'img' ? (v) => v === '' || !!httpsUrl(v) : m[2] === 'text' ? strOk(3000) : strOk(120), fix: m[2] === 'text' ? (v) => cleanLong(v, 3000) : null, label: `${cfg.custom[+m[1]].title || 'Section'} · ${m[2]}` };
+  if ((m = path.match(/^custom\[(\d+)\]\.(title|sum|text|label|url|img)$/)) && (cfg.custom || [])[+m[1]]) return { ok: m[2] === 'url' || m[2] === 'img' ? (v) => v === '' || !!httpsUrl(v) : m[2] === 'text' ? strOk(3000) : strOk(120), fix: m[2] === 'text' ? (v) => cleanLong(v, 3000) : null, label: `${cfg.custom[+m[1]].title || 'Section'} · ${m[2]}` };
   if (path === 'custom[]') return { add: true, ok: (v) => v && typeof v === 'object' && !!(v.title || '').trim() && strOk(120)(v.title), fix: (v) => ({ ...blankCustom(), title: cleanText(v.title, 80), text: cleanLong(v.text || '', 3000) }), label: 'New section' };
   if ((m = path.match(/^custom\[(\d+)\]$/)) && (cfg.custom || [])[+m[1]]) return { remove: true, label: `Section · ${cfg.custom[+m[1]].title || 'untitled'}` };
   if ((m = path.match(/^files\[(\d+)\]$/)) && (cfg.files || [])[+m[1]]) return { remove: true, label: `Document · ${cfg.files[+m[1]].name}` };
@@ -9612,7 +9759,7 @@ function textFields(cfg) {
   ['title', 'tagline', 'description', 'bring'].forEach(k => put(k, cfg[k]));
   (cfg.schedule || []).forEach((x, i) => { put(`schedule[${i}].title`, x.title); put(`schedule[${i}].note`, x.note); });
   (cfg.notes || []).forEach((x, i) => { put(`notes[${i}].label`, x.label); put(`notes[${i}].text`, x.text); });
-  (cfg.custom || []).forEach((x, i) => { put(`custom[${i}].title`, x.title); put(`custom[${i}].text`, x.text); put(`custom[${i}].label`, x.label); });
+  (cfg.custom || []).forEach((x, i) => { put(`custom[${i}].title`, x.title); put(`custom[${i}].sum`, x.sum); put(`custom[${i}].text`, x.text); put(`custom[${i}].label`, x.label); });
   const sp = typeSpec(cfg), td = typeData(cfg);
   if (sp) sp.fields.filter(f => f[2] === 'text' || f[2] === 'lines').forEach(([k]) => put(`x.${cfg.type}.${k}`, td[k]));
   Object.entries(cfg.access || {}).forEach(([k, v]) => put(`access.${k}`, v));
@@ -9818,7 +9965,7 @@ const THEME_PRESETS = [
 const EVENT_SECTIONS = [['route', 'Route'], ['about', 'About'], ['details', 'Need to know'], ['rsvp', 'RSVP'], ['access', 'Access and arrival'], ['schedule', 'Schedule'], ['weather', 'Weather']];
 const schedTitle = (cfg) => isTrip(cfg) ? 'Itinerary' : 'Schedule';
 function sectionOrder(cfg) {
-  const ids = EVENT_SECTIONS.map(x => x[0]).concat((cfg.custom || []).filter(x => x && (x.title || '').trim()).map(customSid)); const o = (Array.isArray(cfg.order) ? cfg.order : (typeDefaults(cfg.type).order || [])).filter((x, i, a) => ids.includes(x) && a.indexOf(x) === i);
+  const ids = EVENT_SECTIONS.map(x => x[0]).concat((cfg.custom || []).filter(x => x && (x.title || '').trim()).map(customSid)); const o = (Array.isArray(cfg.order) ? cfg.order : (typeDefaults(cfg.type).order || (tilesOn(cfg) ? TILE_ORDER : []))).filter((x, i, a) => ids.includes(x) && a.indexOf(x) === i);
   ids.forEach((x, i) => { if (!o.includes(x)) o.splice(Math.min(i, o.length), 0, x); });
   return o;
 }
@@ -9867,7 +10014,11 @@ const sectionsSum = (c) => { const ids = ['mine', ...sectionOrder(c)]; const n =
 function designClick(b, cfg) {
   const d = b.dataset;
   if (d.preset) { const p = THEME_PRESETS.find(x => x[0] === d.preset); if (p) { cfg.theme = { ...cfg.theme, ...p[1] }; loadFont(p[1].font); changed(true); } return true; }
-  if (d.secMv) { const o = sectionOrder(cfg); const i = o.indexOf(d.secMv), j = i + +d.dir; if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; cfg.order = o; changed(true); } return true; }
+  if (d.secMv) { const o = sectionOrder(cfg); const i = o.indexOf(d.secMv); let j = i + +d.dir;
+    // from the page's own sheet: step over sections that aren't on the page (empty or off), so the tile visibly moves
+    const onPage = (id) => !!document.querySelector(`#preview .ev-panel[data-panel="event"] [data-sec="${CSS.escape(id)}"]`);
+    if (b.closest('.sh-menu') && onPage(d.secMv)) while (j >= 0 && j < o.length && !onPage(o[j])) j += +d.dir;
+    if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; cfg.order = o; changed(true); } return true; }
   if (d.b === 'cover-clear') { cfg.cover = ''; changed(true); return true; }
   if (d.b === 'logo-clear') { delete cfg.logo; changed(true); return true; }
   if (d.brand) return brandClick(b);
