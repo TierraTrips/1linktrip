@@ -719,22 +719,25 @@ async function osmNearby(lat, lon) {
   const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[key]; if (snap) return snap;
   const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return c.d;
   if (memo.has(key)) return memo.get(key);
-  const q = osmQuery(lat, lon);
-  // Public servers, gently hedged: ask the next server only if the current one fails or is still busy after 12 s.
-  const p = new Promise((resolve, reject) => {
+  const p = overpassRun(osmQuery(lat, lon), key).then(els => { const out = classify(els, lat, lon); cacheSet(key, out); return out; });
+  memo.set(key, p); p.catch(() => memo.delete(key));
+  return p;
+}
+// one Overpass query → its elements. Public servers, gently hedged: ask the next server only if the current one fails or is
+// still busy after 12 s. Callers cache what they make of the answer (one query per place per day per device).
+function overpassRun(q, key) {
+  return new Promise((resolve, reject) => {
     let i = 0, pending = 0, done = false, lastErr;
     const next = () => {
       if (done) return;
       if (i >= OVERPASS.length) { if (!pending) reject(lastErr || new Error('Overpass unavailable')); return; }
       const ep = OVERPASS[i++]; pending++; const hedge = setTimeout(next, 12000);
       getJSON(ep, { key: key + ep, ttl: 0, timeout: 90000, init: { method: 'POST', body: 'data=' + enc(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } } })
-        .then(d => { clearTimeout(hedge); if (done) return; done = true; const out = classify(d.elements || [], lat, lon); cacheSet(key, out); resolve(out); })
+        .then(d => { clearTimeout(hedge); if (done) return; done = true; resolve(d.elements || []); })
         .catch(e => { clearTimeout(hedge); lastErr = e; pending--; next(); });
     };
     next();
   });
-  memo.set(key, p); p.catch(() => memo.delete(key));
-  return p;
 }
 function classify(els, lat, lon) {
   const food = [], places = [], hotels = [], sights = [], transit = { subway: [], rail: [], tram: [], bus: [], bike: [], ferry: [] };
@@ -1410,14 +1413,6 @@ const RAIL_CC = new Set(['jp', 'kr', 'cn', 'tw', 'in', 'ca', 'au']);
 const hasTrains = (v, cfg) => v.cc === 'us' || TRAINLINE_CC.has(v.cc) || RAIL_CC.has(v.cc) || (cfg && stopsOf(cfg).length > 1);
 const NOFLY_ORDER = ['drive', 'transit', 'train', 'rental', 'fly']; // flying turned off: ground options first, flights last
 const modeOrder = (cfg) => noFly(cfg) ? NOFLY_ORDER : TRAVEL_MODES.map(([k]) => k);
-function travelModes(cfg, air) {
-  const v = cfg.venue; const by = Object.fromEntries(TRAVEL_MODES);
-  return modeOrder(cfg).map(k => [k, by[k]]).filter(([k]) => k === 'fly' ? air.length > 0 || noFly(cfg) : k === 'train' ? hasTrains(v, cfg) : true);
-}
-function modeBarHTML(cfg, air) {
-  const ms = travelModes(cfg, air); if (ms.length < 2) return '';
-  return `<div class="chips mode-bar" role="group" aria-label="${t('How are you getting there?')}"><button type="button" class="chip on" data-tmode="all" aria-pressed="true">${t('All')}</button>${ms.map(([k, l]) => `<button type="button" class="chip" data-tmode="${k}" aria-pressed="false">${t(l)}</button>`).join('')}<button type="button" class="chip m-chg" data-tmode-change hidden>${t('Change')}</button></div>`;
-}
 // Travel view state, personal and per device (not the event): an airport someone settled on — their own pick, a booked
 // flight's arrival, or the organizer's Fly into — folds the others away until Change (AP_OPEN, this visit only)
 const AP_OPEN = new Set();
@@ -2321,6 +2316,7 @@ function normalize(c) {
   if (c.autoType !== undefined && !Object.values(AUTO_TYPE).includes(c.autoType)) delete c.autoType; // the type follows the dates / name (a group tile in setup)
   if (c.logo !== undefined && !(typeof c.logo === 'string' && /^https:\/\/\S+$/.test(c.logo) && c.logo.length < 2000)) delete c.logo; // brand logo (Design → Match your brand)
   if (c.flyInto !== undefined) { const f = typeof c.flyInto === 'string' ? c.flyInto.trim().toUpperCase() : ''; if (f === 'NONE') c.flyInto = 'none'; else if (/^[A-Z]{3}$/.test(f) && c.venue && (!window.AIRPORTS || airportByCode(f))) c.flyInto = f; else delete c.flyInto; } // the organizer's "Fly into" airport (builder → When and where)
+  if (c.dropoff !== undefined) { const x = typeof c.dropoff === 'string' ? c.dropoff.trim().slice(0, 200) : ''; if (x) c.dropoff = x; else delete c.dropoff; } // Getting a ride: the hosts' drop-off note
   if (c.rsvpq !== undefined) c.rsvpq = normRsvpq(c.rsvpq); // RSVP form questions (builder → RSVP)
   if (c.rsvpVia !== undefined && c.rsvpVia !== 'form' && c.rsvpVia !== 'link') delete c.rsvpVia; rsvpMigrate(c); // the one RSVP card: form or own link
   if (c.presets !== undefined) { c.presets = normPresets(c.presets); if (!c.presets.length) delete c.presets; } // stay options guests pick in Make it mine (builder → Stay options)
@@ -2491,172 +2487,551 @@ function tripBarHTML(cfg) {
 }
 // the top pills: the arrival airport and its distance; the number of hotels / places in the list
 function setPill(art, slot, html) { const p = art.querySelector(`[data-slot="${slot}"]`); if (!p) return; if (p.innerHTML !== html) p.innerHTML = html; p.hidden = !html; }
-// ---------- Travel tab: the trip-plan checklist (Dylan 12/26, option B of three) ----------
-// The tab was "a page full of random flights, hotels, booking engines, car rentals". Now: one line for From · dates ·
-// guests, and one card with three rows (Flight, Place to stay, Getting there from the airport). Each row shows its pick
-// and To do / Booked (Booked = a matching booking in My trip); tapped open, its top 2–3 choices with only a name or code
-// and the distance from the event (Dylan: "the comments are a bit unnecessary. Can just post distance from the event"),
-// one primary link, "I booked it" (the prefilled booking form in My trip) and one More sites fold that holds every
-// link the tab had before (other airports, Kayak, airlines, trains, rental cars, parking, transit, all hotels,
-// Google Hotels, Booking.com, Airbnb). The flight map lives in the Flight fold.
-const tpKey = (cfg) => 'tplan:' + eventKey(cfg).slice(6);
-const TP_KINDS = { fly: ['flight'], stay: ['hotel', 'stay'], go: ['car', 'taxi'] };
-const tpBooked = (cfg, k) => itinLoad(cfg).filter(x => x && TP_KINDS[k].includes(x.kind)).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
-// rows: Flight only with an airport to fly into; Place to stay with Stay on; Getting there with Travel on
-const tpRows = (cfg, air) => [['fly', 'Flight', 'flight'], ['stay', 'Place to stay', 'hotels'], ['go', 'Getting there', 'car']]
-  .filter(([k]) => k === 'stay' ? !!cfg.tools.stay : !!cfg.tools.travel && (k !== 'fly' || air.length > 0));
-const tpDays = (a, b) => dateRange(a, b).replace(/, \d{4}$/, '');
-const tpLineText = (cfg) => { const tr = tripDates(cfg); const o = cfg.tools.travel ? LS.get('origin') : ''; const oa = o && airportByCode(o);
-  return { from: oa ? t('From {a}', { a: oa[0] }) : '', rest: [tpDays(tr.arrive, tr.leave), tr.guests === 1 ? t('1 guest') : t('{n} guests', { n: tr.guests })].join(' · ') }; };
-// the From · dates · guests line, with the inputs it folds (a guest with no From yet sees the inputs)
-function tripLineHTML(cfg) {
-  const open = cfg.tools.travel && !LS.get('origin'); const L0 = tpLineText(cfg);
-  return `<div class="tripline" data-tripline${open ? ' hidden' : ''}><span class="tl-t"><b data-tl-from>${esc(L0.from)}</b><span data-tl-rest>${esc((L0.from ? ' · ' : '') + L0.rest)}</span></span><button type="button" class="btn sm" data-tl-edit aria-expanded="${open}" aria-controls="tp-tripbar">${t('Edit')}</button></div>
-    <div class="tp-tripbar" id="tp-tripbar"${open ? '' : ' hidden'}>${tripBarHTML(cfg)}<div class="btns tp-done"><button type="button" class="btn sm" data-tl-done>${t('Done')}</button></div></div>`;
+// ---------- Travel tab v2 (Dylan 12/26: "I love the changes, lets build it") ----------
+// "How are you getting there?" comes first and assumes nothing: no flights, airports or From until the guest picks Fly or
+// Drive. Modes, in the order tapped (Fly → Rideshare): each becomes a leg with what that way of travelling needs. Then an
+// optional "Need a place to stay?" (the hosts' room block named there); Yes opens the block, a link to the full stay search
+// (every mapped place, filters, a map) and the big booking sites with the dates filled in. Choices are kept on this device,
+// per page. Every link the tab had before is still reachable, folded under each leg's More (and the stay search's end).
+// Replaced the trip-plan checklist (Dylan: "I hate the 3 suggestions for hotels… That needs to open up into a full search").
+const tvKey = (cfg) => 'tv2:' + eventKey(cfg).slice(6);
+const TV_MODES = [['fly', 'plane', 'Fly', 'Airports, flights'], ['drive', 'car', 'Drive', 'Directions, parking'], ['train', 'bus', 'Train / bus', 'Stations, terminals'],
+  ['subway', 'subway', 'Subway / metro', 'Nearest stops, lines'], ['ride', 'taxi', 'Rideshare / taxi', 'Ride apps, taxi'], ['lift', 'wave', 'Getting a ride', 'Friend drops me off'], ['local', 'home', 'I’m local', 'Nothing to book']];
+const TV_BY = Object.fromEntries(TV_MODES.map(m => [m[0], m]));
+const TV_KINDS = { fly: ['flight'], drive: ['car'], train: ['train', 'bus', 'ferry'], ride: ['taxi'], stay: ['hotel', 'stay'] };
+const TV_DRV = ['loc', 'from', 'ap'];
+function tvGet(cfg) {
+  const s = LS.get(tvKey(cfg), {}) || {}; const modes = Array.isArray(s.modes) ? s.modes.filter((k, i, a) => TV_BY[k] && a.indexOf(k) === i) : [];
+  return { modes: modes.includes('local') ? ['local'] : modes, stay: s.stay === 'yes' || s.stay === 'no' ? s.stay : '', drv: TV_DRV.includes(s.drv) ? s.drv : '' };
 }
-function tpCardHTML(cfg, air) {
-  const v = cfg.venue; const rows = tpRows(cfg, air); if (!rows.length) return '';
-  const flights = `<div data-slot="flights"></div>${hasTrains(v, cfg) ? '<div data-slot="trains"></div>' : ''}`;
-  const more = {
-    fly: flights,
-    // a trip with a route: hotels per city (Stays along the route), never "near the venue" (only the first city's point)
-    stay: `${tripRouted(cfg) ? '' : `<div class="th-hotels">${thHead('hotels', `<h3 class="sub-h">${t('Hotels near the venue')}</h3>`, t('Hotels near the venue'))}<div data-slot="hotels">${loading(t('hotels'))}</div></div>`}
-      <div class="row-links" data-slot="stay-links">${stayLinks(cfg)}</div>`,
-    go: '' };
-  const drive = `<div class="tp-drive" data-tp-part="drive"><h3 class="sub-h">${t('Driving')}</h3><div class="row-links">${ext(L.place('parking near ' + v.name, placeLabel(v)), tileLabel(HM_SVG('park'), t('Parking'), 'Google Maps'), 'row-link tile" aria-label="' + esc(t('Parking near the venue') + ' · Google Maps'))}</div></div>`;
-  const transit = `<div class="tp-transit" data-tp-part="transit"><h3 class="sub-h">${t('Transit')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div>`;
-  const rental = '<div data-slot="rental" data-tp-part="rental"></div>';
-  // no airport to fly into (the organizer's No airport, or none nearby): ground options lead, the one flight search last
-  more.go = tripRouted(cfg) ? rental + (rows.some(r => r[0] === 'fly') ? '' : `<div data-tp-part="fly">${flights}</div>`) // a trip: no parking / stations around a "venue"
-    : rows.some(r => r[0] === 'fly') ? rental + drive + transit : drive + transit + rental + `<div data-tp-part="fly">${flights}</div>`;
-  return `<section class="ev-sec tp" data-tp aria-labelledby="tp-title">
-    <div class="tp-head"><h2 id="tp-title">${t('Your trip plan')}</h2><span class="tp-n" data-tp-n role="status"></span></div>
-    <div class="tp-bar" aria-hidden="true"><i data-tp-bar></i></div>
-    ${rows.map(([k, label, ic]) => `<div class="tp-it" data-tp-it="${k}">
-      <button type="button" class="tp-h" data-tp-tog="${k}" aria-expanded="false" aria-controls="tp-b-${k}"><span class="tp-ib" aria-hidden="true">${ccSvg(ic)}</span><span class="tp-tx"><b>${t(label)}</b><span data-tp-sum></span></span><span class="tp-st" data-tp-st></span><i class="tp-chv" aria-hidden="true"></i></button>
-      <div class="tp-b" id="tp-b-${k}"><div data-tp-body></div><div class="tp-more" id="tp-m-${k}" hidden>${more[k]}</div></div></div>`).join('')}
-  </section>`;
-}
-// what each row offers now: its choices (top 2–3), the selected one, the primary link, the "I booked it" prefill
-function tpState(cfg, air, art, k) {
-  const v = cfg.venue; const tr = tripDates(cfg); const st = LS.get(tpKey(cfg), {}) || {}; const booked = tpBooked(cfg, k);
-  const ap = air.length ? chosenAirport(cfg, air) : null; const o = LS.get('origin'); const dist = (m) => fmtDist(m, v.cc);
-  const day = (x) => (x.start || '').slice(0, 10); const when = (x) => day(x) ? fmt(day(x), { month: 'short', day: 'numeric' }) : '';
-  const R = { k, choices: [], sel: '', sum: '', primary: null, add: null, note: '', more: t('More sites'), booked };
-  if (k === 'fly') {
-    const by = air.slice().sort((a, b) => a.d - b.d); const pin = cfg.flyInto && air.find(a => a.iata === cfg.flyInto);
-    let list = [...new Set([pin, ...by].filter(Boolean))].slice(0, 3); if (ap && !list.includes(ap)) list = list.slice(0, 2).concat(ap);
-    R.choices = list.map(a => ({ v: a.iata, name: a.city || a.name, code: a.iata, dist: dist(a.d), tag: a === pin ? t('Recommended') : !pin && a === by[0] && air.length > 1 ? t('Closest') : '' }));
-    R.sel = ap ? ap.iata : '';
-    R.sum = booked.length ? [booked[0].flight || booked[0].name || t('Flight'), when(booked[0])].filter(Boolean).join(' · ') : ap ? `${ap.city || ap.name} (${ap.iata}) · ${dist(ap.d)}` : '';
-    if (ap && o === ap.iata) R.note = t('That is your home airport.');
-    else if (ap) R.primary = { url: bookingLink('flights', 'gflights', { to: ap.iata, from: o, d1: tr.arrive, d2: tr.leave }).url, label: o ? t('Find flights {a} → {b}', { a: o, b: ap.iata }) : t('Find flights to {b}', { b: ap.iata }) };
-    if (ap) R.add = { kind: 'flight', iata: ap.iata, place: ap.name, label: t('Flight to {a}', { a: ap.iata }) };
-    R.more = t('More sites: Kayak, airlines');
-  } else if (k === 'stay' && tripRouted(cfg)) {
-    // a trip with a route: a hotel per stop (the page's booked ones count), the next city still without one to find
-    const ss = stopsOf(cfg); const per = ss.map((s, i) => trStopHotels(cfg, i)); const nb = per.filter(hs => hs.some(h => h.booked)).length;
-    const need = ss.map((s, i) => [s, i]).filter(([, i]) => !per[i].some(h => h.booked));
-    R.done = nb === ss.length;
-    R.sum = nb ? t('{n} of {m} booked', { n: nb, m: ss.length }) : ss.length === 1 ? t('Hotels in {c}', { c: ss[0].name }) : t('Hotels in {n} cities', { n: ss.length });
-    R.choices = need.slice(0, 3).map(([s, i]) => ({ v: 'c:' + i, name: s.name, dist: shortRange(s) }));
-    const c = R.choices.find(x => x.v === st.stay) || R.choices[0]; R.sel = c ? c.v : '';
-    if (c) { const s = ss[+c.v.slice(2)]; R.primary = { url: bookingLink('hotels', 'ghotels', { q: [s.name, s.country].filter(Boolean).join(', '), d1: isoDay(s.from || '') ? s.from : tr.arrive, d2: isoDay(s.to || '') ? s.to : tr.leave, n: tr.guests }).url, label: t('Hotels in {c}, {d}', { c: s.name, d: shortRange(s) }) };
-      R.add = { kind: 'hotel', place: s.name, label: t('Hotel in {c}', { c: s.name }) }; }
-    R.more = t('Stays along the route');
-  } else if (k === 'stay') {
-    const d = cfg.type === 'Wedding' && !cfg.off.details ? typeData(cfg) : {}; const hasBlock = !!(d.blockHotel || d.blockUrl || d.blockCode || d.blockBy);
-    const hs = art && art._osm && art._osm.hotels ? art._osm.hotels.slice(0, 30).sort((a, b) => a.d - b.d) : null;
-    const bh = hasBlock && d.blockHotel && hs ? hs.find(h => nameLike(h.name, d.blockHotel)) : null;
-    const rest = (hs || []).filter(h => h !== bh).slice(0, hasBlock ? 2 : 3);
-    if (hasBlock) R.choices.push({ v: 'block', name: d.blockHotel || t('Room block'), dist: bh ? dist(bh.d) : '', tag: t('Room block'), h: bh || { name: d.blockHotel || '' } });
-    rest.forEach((h, i) => R.choices.push({ v: 'h:' + placeKey(h), name: h.name, dist: dist(h.d), tag: !hasBlock && i === 0 && rest.length > 1 ? t('Closest') : '', h }));
-    const c = R.choices.find(x => x.v === st.stay) || R.choices[0]; R.sel = c ? c.v : '';
-    R.sum = booked.length ? [booked[0].name || t('Hotel'), day(booked[0]) ? tpDays(day(booked[0]), (booked[0].end || '').slice(0, 10) || day(booked[0])) : ''].filter(Boolean).join(' · ') : c ? [c.name, c.dist].filter(Boolean).join(' · ') : '';
-    if (c && c.v === 'block') {
-      R.note = [d.blockCode ? t('Code {c}', { c: d.blockCode }) : '', d.blockRoom || '', blockByText(d.blockBy, (x) => fmt(x, { month: 'short', day: 'numeric' })), blockCancelText(d)].filter(Boolean).join(' · ');
-      if (d.blockUrl) R.primary = { url: d.blockUrl, label: t('Book the room block') };
-    }
-    if (c && !R.primary && c.h && c.h.name) { const n = hotelNights(cfg, c.h); R.primary = { url: priceLinks({ hotel: c.h.name, ...n })[0][1], label: t('See prices at {h}, {d}', { h: c.h.name, d: tpDays(n.d1, n.d2) }) }; }
-    if (!R.primary) R.primary = { url: bookingLink('hotels', 'ghotels', { q: placeLabel(v) || v.name, d1: tr.arrive, d2: tr.leave, n: tr.guests }).url, label: t('Hotels near the venue') };
-    if (c) R.add = { kind: 'hotel', place: (c.h && (c.h.address || [c.h.street, c.h.city].filter(Boolean).join(', '))) || c.name, label: c.name };
-    R.loading = !hs && !(art && art._osmFail); R.more = hs && hs.length ? `${t('All {n} hotels', { n: hs.length })}, Airbnb` : `${t('More sites')}: Airbnb, Booking.com`;
-  } else {
-    R.choices = ap ? [{ v: 'taxi', name: t('Taxi or rideshare') }, { v: 'car', name: t('Rental car') }] : [{ v: 'drive', name: t('Drive') }, { v: 'transit', name: t('Transit') }];
-    const c = R.choices.find(x => x.v === st.go) || R.choices[0]; R.sel = c.v;
-    R.sum = booked.length ? [booked[0].name || t(ITIN_KINDS[booked[0].kind]), when(booked[0])].filter(Boolean).join(' · ') : ap ? `${t('From {a}', { a: ap.iata })} · ${dist(ap.d)}` : c.name;
-    if (c.v === 'taxi') { R.primary = { url: L.route(ap, v), label: t('Directions from {a}', { a: ap.iata }) }; R.add = { kind: 'taxi', place: ap.name, label: t('Taxi or rideshare') }; }
-    else if (c.v === 'car') { R.primary = { url: bookingLink('cars', 'kayakCars', { iata: ap.iata, d1: tr.arrive, d2: tr.leave }).url, label: t('Rental cars at {a}', { a: ap.iata }) }; R.add = { kind: 'car', place: ap.name, label: t('Rental car at {a}', { a: ap.iata }) }; }
-    else { R.primary = { url: L.dir(v, c.v === 'drive' ? 'driving' : 'transit'), label: t(c.v === 'drive' ? 'Driving directions' : 'Transit directions') }; R.add = { kind: c.v === 'drive' ? 'car' : 'train', place: placeLabel(v) || v.name, label: c.name }; }
-    R.more = t('Rental cars, parking, transit');
+const tvSet = (cfg, patch) => LS.set(tvKey(cfg), { ...tvGet(cfg), ...patch });
+const tvBooked = (cfg, k) => TV_KINDS[k] ? itinLoad(cfg).filter(x => x && TV_KINDS[k].includes(x.kind)).sort((a, b) => String(a.start || '').localeCompare(String(b.start || ''))) : [];
+const tvDays = (a, b) => dateRange(a, b).replace(/, \d{4}$/, '');
+const tvGuests = (n) => n === 1 ? t('1 guest') : t('{n} guests', { n });
+const TV_LATAM = new Set(['mx', 'gt', 'sv', 'hn', 'ni', 'cr', 'pa', 'co', 've', 'ec', 'pe', 'bo', 'cl', 'ar', 'uy', 'py', 'do', 'cu', 'pr']);
+const TV_IC = {
+  plane: '<path d="M2 16l20-6-3-3-6 2-6-5-2 1 4 6-4 1-2-2-1 1z"/>',
+  car: '<path d="M5 16v-5l2-5h10l2 5v5"/><path d="M3 11h18v6H3z"/><path d="M6 17v2M18 17v2"/>',
+  bus: '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3M8.5 14.5h.01M15.5 14.5h.01"/>',
+  taxi: '<path d="M9 4h6l1 3"/><path d="M5 17v-5l2-5h10l2 5v5"/><path d="M3 12h18v5H3z"/><path d="M6 17v2M18 17v2"/>',
+  wave: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 4c1.5 1 2.5 2.5 2.5 4.5M16 7c.6.4 1 1 1 1.8"/>',
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  walk: '<circle cx="13" cy="4" r="1.8"/><path d="M10 21l2-6 3 3v3M9 12l2-4 3 1 2 3M11 8l-3 2-1 3"/>',
+  bed: '<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>',
+  train: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12M9 21l1.5-4M15 21l-1.5-4M9 13.5h.01M15 13.5h.01"/>',
+  boat: '<path d="M3 17l2 3h14l2-3H3z"/><path d="M6 17V9h12v8M12 9V4"/>',
+  van: '<path d="M3 16V7h12l4 4v5"/><path d="M3 12h16"/><circle cx="7" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>',
+  subway: '<rect x="6" y="3" width="12" height="14" rx="4"/><path d="M8 21l2-4M16 21l-2-4M6 11h12"/>',
+  park: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 16V8h3a2.5 2.5 0 0 1 0 5h-3"/>',
+  share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+};
+const tvIc = (k, cls = 'tv-i') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TV_IC[k] || ''}</svg>`;
+const tvExt = (href, inner, cls) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+const tvRow = (ic, b, s, href) => tvExt(href, `${tvIc(ic)}<span class="tv-rt"><b>${esc(b)}</b>${s ? `<span>${esc(s)}</span>` : ''}</span><span class="tv-arr" aria-hidden="true">↗</span>`, 'tv-lrow');
+const tvAddr = (v) => { const n = v.pinName || v.name || ''; let a = String(v.address || '').trim(); if (a === n) a = ''; else if (n && a.startsWith(n + ', ')) a = a.slice(n.length + 2); return a || placeLabel(v); };
+const tvMapsURL = (v) => `https://maps.google.com/?q=${(+v.lat).toFixed(5)},${(+v.lon).toFixed(5)}`;
+// the organizer's room block (weddings), or null
+const tvBlock = (cfg) => { if (cfg.type !== 'Wedding' || cfg.off.details) return null; const d = typeData(cfg); return d.blockHotel || d.blockUrl || d.blockCode || d.blockBy ? d : null; };
+// what the hosts wrote about drop-off (Travel settings) and parking (a concert's parking field)
+const tvParking = (cfg) => { const d = typeData(cfg); return typeof d.parking === 'string' ? d.parking.trim() : ''; };
+const tvHostNote = (txt) => txt ? `<p class="tv-host"><b>${t('From the hosts:')}</b> ${esc(txt)}</p>` : '';
+const tvMapSnip = (v) => isFinite(v.lat) && isFinite(v.lon) ? `<div class="tv-map" aria-hidden="true">${osmCrop(+v.lat, +v.lon, 16, 720, 150)}<span class="tv-mlab">★ ${esc(v.pinName || v.name)}</span><small>© OpenStreetMap</small></div>` : '';
+const tvPlace = (v) => `<div class="tv-paddr"><b>${esc(v.pinName || v.name)}</b>${tvAddr(v) ? `<span>${esc(tvAddr(v))}</span>` : ''}</div>`;
+
+// ---- stations for Train / bus and Subway: bus and coach stations, train stations, ferry terminals and shared-taxi stands
+// within 10 km (subway 2.5 km), from OpenStreetMap. Only what is mapped; nothing is made up. One query per place per day.
+const stationQuery = (lat, lon) => { const A = (r) => `(around:${r},${lat},${lon})`; return `[out:json][timeout:40];(
+nwr["amenity"="bus_station"]${A(10000)};
+nwr["public_transport"="station"]["bus"="yes"]${A(10000)};
+nwr["railway"~"^(station|halt)$"]["station"!~"^(subway|light_rail|monorail)$"]["subway"!="yes"]${A(10000)};
+nwr["public_transport"="station"]["train"="yes"]${A(10000)};
+nwr["amenity"="ferry_terminal"]${A(10000)};
+nwr["share_taxi"="yes"]${A(5000)};
+nwr["station"="subway"]${A(2500)};
+nwr["railway"="station"]["subway"="yes"]${A(2500)};
+);out center tags;`; };
+const SHARE_RE = /colectiv|share[d ]?taxi|dolmu|marshrut|matatu|tro-?tro|jeepney|sherut|combi/i;
+function stationRows(els, lat, lon) {
+  const g = { bus: [], share: [], train: [], ferry: [], subway: [] };
+  for (const el of els) {
+    const tg = el.tags || {}; const la = el.lat ?? el.center?.lat, lo = el.lon ?? el.center?.lon; if (la == null) continue;
+    const name = tg.name || ''; const rail = /^(station|halt)$/.test(tg.railway || '') || tg.train === 'yes';
+    const k = tg.station === 'subway' || tg.subway === 'yes' ? 'subway' : tg.amenity === 'ferry_terminal' ? 'ferry' : tg.share_taxi === 'yes' || SHARE_RE.test(name) ? 'share'
+      : rail ? 'train' : tg.amenity === 'bus_station' || tg.bus === 'yes' ? 'bus' : '';
+    if (!k || (!name && (k === 'bus' || k === 'train' || k === 'subway'))) continue;
+    const sub = [...new Set([tg.operator, tg.network].filter(x => x && x !== name))].join(' · ');
+    g[k].push({ name, kind: k, lat: la, lon: lo, d: distM(lat, lon, la, lo), sub, line: tg.line || tg.route_ref || '' });
   }
-  return R;
+  const cap = { bus: 4, share: 3, train: 4, ferry: 3, subway: 5 }; const out = {};
+  for (const k in g) { const seen = []; out[k] = g[k].sort((a, b) => a.d - b.d).filter(x => { const dup = seen.some(y => x.name ? y.name.toLowerCase() === x.name.toLowerCase() : distM(x.lat, x.lon, y.lat, y.lon) < 150); seen.push(x); return !dup; }).slice(0, cap[k]); }
+  return out;
 }
-function tpBodyHTML(cfg, R, moreOpen) {
-  const lbl = { fly: 'Flight', stay: 'Place to stay', go: 'Getting there' }[R.k];
-  const ch = R.choices.length ? `<div class="tp-ch" role="radiogroup" aria-label="${esc(t(lbl))}">${R.choices.map(c => { const on = c.v === R.sel; return `<button type="button" class="tp-c${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-tp-pick="${R.k}" data-tp-v="${esc(c.v)}"><span class="tp-rd" aria-hidden="true"></span><span class="tp-ct"><b>${esc(c.name)}${c.tag ? ` <em class="tp-tag">${esc(c.tag)}</em>` : ''}</b>${c.dist ? `<span class="tp-d">${esc(c.dist)}</span>` : ''}</span>${c.code ? `<span class="tp-code">${esc(c.code)}</span>` : ''}</button>`; }).join('')}</div>`
-    : R.loading ? `<p class="muted small tp-wait">${t('Loading {w}…', { w: t('hotels') })}</p>` : '';
-  const b = R.booked.length;
-  const add = !canAddTrip(cfg) ? '' : b ? `<button type="button" class="link tp-l" data-tab-go="mytrip">${t('See my booking')}</button>`
-    : R.add ? `<button type="button" class="link tp-l" data-addtrip="${esc(R.add.kind)}"${R.add.iata ? ` data-iata="${esc(R.add.iata)}"` : ''} data-at-place="${esc(R.add.place)}" data-at-label="${esc(R.add.label)}">${t('I booked it')}</button>` : '';
-  return `${ch}${R.primary ? `<a class="btn primary tp-go" href="${esc(R.primary.url)}" target="_blank" rel="noopener noreferrer">${esc(R.primary.label)} <span class="tp-ext" aria-hidden="true">↗</span></a>` : ''}${R.note ? `<p class="muted small tp-note">${esc(R.note)}</p>` : ''}
-    <div class="tp-foot">${add}<button type="button" class="link tp-l dim" data-tp-more="${R.k}" aria-expanded="${!!moreOpen}" aria-controls="tp-m-${R.k}">${esc(R.more)} <i class="tp-caret" aria-hidden="true"></i></button></div>`;
+function tvStations(lat, lon) {
+  const key = 'st1:' + osmKey(lat, lon); const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return Promise.resolve(c.d);
+  if (memo.has(key)) return memo.get(key);
+  const p = overpassRun(stationQuery(lat, lon), key).then(els => { const d = stationRows(els, lat, lon); cacheSet(key, d); return d; });
+  memo.set(key, p); p.catch(() => memo.delete(key)); return p;
 }
-// paint the card from the current state; a row's open / fold state is the guest's own (kept across repaints)
-function tpPaint(cfg, art, air) {
-  const card = art.querySelector('[data-tp]');
-  const tl = art.querySelector('[data-tripline]'); if (tl) { const L0 = tpLineText(cfg); tl.querySelector('[data-tl-from]').textContent = L0.from; tl.querySelector('[data-tl-rest]').textContent = (L0.from ? ' · ' : '') + L0.rest; }
-  if (!card) return;
-  const rows = [...card.querySelectorAll('[data-tp-it]')]; const S = rows.map(el => tpState(cfg, air, art, el.dataset.tpIt));
-  const done = S.filter(R => R.booked.length || R.done).length;
-  if (art._tpOpen === undefined) { const f = S.find(R => !R.booked.length && !R.done); art._tpOpen = f ? f.k : ''; }
-  art._tpMore = art._tpMore || new Set();
-  rows.forEach((el, i) => { const R = S[i]; const b = R.booked.length > 0 || !!R.done; const open = art._tpOpen === R.k;
-    el.classList.toggle('done', b); el.classList.toggle('open', open);
-    el.querySelector('[data-tp-tog]').setAttribute('aria-expanded', String(open));
-    el.querySelector('[data-tp-sum]').textContent = R.sum;
-    const s = el.querySelector('[data-tp-st]'); s.textContent = b ? '✓ ' + t('Booked') : t('To do'); s.classList.toggle('ok', b);
-    const body = el.querySelector('[data-tp-body]'); const h = tpBodyHTML(cfg, R, art._tpMore.has(R.k)); if (body._h !== h) { body.innerHTML = h; body._h = h; }
-    el.querySelector('.tp-more').hidden = !art._tpMore.has(R.k); });
-  const n = card.querySelector('[data-tp-n]'); n.textContent = t('{n} of {m} done', { n: done, m: rows.length });
-  card.querySelector('[data-tp-bar]').style.width = `${Math.max(4, Math.round(done / (rows.length || 1) * 100))}%`;
+
+// ---- every place to stay around a point. OpenStreetMap: all named hotels, hostels, guest houses, motels and rentals
+// (tourism=apartment / chalet) within 2.5 km (8 km when fewer than 12 are mapped). With a Google key, Google's lodging
+// search (up to 3 pages of 20) is merged in: matching places get their rating, price level and photo; the others are
+// added. The same place twice (same name within 200 m, e.g. a node and its building) is listed once.
+const STAY_TYPES = [['hotel', 'Hotel'], ['rental', 'Rental / Airbnb'], ['hostel', 'Hostel'], ['guest house', 'Guest house'], ['motel', 'Motel']];
+const STAY_ONE = { hotel: 'Hotel', rental: 'Rental', hostel: 'Hostel', 'guest house': 'Guest house', motel: 'Motel' };
+const stayQuery = (lat, lon, r) => `[out:json][timeout:60];(nwr["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet)$"]["name"](around:${r},${lat},${lon}););out center tags;`;
+// a photo the map itself names (rare): a Wikimedia Commons file, or a direct https image link
+function osmPhoto(tg) {
+  const f = tg.wikimedia_commons || (/commons\.wikimedia\.org\/wiki\/(File:[^?#\s]+)/i.exec(tg.image || '') || [])[1] || '';
+  if (/^File:/i.test(f)) return `https://commons.wikimedia.org/wiki/Special:FilePath/${enc(decodeURIComponent(f.slice(5)))}?width=400`;
+  const u = tg.image || ''; return /^https:\/\/[^\s"'<>]+\.(jpe?g|png|webp)(\?[^\s"'<>]*)?$/i.test(u) ? u : '';
 }
-function wireTripPlan(cfg, art, air) {
-  const pnl = art.querySelector('[data-panel="travel"]'); if (!pnl) return;
-  const paint = () => tpPaint(cfg, art, air); art._tpPaint = paint;
-  const tl = pnl.querySelector('[data-tripline]'), bar = pnl.querySelector('.tp-tripbar');
-  art._tpLine = (fold) => { if (!tl || !bar) return; tl.hidden = !fold; bar.hidden = fold; tl.querySelector('[data-tl-edit]').setAttribute('aria-expanded', String(!fold)); if (fold) art._tpEdit = false; paint(); };
-  pnl.addEventListener('click', (e) => {
-    if (e.target.closest('[data-tl-edit]')) { art._tpEdit = true; art._tpLine(false); const i = bar && bar.querySelector('input'); if (i) i.focus({ preventScroll: true }); return; }
-    if (e.target.closest('[data-tl-done]')) { art._tpLine(true); return; }
-    const tg = e.target.closest('[data-tp-tog]'); if (tg) { art._tpOpen = art._tpOpen === tg.dataset.tpTog ? '' : tg.dataset.tpTog; paint(); return; }
-    const mb = e.target.closest('[data-tp-more]'); if (mb) { const k = mb.dataset.tpMore; art._tpMore = art._tpMore || new Set(); art._tpMore.has(k) ? art._tpMore.delete(k) : art._tpMore.add(k); paint(); if (k === 'go' && art._loadCounters) art._loadCounters(); return; }
-    const pk = e.target.closest('[data-tp-pick]'); if (pk) {
-      const k = pk.dataset.tpPick, v = pk.dataset.tpV;
-      if (k === 'fly') { if (art._setAirport) art._setAirport(v); }
-      else { const st = LS.get(tpKey(cfg), {}) || {}; st[k] = v; LS.set(tpKey(cfg), st); }
-      paint(); const b = art.querySelector(`[data-tp-pick="${k}"][data-tp-v="${CSS.escape(v)}"]`); if (b && document.activeElement !== b) b.focus({ preventScroll: true });
+function stayRowsOSM(els, lat, lon) {
+  return els.map(el => {
+    const tg = el.tags || {}; const la = el.lat ?? el.center?.lat, lo = el.lon ?? el.center?.lon; if (la == null || !tg.name) return null;
+    const tour = tg.tourism; const kind = tour === 'apartment' || tour === 'chalet' ? 'rental' : tour === 'guest_house' ? 'guest house' : tour;
+    return { name: tg.name, lat: la, lon: lo, d: distM(lat, lon, la, lo), kind, sub: tour === 'apartment' ? 'Apartment' : tour === 'chalet' ? 'Chalet' : '', stars: /^\d(\.\d)?S?$/.test(tg.stars || '') ? tg.stars.replace('S', '') : '',
+      website: tg.website || tg['contact:website'] || '', street: [tg['addr:housenumber'], tg['addr:street']].filter(Boolean).join(' '), city: tg['addr:city'] || '', phone: tg.phone || tg['contact:phone'] || '', wheelchair: tg.wheelchair || '', img: osmPhoto(tg), src: 'osm' };
+  }).filter(Boolean);
+}
+const stayNorm = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// merge `extra` into `rows`: the same place (same name, or Google's name for it, within 200 m) is kept once
+function stayMerge(rows, extra, loose) {
+  for (const x0 of extra) {
+    const x = { ...x0 }; const n = stayNorm(x.name);
+    const m = rows.find(r => stayNorm(r.name) === n && distM(r.lat, r.lon, x.lat, x.lon) < 300)
+      || (loose ? rows.map(r => [r, distM(r.lat, r.lon, x.lat, x.lon)]).filter(([r, dd]) => dd < 150 && gSameName(r.name, x.name)).sort((a, b) => a[1] - b[1]).map(a => a[0])[0] : null);
+    if (m) { if (x.g && !m.g) m.g = x.g; if (x.img && !m.img) m.img = x.img; if (x.kind && x.kind !== 'hotel' && m.kind === 'hotel' && x.src === 'osm') m.kind = x.kind; }
+    else rows.push(x);
+  }
+  return rows;
+}
+function osmStay(lat, lon) {
+  const key = 'stay1:' + osmKey(lat, lon); const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return Promise.resolve(c.d);
+  if (memo.has(key)) return memo.get(key);
+  const p = (async () => {
+    let r = 2500, rows = stayMerge([], stayRowsOSM(await overpassRun(stayQuery(lat, lon, r), key), lat, lon));
+    if (rows.length < 12) { r = 8000; rows = stayMerge([], stayRowsOSM(await overpassRun(stayQuery(lat, lon, r), key + ':w'), lat, lon)); }
+    const d = { r, rows }; cacheSet(key, d); return d;
+  })();
+  memo.set(key, p); p.catch(() => memo.delete(key)); return p;
+}
+const G_STAY_KIND = (ty) => ty.includes('hostel') ? 'hostel' : ty.includes('motel') ? 'motel' : ty.some(x => /^(bed_and_breakfast|guest_house|inn)$/.test(x)) ? 'guest house' : ty.some(x => /^(cottage|private_guest_room|vacation_rental)$/.test(x)) ? 'rental' : 'hotel';
+function gStayAll(lat, lon, r) {
+  const key = 'gs1:' + osmKey(lat, lon); const c = LS.get(key); if (c && Date.now() - c.t < G_TTL) return Promise.resolve(c.d);
+  if (memo.has(key)) return memo.get(key);
+  const dy = r / 111320, dx = r / (111320 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+  const body = (tok) => ({ textQuery: 'lodging', includedType: 'lodging', strictTypeFiltering: true, pageSize: 20, locationRestriction: { rectangle: { low: { latitude: lat - dy, longitude: lon - dx }, high: { latitude: lat + dy, longitude: lon + dx } } }, ...(tok ? { pageToken: tok } : {}) });
+  const p = (async () => {
+    const out = []; let tok = '';
+    for (let i = 0; i < 3; i++) {
+      const j = await gFetch('https://places.googleapis.com/v1/places:searchText', body(tok), GN_MASK + ',nextPageToken');
+      (j.places || []).filter(x => x.location && x.displayName && x.displayName.text).forEach(x => { const la = x.location.latitude, lo = x.location.longitude, name = x.displayName.text;
+        out.push({ name, lat: la, lon: lo, d: distM(lat, lon, la, lo), kind: G_STAY_KIND(x.types || []), sub: '', stars: '', website: '', street: '', city: '', src: 'g',
+          g: { gid: x.id, name, lat: la, lon: lo, rating: x.rating || 0, count: x.userRatingCount || 0, price: G_PRICE[x.priceLevel] || '', url: x.googleMapsUri || '', ...gPhoto1(x) } }); });
+      tok = j.nextPageToken || ''; if (!tok) break;
     }
-  });
-  // arrow keys move within a row's choices (radio group)
-  pnl.addEventListener('keydown', (e) => {
-    const b = e.target.closest && e.target.closest('[data-tp-pick]'); if (!b || !/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
-    const bs = [...b.parentElement.querySelectorAll('[data-tp-pick]')]; const rtl = getComputedStyle(b).direction === 'rtl';
-    const fwd = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight'); const n = bs[(bs.indexOf(b) + (fwd ? 1 : bs.length - 1)) % bs.length];
-    e.preventDefault(); n.click();
-  });
-  (art._showFns = art._showFns || []).push((k) => { if (k === 'travel') paint(); });
-  paint();
+    LS.set(key, { t: Date.now(), d: out }); return out;
+  })();
+  memo.set(key, p); p.catch(() => memo.delete(key)); return p;
 }
+// the stay search's targets: the venue, or each city of a multi-city trip (its own nights)
+function ssTargets(cfg) {
+  const tr = tripDates(cfg); const ss = stopsOf(cfg).map((s, si) => ({ ...s, si })).filter(s => s.lat != null && s.lon != null);
+  if (ss.length > 1) return ss.map((s, i) => ({ i, si: s.si, lat: +s.lat, lon: +s.lon, name: s.name, city: s.city || s.name, country: s.country || '', cc: s.cc || tripCC(cfg),
+    d1: s.from || tr.arrive, d2: s.to && s.to > (s.from || '') ? s.to : addDays(s.from || tr.arrive, 1), venue: false }));
+  const v = cfg.venue; return v ? [{ i: 0, lat: +v.lat, lon: +v.lon, name: v.pinName || v.name, city: v.city || '', country: v.country || '', cc: v.cc || '', d1: tr.arrive, d2: tr.leave, venue: true }] : [];
+}
+// one target's places: what the page already has (instant), the full OpenStreetMap list, Google's pages (stay search only)
+function stayState(art, tg) { art._stay = art._stay || new Map(); let S = art._stay.get(tg.i); if (!S) { S = { osm: null, seed: [], g: [], r: 2500, rows: [], osmDone: false, osmFail: false, gDone: false }; art._stay.set(tg.i, S); } return S; }
+function stayCompute(S) {
+  const rows = stayMerge(stayMerge([], S.osm || []), S.seed, true); stayMerge(rows, S.g, true);
+  S.rows = rows.map(r => ({ ...r, rating: (r.g && r.g.rating) || 0, count: (r.g && r.g.count) || 0, price: (r.g && r.g.price) || '' })).sort((a, b) => a.d - b.d);
+  return S;
+}
+function stayLoad(cfg, art, tg, google, done) {
+  const S = stayState(art, tg);
+  if (tg.venue && art._osm && art._osm.hotels && !S.seed.length) { S.seed = art._osm.hotels.filter(h => h.name).map(h => ({ ...h, kind: h.kind === 'apartment' ? 'rental' : STAY_ONE[h.kind] ? h.kind : 'hotel', src: h.g ? 'g' : 'osm' })); stayCompute(S); }
+  if (!S.osmDone && !S.osmP) S.osmP = osmStay(tg.lat, tg.lon).then(d => { S.osm = d.rows; S.r = d.r; }).catch(() => { S.osmFail = true; }).finally(() => { S.osmDone = true; stayCompute(S); done && done(); });
+  else if (S.osmP && done) S.osmP.then(() => done());
+  if (google && GKEY && !gpBroken && !S.gP) S.gP = gStayAll(tg.lat, tg.lon, S.r > 2500 ? S.r : 2500).then(gs => { S.g = gs; }).catch(e => { if (/places 4(00|03|29)/.test(e.message)) gpBroken = true; }).finally(() => { S.gDone = true; stayCompute(S); done && done(); });
+  else if (S.gP && done) S.gP.then(() => done());
+  if (!S.rows.length) stayCompute(S);
+  return S;
+}
+
+// ---- the tab ----
 function travelTabHTML(cfg, air) {
-  const T = cfg.tools; const out = [];
-  out.push(`<div class="trip-sec tp-trip">${tripLineHTML(cfg)}</div>`);
-  if (T.travel || T.stay) out.push(tpCardHTML(cfg, air));
+  const T = cfg.tools; const v = cfg.venue; const out = [];
+  out.push(`<div class="trip-sec tp-trip tv-trip" data-tv-tripw hidden><div class="tripline" data-tripline><span class="tl-t"><b data-tl-from></b><span data-tl-rest></span></span><button type="button" class="btn sm" data-tl-edit aria-expanded="false" aria-controls="tp-tripbar">${t('Edit')}</button></div>
+    <div class="tp-tripbar" id="tp-tripbar" hidden>${tripBarHTML(cfg)}<div class="btns tp-done"><button type="button" class="btn sm" data-tl-done>${t('Done')}</button></div></div></div>`);
+  if (T.travel && v) out.push(`<section class="ev-sec tv-sec tv-go" data-tv-go aria-labelledby="tv-go-h"><div class="tv-hd">${T.stay ? `<span class="tv-k tv-step">${t('Step {n} of {m}', { n: 1, m: 2 })}</span>` : ''}<h2 id="tv-go-h">${t('How are you getting there?')}</h2></div><div data-tv-go-b></div></section>`);
+  if (T.stay && v) out.push(`<section class="ev-sec tv-sec tv-stay" data-tv-staysec aria-labelledby="tv-stay-h"><div data-tv-stay-b></div></section>`);
   if (canAddTrip(cfg)) out.push(`<p class="muted small tp-add add-bk">${t('Booked something elsewhere?')} <button type="button" class="link" data-addbooking>${t('Add a booking')}</button></p>`);
   if (T.travel || T.stay) out.push(`<div class="th-foot"><button type="button" class="btn sm th-show" data-th-show hidden></button></div>`);
+  // the older lists, filled by refreshTrip / the nearby data; each moves into its leg's More fold when that leg is shown
+  if (T.travel && v) out.push(`<div hidden data-tv-park>
+    <div data-tv-mv="fly"><div data-slot="flights"></div></div>
+    <div data-tv-mv="drive"><div data-slot="rental"></div></div>
+    <div data-tv-mv="train"><div data-slot="trains"></div><h3 class="sub-h">${t('Stops near the venue')}</h3><div data-slot="transit">${loading(t('nearby stations'))}</div></div></div>`);
   return out.join('');
 }
-// the room block's book-by date, saying plainly once it has passed
+const tvLineText = (cfg, st) => { const tr = tripDates(cfg); const o = st.modes.includes('fly') ? LS.get('origin') : ''; const oa = o && airportByCode(o);
+  return { from: oa ? t('From {a}', { a: oa[0] }) : '', rest: [tvDays(tr.arrive, tr.leave), tvGuests(tr.guests)].join(' · ') }; };
+// the subway tile shows only with a subway or metro station near the venue (the page's nearby data); '' until that is known
+const tvSubway = (art) => art._osm ? (art._osm.transit && art._osm.transit.subway && art._osm.transit.subway.length ? 'yes' : 'no') : '';
+function tvPickHTML(cfg, art, st) {
+  const sub = tvSubway(art); let ms = TV_MODES.filter(m => m[0] !== 'subway' || sub === 'yes' || st.modes.includes('subway'));
+  if (noFly(cfg)) ms = ms.filter(m => m[0] !== 'fly').concat(ms.filter(m => m[0] === 'fly')); // the organizer's No airport: ground options lead, Fly last
+  const trainSub = TV_LATAM.has((cfg.venue && cfg.venue.cc) || '') ? 'Stations, colectivos' : 'Stations, terminals';
+  return `<p class="tv-hint">${t('Pick one or more, in order. Coming in two steps? Tap Fly, then Rideshare.')}</p>
+    <div class="tv-modes" role="group" aria-label="${esc(t('How are you getting there?'))}">${ms.map(([k, ic, l, s]) => { const n = st.modes.indexOf(k) + 1;
+      return `<button type="button" class="tv-md${n ? ' on' : ''}" data-tv-mode="${k}" aria-pressed="${!!n}"${n ? ` data-n="${n}"` : ''}><span class="tv-mi">${tvIc(ic)}</span><span class="tv-mt"><b>${t(l)}</b><small>${t(k === 'train' ? trainSub : s)}</small></span>${n ? `<span class="vh">${esc(t('Step {n}', { n }))}</span>` : ''}</button>`; }).join('')}</div>
+    ${sub === 'no' ? `<p class="tv-nosub">${tvIc('subway')}<span>${t('No subway or metro station near the venue, so that option is hidden.')}</span></p>` : ''}
+    ${st.modes.length ? `<div class="tv-pickf"><span>${st.modes.map(k => esc(t(TV_BY[k][2]))).join(' → ')}</span><button type="button" class="btn primary sm" data-tv-done>${t('Done')}</button></div>` : ''}`;
+}
+const tvStrip = (st) => `<div class="tv-strip">${st.modes.map((k, i) => `${i ? '<span class="tv-sarr" aria-hidden="true">→</span>' : ''}<span class="tv-chip"><span class="tv-cd">${tvIc(TV_BY[k][1])}</span>${esc(t(TV_BY[k][2]))}</span>`).join('')}<button type="button" class="link tv-chg" data-tv-change>${t('Change')}</button></div>`;
+// a leg's footer: I booked it (the prefilled booking form in My trip) or See my booking, and its More fold
+function tvFoot(cfg, art, k, add, more) {
+  const b = tvBooked(cfg, k).length; const open = !!(art._tvMore && art._tvMore.has(k));
+  const left = !canAddTrip(cfg) || !add ? '' : b ? `<button type="button" class="link" data-tab-go="mytrip">${t('See my booking')}</button>`
+    : `<button type="button" class="link" data-addtrip="${esc(add.kind)}"${add.iata ? ` data-iata="${esc(add.iata)}"` : ''} data-at-place="${esc(add.place || '')}" data-at-label="${esc(add.label || '')}">${esc(add.text || t('I booked it'))}</button>`;
+  return `${left || more ? `<div class="tv-foot">${left}${more ? `<button type="button" class="link dim tv-moreb" data-tv-more-tog="${k}" aria-expanded="${open}" aria-controls="tv-m-${k}">${esc(more)} <i class="tp-caret" aria-hidden="true"></i></button>` : ''}</div>` : ''}
+    ${more ? `<div class="tv-more" id="tv-m-${k}" data-tv-more-at="${k}"${open ? '' : ' hidden'}></div>` : ''}`;
+}
+// one leg: { title, sum, body } for the mode k at position i (X: the shared facts)
+function tvLeg(k, i, X) {
+  const { cfg, art, air, v, tr, st } = X; const cc = v.cc; const dist = (m) => fmtDist(m, cc);
+  const ap = X.ap; const o = LS.get('origin'); const oa = o && airportByCode(o); const prev = st.modes[i - 1];
+  const days = tvDays(tr.arrive, tr.leave);
+  if (k === 'fly') {
+    let body;
+    if (!air.length) {
+      const to = v.city || placeLabel(v) || v.name;
+      body = `${noFly(cfg) ? '' : `<p class="tv-note">${t('No airports with scheduled flights within 220 km of the venue.')}</p>`}${tvExt(bookingLink('flights', 'gflights', { to, from: o, d1: tr.arrive, d2: tr.leave }).url, `${esc(t('Flights to {a}', { a: to }))} <span class="tv-x" aria-hidden="true">↗</span>`, 'btn primary tv-go')}`;
+    } else {
+      const by = air.slice().sort((a, b) => a.d - b.d); const pin = cfg.flyInto && air.find(a => a.iata === cfg.flyInto);
+      let list = [...new Set([pin, ...by].filter(Boolean))].slice(0, 3); if (ap && !list.includes(ap)) list = list.slice(0, 2).concat(ap);
+      body = `<div class="tv-ch" role="radiogroup" aria-label="${esc(t('Airport'))}">${list.map(a => { const on = ap && a.iata === ap.iata; const tag = a === pin ? t('Recommended') : !pin && a === by[0] && air.length > 1 ? t('Closest') : '';
+        return `<button type="button" class="tv-c${on ? ' on' : ''}" role="radio" aria-checked="${!!on}" data-tv-ap="${esc(a.iata)}"><span class="tv-rd" aria-hidden="true"></span><span class="tv-ct"><b>${esc(a.city || a.name)}${tag ? ` <em class="tv-tag">${esc(tag)}</em>` : ''}</b><span>${esc(tripRouted(cfg) ? t('{d} from {c}', { d: dist(a.d), c: (stopsOf(cfg).find(x => x.lat != null) || v).name }) : t('{d} from the venue', { d: dist(a.d) }))}</span></span><span class="tv-code">${esc(a.iata)}</span></button>`; }).join('')}</div>
+        <div class="tv-from"><span class="tv-k">${t('From')}</span>${oa ? `<b>${esc(`${oa[2] || oa[1]} (${oa[0]})`)}</b>` : `<span class="muted">${t('Where are you flying from?')}</span>`}<button type="button" class="link" data-tv-from>${oa ? t('Edit') : t('Add')}</button></div>
+        ${ap && o === ap.iata ? `<p class="tv-note">${t('That is your home airport.')}</p>` : ap ? tvExt(bookingLink('flights', 'gflights', { to: ap.iata, from: o, d1: tr.arrive, d2: tr.leave }).url, `${esc(o ? t('Find flights {a} → {b}, {d}', { a: o, b: ap.iata, d: days }) : t('Find flights to {b}, {d}', { b: ap.iata, d: days }))} <span class="tv-x" aria-hidden="true">↗</span>`, 'btn primary tv-go') : ''}`;
+    }
+    const bk = tvBooked(cfg, 'fly')[0];
+    return { title: ap ? t('Fly into {c}', { c: ap.city || ap.name }) : t('Fly'), sum: bk ? [bk.flight || bk.name || t('Flight'), bk.start ? fmt(bk.start.slice(0, 10), { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ') : ap ? [ap.iata, oa ? t('from {a}', { a: oa[0] }) : ''].filter(Boolean).join(' · ') : '',
+      body: body + tvFoot(cfg, art, 'fly', ap ? { kind: 'flight', iata: ap.iata, place: ap.name, label: t('Flight to {a}', { a: ap.iata }) } : { kind: 'flight', label: t('Flight') }, t('More: Kayak, airlines, flight map')) };
+  }
+  if (k === 'drive') {
+    const apOK = !!ap && (st.modes.includes('fly') || st.drv === 'ap');
+    const drv = st.drv === 'from' && oa ? 'from' : st.drv === 'ap' && ap ? 'ap' : st.drv === 'loc' ? 'loc' : prev === 'fly' && ap ? 'ap' : 'loc';
+    const chips = [['loc', t('My location')], ...(oa ? [['from', `${oa[2] || oa[1]} (${oa[0]})`]] : []), ...(ap && (apOK || prev === 'fly') ? [['ap', t('{a} airport ({c})', { a: ap.city || ap.name, c: ap.iata })]] : [])];
+    const from = drv === 'from' ? { lat: +oa[4], lon: +oa[5] } : drv === 'ap' ? ap : null; const dm = from ? distM(from.lat, from.lon, v.lat, v.lon) : 0;
+    const dir = from ? L.route(from, v) : L.dir(v, 'driving');
+    const rentAp = drv === 'ap' || st.modes.includes('fly') ? ap : null; const park = tvParking(cfg);
+    const body = `<p class="tv-grp">${t('Driving from')}</p><div class="tv-mini" role="group" aria-label="${esc(t('Driving from'))}">${chips.map(([c, l]) => `<button type="button" class="tv-mc${c === drv ? ' on' : ''}" data-tv-drv="${c}" aria-pressed="${c === drv}">${esc(l)}</button>`).join('')}<button type="button" class="tv-mc" data-tv-drv="other">${t('Other…')}</button></div>
+      ${from ? `<div class="tv-route"><b>≈ ${esc(dist(dm))}</b><span>${t('straight line; directions give the drive time')}</span></div>` : `<p class="tv-note tv-gap">${t('Directions start from where you are.')}</p>`}
+      ${tvExt(dir, `${t('Driving directions')} <span class="tv-x" aria-hidden="true">↗</span>`, 'btn primary tv-go')}
+      ${rentAp ? tvRow('car', t('Rental cars at {a}', { a: rentAp.iata }), `Kayak · ${days}`, bookingLink('cars', 'kayakCars', { iata: rentAp.iata, d1: tr.arrive, d2: tr.leave }).url) : tvRow('car', t('Rental cars near the venue'), 'Google Maps', L.place('car rental', placeLabel(v) || v.name))}
+      ${tripRouted(cfg) ? '' : tvRow('park', t('Parking near the venue'), 'Google Maps', L.place('parking near ' + v.name, placeLabel(v)))}${tvHostNote(park)}`;
+    return { title: t('Drive'), sum: [drv === 'ap' ? t('From {a}', { a: ap.iata }) : drv === 'from' ? t('From {a}', { a: oa[0] }) : t('From my location'), from ? '≈ ' + dist(dm) : ''].filter(Boolean).join(' · '),
+      body: body + tvFoot(cfg, art, 'drive', { kind: 'car', place: rentAp ? rentAp.name : (placeLabel(v) || v.name), label: rentAp ? t('Rental car at {a}', { a: rentAp.iata }) : t('Rental car'), text: t('I booked a rental car') }, t('More: rental desks, prices')) };
+  }
+  if (k === 'train' || k === 'subway') {
+    const S = art._tvSt; const near = (art._osm && art._osm.transit) || {};
+    const LB = { bus: 'Bus stations', share: TV_LATAM.has(cc) ? 'Colectivo (shared van)' : 'Shared taxis and vans', train: 'Train stations', ferry: 'Ferry', subway: 'Subway & metro' };
+    const IC = { bus: 'bus', share: 'van', train: 'train', ferry: 'boat', subway: 'subway' };
+    const NAME = { share: 'Shared taxi stop', ferry: 'Ferry terminal' };
+    const srow = (x) => tvExt(x.d < 2500 ? `https://www.google.com/maps/dir/?api=1&origin=${x.lat},${x.lon}&destination=${v.lat},${v.lon}&travelmode=walking` : `https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lon}`,
+      `<span class="tv-si">${tvIc(IC[x.kind] || 'bus')}</span><span class="tv-rt"><b>${esc(x.name || t(NAME[x.kind] || 'Station'))}</b>${x.sub || x.line ? `<span>${esc([x.line ? x.line.split(';').join(' · ') : '', x.sub].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="tv-dist">${x.d >= 2500 ? '≈ ' : ''}${esc(dist(x.d))}<small>${x.d < 2500 ? walkTxt(x.d) : t('straight line')}</small></span>`, 'tv-srow');
+    const groups = k === 'subway' ? [['subway', S && S.subway && S.subway.length ? S.subway : (near.subway || []).map(x => ({ ...x, kind: 'subway' }))]] : ['bus', 'share', 'train', 'ferry'].map(g => [g, (S && S[g]) || []]);
+    const has = groups.some(([, xs]) => xs.length);
+    const list = S === undefined && !(k === 'subway' && has) ? loading(t('nearby stations')) : has ? groups.filter(([, xs]) => xs.length).map(([g, xs]) => `<p class="tv-grp">${t(LB[g])}</p>${xs.map(srow).join('')}`).join('')
+      : `<p class="tv-note">${t(k === 'subway' ? 'No subway or metro stations are mapped near the venue.' : 'No bus, train or ferry stations are mapped within 10 km of the venue.')}</p>`;
+    const body = `<div class="tv-stations">${list}</div>${tvExt(L.dir(v, 'transit'), `${t('Transit directions to the venue')} <span class="tv-x" aria-hidden="true">↗</span>`, 'btn primary tv-go')}`;
+    const n = groups.reduce((s, [, xs]) => s + xs.length, 0); const first = groups.map(([, xs]) => xs[0]).filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    return { title: t(TV_BY[k][2]), sum: k === 'subway' ? (first ? `${first.name} · ${dist(first.d)}` : '') : n ? t('{n} stations nearby', { n }) : '',
+      body: body + (k === 'train' ? tvFoot(cfg, art, 'train', { kind: 'train', place: placeLabel(v) || v.name, label: t('Train or bus'), text: t('I booked a ticket') }, t('More: Rome2Rio, stops near the venue')) : '') };
+  }
+  if (k === 'ride') {
+    const lyft = LYFT_CC.has(cc); const fromAp = prev === 'fly' && ap;
+    const body = `${tvExt(L.uber(v, v.pinName || v.name), `${esc(t('Ride app to {v}', { v: v.pinName || v.name }))} <span class="tv-x" aria-hidden="true">↗</span>`, 'btn primary tv-go')}
+      <div class="tv-btn2">${lyft ? tvExt(L.lyft(v), 'Lyft', 'btn') : ''}<button type="button" class="btn" data-tv-copy>${tvIc('copy')}${t('Copy address')}</button>${lyft ? '' : tvExt(tvMapsURL(v), `${tvIc('map')}${t('Open in Maps')}`, 'btn')}</div>
+      ${fromAp ? `<p class="tv-note">${esc(t('From {a} it is ≈ {d} to the venue (straight line).', { a: ap.iata, d: dist(ap.d) }))}</p>` : ''}`;
+    return { title: t('Rideshare / taxi'), sum: fromAp ? `${ap.iata} → ${t('venue')} · ≈ ${dist(ap.d)}` : t('To the venue'),
+      body: body + tvFoot(cfg, art, 'ride', { kind: 'taxi', place: fromAp ? ap.name : (v.pinName || v.name), label: t('Taxi or rideshare'), text: t('I booked a transfer') }, '') };
+  }
+  if (k === 'lift') {
+    const note = String(cfg.dropoff || '').trim(); const msg = tvDriverMsg(cfg);
+    const body = `${tvMapSnip(v)}${tvPlace(v)}${tvHostNote(note)}
+      <button type="button" class="btn primary tv-go" data-tv-share>${tvIc('share')}${t('Send to my driver')}</button>
+      <div class="tv-btn2"><button type="button" class="btn" data-tv-copy>${tvIc('copy')}${t('Copy address')}</button>${tvExt(tvMapsURL(v), `${tvIc('map')}${t('Open in Maps')}`, 'btn')}</div>
+      <p class="tv-bk">${t('What they get')}</p><div class="tv-bubble" data-tv-msg>${esc(msg)}</div>`;
+    return { title: t('Getting a ride'), sum: t('Drop-off spot to share with your driver'), body };
+  }
+  // local
+  const park = tvParking(cfg);
+  const body = `${tvMapSnip(v)}${tvPlace(v)}<div class="tv-dirs">${[['walk', 'walking', 'Walk', 'from you'], ['car', 'driving', 'Drive', 'from you'], ['bus', 'transit', 'Transit', 'from you']].map(([ic, m, l, s]) => tvExt(L.dir(v, m), `${tvIc(ic)}<b>${t(l)}</b><small>${t(s)}</small>`, '')).join('')}${tvExt(L.uber(v, v.pinName || v.name), `${tvIc('taxi')}<b>${t('Ride app')}</b><small>${t('to the venue')}</small>`, '')}</div>
+    ${tripRouted(cfg) ? '' : tvRow('park', t('Parking near the venue'), 'Google Maps', L.place('parking near ' + v.name, placeLabel(v)))}${tvHostNote(park)}`;
+  return { title: t('I’m local'), sum: '', body };
+}
+const tvDriverMsg = (cfg) => { const v = cfg.venue; const note = String(cfg.dropoff || '').trim();
+  return [t('Pick me up / drop me at {p}.', { p: [v.pinName || v.name, tvAddr(v)].filter(Boolean).join(', ') }), note, t('Map: {u}', { u: tvMapsURL(v) })].filter(Boolean).join(' '); };
+function tvGoHTML(cfg, art, air, st) {
+  if (!st.modes.length || art._tvPick) return tvPickHTML(cfg, art, st);
+  const X = { cfg, art, air, v: cfg.venue, tr: tripDates(cfg), st, ap: air.length ? chosenAirport(cfg, air) : null };
+  const legs = st.modes.map((k, i) => ({ k, ...tvLeg(k, i, X) }));
+  if (legs.length === 1) return `${tvStrip(st)}<div class="tv-bare" data-tv-leg="${legs[0].k}">${legs[0].body}</div>`;
+  if (!art._tvOpen) { const f = legs.find(l => TV_KINDS[l.k] && !tvBooked(cfg, l.k).length) || legs[0]; art._tvOpen = new Set([f.k]); }
+  return `${tvStrip(st)}${legs.map((l, i) => { const open = art._tvOpen.has(l.k); const b = TV_KINDS[l.k] ? tvBooked(cfg, l.k).length > 0 : false; const stt = !TV_KINDS[l.k] ? '' : b ? `<span class="tv-st ok">✓ ${t('Booked')}</span>` : `<span class="tv-st">${t('To do')}</span>`;
+    return `<div class="tv-leg${open ? ' open' : ''}${b ? ' done' : ''}" data-tv-leg="${l.k}"><button type="button" class="tv-lh" data-tv-tog="${l.k}" aria-expanded="${open}" aria-controls="tv-lb-${l.k}"><span class="tv-n" aria-hidden="true">${i + 1}</span><span class="tv-ib">${tvIc(TV_BY[l.k][1])}</span><span class="tv-lt"><b>${esc(l.title)}</b>${l.sum ? `<span>${esc(l.sum)}</span>` : ''}</span>${stt}<i class="tv-chv" aria-hidden="true"></i></button><div class="tv-lb" id="tv-lb-${l.k}">${l.body}</div></div>`; }).join('')}`;
+}
+function tvStayHTML(cfg, art, air, st) {
+  const blk = tvBlock(cfg); const tgs = ssTargets(cfg); const tg0 = tgs[0]; const S0 = tg0 && art._stay && art._stay.get(0);
+  const bh = blk && blk.blockHotel && S0 ? S0.rows.find(r => nameLike(r.name, blk.blockHotel)) : null; const cc = cfg.venue.cc;
+  if (!st.stay) return `<div class="tv-hd"><span class="tv-k tv-step">${cfg.tools.travel ? `${t('Step {n} of {m}', { n: 2, m: 2 })} · ` : ''}${t('Optional')}</span><h2 id="tv-stay-h">${t('Need a place to stay?')}</h2></div>
+    <div class="tv-yn"><button type="button" class="btn" data-tv-stay="yes">${t('Yes, show me places')}</button><button type="button" class="btn" data-tv-stay="no">${t('No, I’m set')}</button></div>
+    ${blk && blk.blockHotel ? `<p class="tv-note">${esc(bh ? t('The hosts have a room block at {h}, {d} from the venue.', { h: blk.blockHotel, d: fmtDist(bh.d, cc) }) : t('The hosts have a room block at {h}.', { h: blk.blockHotel }))}</p>` : blk ? `<p class="tv-note">${t('The hosts have a room block.')}</p>` : ''}`;
+  if (st.stay === 'no') return `<div class="tv-sfold"><span><b id="tv-stay-h">${t('Place to stay')}</b> <span class="muted">· ${t('No, I’m set')}</span></span><button type="button" class="link" data-tv-stay="">${t('Change')}</button></div>`;
+  const bk = tgs.length > 1 ? [] : tvBooked(cfg, 'stay'); const tr = tripDates(cfg);
+  const nb = tgs.length > 1 ? tgs.filter(g => (typeof trStopHotels === 'function' ? trStopHotels(cfg, g.si) : []).some(h => h.booked)).length : 0; // a trip: one hotel per city
+  const stt = tgs.length > 1 ? (nb === tgs.length ? `<span class="tv-st ok">✓ ${t('Booked')}</span>` : `<span class="tv-st${nb ? ' ok' : ''}">${nb ? esc(t('{n} of {m} booked', { n: nb, m: tgs.length })) : t('To do')}</span>`)
+    : bk.length ? `<span class="tv-st ok">✓ ${t('Booked')}</span>` : `<span class="tv-st">${t('To do')}</span>`;
+  const sub = blk ? [bh ? `${fmtDist(bh.d, cc)} · ${walkTxt(bh.d)}` : '', blk.blockCode ? t('Code {c}', { c: blk.blockCode }) : '', blk.blockRoom || '', blockByText(blk.blockBy, (x) => fmt(x, { month: 'short', day: 'numeric' })), blockCancelText(blk)].filter(Boolean).join(' · ') : '';
+  const block = blk ? `<div class="tv-block"><span class="tv-bk">${t('Hosts’ room block')}</span><b>${esc(blk.blockHotel || t('Room block'))}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}${blk.blockNote ? `<span class="s">${esc(blk.blockNote)}</span>` : ''}
+    <div class="tv-foot">${blk.blockUrl ? tvExt(blk.blockUrl, `${t('Book the block')} <span aria-hidden="true">↗</span>`, 'link') : ''}${canAddTrip(cfg) && !bk.length ? `<button type="button" class="link" data-addtrip="hotel" data-at-place="${esc(bh ? (bh.street ? [bh.street, bh.city].filter(Boolean).join(', ') : blk.blockHotel) : blk.blockHotel || '')}" data-at-label="${esc(blk.blockHotel || t('Room block'))}">${t('I booked it')}</button>` : ''}</div></div>` : '';
+  const booked = bk.length ? `<div class="tv-booked"><span>✓ ${esc([bk[0].name || t('Hotel'), bk[0].start ? tvDays(bk[0].start.slice(0, 10), (bk[0].end || bk[0].start).slice(0, 10)) : ''].filter(Boolean).join(' · '))}</span>${canAddTrip(cfg) ? `<button type="button" class="link" data-tab-go="mytrip">${t('See my booking')}</button>` : ''}</div>` : '';
+  const n = (art._stay && tg0 && art._stay.get(0) && art._stay.get(0).osmDone) ? art._stay.get(0).rows.length : 0;
+  const q = placeLabel(cfg.venue) || cfg.venue.name; const p = { q, d1: tr.arrive, d2: tr.leave, n: tr.guests };
+  const cityBk = (g) => (typeof trStopHotels === 'function' ? trStopHotels(cfg, g.si) : []).find(h => h.booked);
+  const browse = tgs.length > 1 ? `<p class="tv-grp">${t('By city')}</p>${tgs.map(g => { const b = cityBk(g); return `<button type="button" class="tv-city${b ? ' done' : ''}" data-ss-open="${g.i}">${tvIc('bed')}<span class="tv-rt"><b>${esc(g.name)}</b><span>${esc([tvDays(g.d1, g.d2), b ? '✓ ' + b.name : ''].filter(Boolean).join(' · '))}</span></span><span class="tv-arr" aria-hidden="true">›</span></button>`; }).join('')}`
+    : `<button type="button" class="tv-browse" data-ss-open="0">${tvIc('bed')}<span class="tv-rt"><b>${n ? esc(t('Browse all {n} places to stay', { n })) : t('Browse places to stay')}</b><span>${t('Hotels, rentals, hostels · filter, sort, map')}</span></span><span class="tv-arr" aria-hidden="true">›</span></button>`;
+  return `<div class="tv-hd"><h2 id="tv-stay-h">${t('Where are you staying?')}</h2>${stt}</div>${booked}${block}${browse}
+    <p class="tv-out">${t('Or search with your dates:')} ${tvExt(bookingLink('hotels', 'booking', p).url, 'Booking.com ↗', '')}${tvExt(bookingLink('hotels', 'airbnb', p).url, 'Airbnb ↗', '')}${tvExt(bookingLink('hotels', 'ghotels', p).url, 'Google Hotels ↗', '')}</p>
+    <div class="tv-foot"><button type="button" class="link dim" data-tv-stay="no">${t('Not staying over? Hide this')}</button></div>`;
+}
+// paint the tab from the guest's choices; the older lists (flights, rental, transit) move into the open More folds
+function tvPaint(cfg, art, air) {
+  const pnl = art.querySelector('[data-panel="travel"]'); if (!pnl) return; const st = tvGet(cfg);
+  const park = pnl.querySelector('[data-tv-park]'); if (park) pnl.querySelectorAll('[data-tv-mv]').forEach(n => { if (n.parentElement !== park) park.appendChild(n); });
+  const fl = st.modes.includes('fly'), dr = st.modes.includes('drive'), live = !pnl.hidden;
+  const tw = pnl.querySelector('[data-tv-tripw]'); if (tw) { tw.hidden = !(cfg.tools.travel && (fl || dr)) && st.stay !== 'yes'; tw.classList.toggle('tv-nofrom', !(fl || dr));
+    const L0 = tvLineText(cfg, st); tw.querySelector('[data-tl-from]').textContent = L0.from; tw.querySelector('[data-tl-rest]').textContent = (L0.from ? ' · ' : '') + L0.rest; }
+  const ae = document.activeElement; const fk = ae && pnl.contains(ae) ? ['tvMode', 'tvAp', 'tvDrv', 'tvTog', 'tvStay', 'tvMoreTog'].find(k => ae.dataset && ae.dataset[k] != null) : null; const fv = fk && ae.dataset[fk];
+  const go = pnl.querySelector('[data-tv-go-b]'); if (go) { const h = tvGoHTML(cfg, art, air, st); if (go._h !== h) { go.innerHTML = h; go._h = h; } }
+  // a walkthrough (Dylan 12/26: "doesn't overwhelm you with too many options"): step 2 comes once step 1 is answered
+  const ss0 = pnl.querySelector('[data-tv-staysec]'); if (ss0) ss0.hidden = !!go && (!st.modes.length || !!art._tvPick);
+  const sb = pnl.querySelector('[data-tv-stay-b]'); if (sb) { const h = tvStayHTML(cfg, art, air, st); if (sb._h !== h) { sb.innerHTML = h; sb._h = h; } }
+  if (park) pnl.querySelectorAll('[data-tv-more-at]').forEach(at => { const n = park.querySelector(`[data-tv-mv="${at.dataset.tvMoreAt}"]`); if (n) at.appendChild(n); });
+  if (fk) { const el = pnl.querySelector(`[data-${fk.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(fv)}"]`); if (el && document.activeElement !== el) el.focus({ preventScroll: true }); }
+  // data the shown parts need, fetched once they are on screen
+  const v = cfg.venue; if (!live || !v) return;
+  if ((st.modes.includes('train') || st.modes.includes('subway')) && art._tvSt === undefined && !art._tvStP) art._tvStP = tvStations(v.lat, v.lon).then(d => { art._tvSt = d; }).catch(() => { art._tvSt = null; }).finally(() => tvPaint(cfg, art, air));
+  if (st.stay === 'yes' && cfg.tools.stay && ssTargets(cfg).length === 1 && !(art._stay && art._stay.get(0) && art._stay.get(0).osmP)) stayLoad(cfg, art, ssTargets(cfg)[0], false, () => tvPaint(cfg, art, air));
+}
+function wireTravel(cfg, art, air) {
+  const pnl = art.querySelector('[data-panel="travel"]'); if (!pnl) return;
+  const paint = () => tvPaint(cfg, art, air); art._tvPaint = paint;
+  const tw = pnl.querySelector('[data-tv-tripw]'), tl = tw && tw.querySelector('[data-tripline]'), bar = tw && tw.querySelector('.tp-tripbar');
+  art._tvLine = (fold) => { if (!tl || !bar) return; tl.hidden = !fold; bar.hidden = fold; tl.querySelector('[data-tl-edit]').setAttribute('aria-expanded', String(!fold)); if (fold) art._tvEdit = false; else tw.hidden = false; paint(); };
+  const editFrom = () => { art._tvEdit = false; art._tvLine(false); const i = bar && bar.querySelector('#ep-origin'); if (i) { i.focus({ preventScroll: true }); tw.scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
+  pnl.addEventListener('click', (e) => {
+    const T = (s) => e.target.closest(s);
+    if (T('[data-tl-edit]')) { art._tvEdit = true; art._tvLine(false); const i = bar && bar.querySelector('input:not([hidden])'); if (i) i.focus({ preventScroll: true }); return; }
+    if (T('[data-tl-done]')) { art._tvLine(true); return; }
+    const md = T('[data-tv-mode]'); if (md) { const k = md.dataset.tvMode; let ms = tvGet(cfg).modes;
+      if (k === 'local') { tvSet(cfg, { modes: ['local'], ...(tvGet(cfg).stay ? {} : { stay: 'no' }) }); art._tvPick = false; art._tvOpen = null; paint(); const s = pnl.querySelector('[data-tv-go]'); if (s && s.getBoundingClientRect().top < 0) s.scrollIntoView({ block: 'start' }); return; }
+      ms = ms.filter(x => x !== 'local'); ms = ms.includes(k) ? ms.filter(x => x !== k) : ms.concat(k); tvSet(cfg, { modes: ms }); art._tvPick = true; art._tvOpen = null; paint(); return; }
+    if (T('[data-tv-done]')) { art._tvPick = false; art._tvOpen = null; paint(); const h = pnl.querySelector('[data-tv-go] .tv-chg'); if (h) h.focus({ preventScroll: true }); return; }
+    if (T('[data-tv-change]')) { tvSet(cfg, { modes: [], drv: '' }); art._tvPick = true; art._tvOpen = null; art._tvMore = new Set(); paint(); const f = pnl.querySelector('[data-tv-mode]'); if (f) f.focus({ preventScroll: true }); return; }
+    const tg = T('[data-tv-tog]'); if (tg) { const k = tg.dataset.tvTog; art._tvOpen = art._tvOpen || new Set(); art._tvOpen.has(k) ? art._tvOpen.delete(k) : art._tvOpen.add(k); paint(); return; }
+    const mt = T('[data-tv-more-tog]'); if (mt) { const k = mt.dataset.tvMoreTog; art._tvMore = art._tvMore || new Set(); art._tvMore.has(k) ? art._tvMore.delete(k) : art._tvMore.add(k); paint(); if (k === 'drive' && art._loadCounters) art._loadCounters(); return; }
+    const a = T('[data-tv-ap]'); if (a) { if (art._setAirport) art._setAirport(a.dataset.tvAp); paint(); return; }
+    if (T('[data-tv-from]')) { editFrom(); return; }
+    const dv = T('[data-tv-drv]'); if (dv) { const c = dv.dataset.tvDrv; if (c === 'other') { tvSet(cfg, { drv: 'from' }); editFrom(); } else { tvSet(cfg, { drv: c }); paint(); } return; }
+    const sy = T('[data-tv-stay]'); if (sy) { tvSet(cfg, { stay: sy.dataset.tvStay }); paint(); const f = pnl.querySelector('[data-tv-stay-b] button, [data-tv-stay-b] a'); if (f && sy.dataset.tvStay !== 'yes') f.focus({ preventScroll: true }); return; }
+    if (T('[data-tv-copy]')) { tvCopy([cfg.venue.pinName || cfg.venue.name, tvAddr(cfg.venue)].filter(Boolean).join(', '), t('Address copied')); return; }
+    if (T('[data-tv-share]')) { const text = tvDriverMsg(cfg); if (navigator.share) navigator.share({ text }).catch(() => {}); else tvCopy(text, t('Message copied. Paste it to your driver.')); return; }
+    const so = T('[data-ss-open]'); if (so) { ssOpen(cfg, art, +so.dataset.ssOpen); return; }
+  });
+  pnl.addEventListener('keydown', (e) => { // arrow keys move between the airports (a radio group)
+    const b = e.target.closest && e.target.closest('[data-tv-ap]'); if (!b || !/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
+    const bs = [...b.parentElement.querySelectorAll('[data-tv-ap]')]; const rtl = getComputedStyle(b).direction === 'rtl';
+    const fwd = e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight'); e.preventDefault(); bs[(bs.indexOf(b) + (fwd ? 1 : bs.length - 1)) % bs.length].click();
+  });
+  // leaving Travel settles a pick that was left open
+  (art._showFns = art._showFns || []).push((k) => { if (k === 'travel') paint(); else if (art._tvPick && tvGet(cfg).modes.length) { art._tvPick = false; paint(); } });
+  paint();
+}
+async function tvCopy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(msg); } catch { toast(t('Copy failed. Select the text and copy it.')); } ta.remove(); }
+}
+
+// ---- the stay search: full screen, every place, filters, a map ----
+const SS_SHOW = 40;
+const ssF0 = () => ({ q: '', types: [], dist: 0, prices: [], minR: 0, sort: 'dist', view: 'list' });
+const ssFilter = (rows, F) => rows.filter(r => (!F.q || lfMatch(F.q, r.name)) && (!F.types.length || F.types.includes(r.kind)) && (!F.dist || r.d <= F.dist) && (!F.prices.length || F.prices.includes(r.price)) && (!F.minR || r.rating >= F.minR));
+const ssSort = (xs, s) => s === 'rating' ? xs.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.count || 0) - (a.count || 0) || a.d - b.d)
+  : s === 'price' ? xs.slice().sort((a, b) => (a.price ? a.price.length : 9) - (b.price ? b.price.length : 9) || a.d - b.d)
+  : s === 'name' ? xs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), LANG, { sensitivity: 'base', numeric: true })) : xs.slice().sort((a, b) => a.d - b.d);
+const SS_SORTS = [['dist', 'Distance'], ['rating', 'Rating'], ['price', 'Price level'], ['name', 'Name']];
+const ssDists = (r) => [500, 1000, 1500, 3000, 5000].filter(x => x < r);
+const ssPhoto = (h) => { const src = gThumbURL(photoOf(h)) || h.img || '';
+  return `<span class="ss-ph${src ? ' has' : ''}" aria-hidden="true">${tvIc('bed')}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()">` : ''}</span>`; };
+function ssCardHTML(cfg, tg, h, i) {
+  const tr = tripDates(cfg); const cc = tg.cc;
+  const meta = [h.sub ? `${t(STAY_ONE[h.kind] || 'Hotel')} · ${t(h.sub)}` : t(STAY_ONE[h.kind] || 'Hotel'), h.stars ? `${h.stars}★` : '', h.rating ? `<span class="ss-rt">★ ${esc(nfix(h.rating, 1))}</span>` : '', h.price ? esc(h.price) : ''].filter(Boolean);
+  return `<article class="ss-c" data-ss-i="${i}" data-d="${Math.round(h.d)}" data-kind="${esc(h.kind)}"${h.rating ? ` data-r="${h.rating}"` : ''}${h.price ? ` data-p="${esc(h.price)}"` : ''}>${ssPhoto(h)}<div class="ss-tx"><b class="ss-nm">${esc(h.name)}</b><div class="ss-meta">${meta.map(x => x.startsWith('<') ? x : esc(x)).join(' · ')}</div>
+    <div class="ss-dl">${esc(fmtDist(h.d, cc))} <span>· ${esc(h.d < 2500 ? walkTxt(h.d) : t('from the venue'))}</span></div>
+    <div class="ss-acts">${seePricesHTML({ hotel: h.name, city: tg.city, country: tg.country, d1: tg.d1, d2: tg.d2, n: tr.guests || 2 }, 'mini-b')}<button type="button" class="mini-b" data-ss-det="${i}">${t('Details')}</button></div></div></article>`;
+}
+function ssShellHTML(cfg, tg, F) {
+  const tr = tripDates(cfg);
+  return `<div class="ss-top"><div class="ss-row"><button type="button" class="ss-back" data-ss-close aria-label="${esc(t('Back'))}">${tvIc('back')}</button>
+    <span class="ss-t"><b id="ss-t">${esc(tg.venue ? t('Places to stay') : t('Places to stay in {c}', { c: tg.name }))}</b><span>${esc([tvDays(tg.d1, tg.d2), tvGuests(tr.guests)].join(' · '))}</span></span>
+    <span class="ss-seg" role="group" aria-label="${esc(t('View'))}"><button type="button" data-ss-view="list" aria-pressed="${F.view === 'list'}">${tvIc('list')}${t('List')}</button><button type="button" data-ss-view="map" aria-pressed="${F.view === 'map'}">${tvIc('map')}${t('Map')}</button></span></div>
+    <label class="ss-q">${tvIc('search')}<input type="search" data-ss-q value="${esc(F.q)}" placeholder="${esc(t('Search by name'))}" aria-label="${esc(t('Search by name'))}" enterkeyhint="search" autocomplete="off"></label>
+    <div class="ss-chips" data-ss-chips role="group" aria-label="${esc(t('Filters'))}"></div></div>
+    <div class="ss-body" data-ss-body><div class="ss-list" data-ss-list${F.view === 'map' ? ' hidden' : ''}></div>
+    <div class="ss-mapw" data-ss-mapw${F.view === 'map' ? '' : ' hidden'}><div class="ss-map" data-ss-map role="region" aria-label="${esc(t('Map of places to stay'))}"></div><span class="ss-mapn" data-ss-mapn role="status"></span><div class="ss-mcard" data-ss-mcard hidden></div></div></div>
+    <dialog class="cc-sheet ss-sheet" data-ss-sheet aria-labelledby="ss-sh-t"></dialog>`;
+}
+// what the list and the sheet are built from
+function ssData(cfg, art) {
+  const tg = art._ssT; const S = stayState(art, tg); const F = art._ssF; const blk = tg.venue ? tvBlock(cfg) : null;
+  const bm = blk && blk.blockHotel ? S.rows.find(r => nameLike(r.name, blk.blockHotel)) : null;
+  const rest = S.rows.filter(r => r !== bm); const xs = ssSort(ssFilter(rest, F), F.sort);
+  const prices = ['$', '$$', '$$$', '$$$$'].filter(p => S.rows.some(r => r.price === p)); const hasR = S.rows.some(r => r.rating);
+  return { tg, S, F, blk, bm, rest, xs, prices, hasR };
+}
+const ssDistLabel = (m, cc) => t('Within {d}', { d: fmtDist(m, cc).replace(/[.,]0 (km|mi)$/, ' $1') });
+function ssChipsHTML(cfg, D) {
+  const { F, prices, hasR, tg } = D; const n = F.types.length + (F.dist ? 1 : 0) + F.prices.length + (F.minR ? 1 : 0) + (F.sort !== 'dist' ? 1 : 0);
+  const off = (g, l) => `<button type="button" class="ss-fc" data-ss-sh="${g}" aria-haspopup="dialog">${esc(l)}<i class="ss-cv" aria-hidden="true"></i></button>`;
+  const on = (g, l) => `<button type="button" class="ss-fc on" data-ss-clr="${g}" aria-label="${esc(t('Remove {s}', { s: l }))}">${esc(l)} <span class="ss-x" aria-hidden="true">×</span></button>`;
+  const tl = F.types.length === 1 ? t((STAY_TYPES.find(x => x[0] === F.types[0]) || [0, 'Hotel'])[1]) : t('{n} types', { n: F.types.length });
+  return [`<button type="button" class="ss-fc" data-ss-sh="" aria-haspopup="dialog">${tvIc('sliders')}${t('Filters')}${n ? `<b class="ss-n">${n}</b>` : ''}</button>`,
+    F.types.length ? on('type', tl) : off('type', t('Type')), F.dist ? on('dist', ssDistLabel(F.dist, tg.cc)) : off('dist', t('Distance')),
+    prices.length ? (F.prices.length ? on('price', F.prices.join(', ')) : off('price', t('Price'))) : '', hasR ? (F.minR ? on('rate', `★ ${nfix(F.minR, F.minR % 1 ? 1 : 0)}+`) : off('rate', t('Rating'))) : '',
+    off('sort', t('Sort: {s}', { s: t(SS_SORTS.find(x => x[0] === F.sort)[1]) }))].join('');
+}
+function ssSheetHTML(cfg, D) {
+  const { S, F, prices, hasR, xs, tg } = D; const cnt = {}; S.rows.forEach(r => { cnt[r.kind] = (cnt[r.kind] || 0) + 1; });
+  const op = (on, attr, l, n) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr} aria-pressed="${!!on}">${esc(l)}${n != null ? ` <small>${n}</small>` : ''}</button>`;
+  const grp = (g, h, inner, small, hint) => `<div class="cc-g" data-ss-g="${g}"><h3>${esc(h)}${small ? ` <small>${esc(small)}</small>` : ''}</h3><div class="chips">${inner}</div>${hint ? `<p class="ss-hint">${esc(hint)}</p>` : ''}</div>`;
+  const n = xs.length + (D.blk && D.bm && ssFilter([D.bm], F).length ? 1 : 0);
+  return `<div class="cc-in"><div class="cc-top"><h2 id="ss-sh-t">${t('Filters')}</h2><button type="button" class="x" data-cc-close aria-label="${esc(t('Close'))}">×</button></div><div class="cc-body">
+    ${grp('type', t('Type'), STAY_TYPES.filter(([k]) => cnt[k]).map(([k, l]) => op(F.types.includes(k), `data-ss-f="type:${k}"`, t(l), cnt[k])).join(''))}
+    ${grp('dist', t('Distance from the venue'), ssDists(S.r).map(m => op(F.dist === m, `data-ss-f="dist:${m}"`, ssDistLabel(m, tg.cc))).join('') + op(!F.dist, 'data-ss-f="dist:0"', t('Any')))}
+    ${prices.length ? grp('price', t('Price'), prices.map(p => op(F.prices.includes(p), `data-ss-f="price:${p}"`, p)).join(''), t('Google’s price level'), t('Not every place has a price level. Nightly prices for your dates are behind each place’s See prices.')) : ''}
+    ${hasR ? grp('rate', t('Guest rating'), [[0, t('Any')], [4, '★ 4+'], [4.5, '★ 4.5+']].map(([r, l]) => op(F.minR === r, `data-ss-f="rate:${r}"`, l)).join(''), 'Google') : ''}
+    ${grp('sort', t('Sort by'), SS_SORTS.filter(([k]) => k === 'dist' || k === 'name' || (k === 'rating' && hasR) || (k === 'price' && prices.length)).map(([k, l]) => op(F.sort === k, `data-ss-f="sort:${k}"`, t(l))).join(''))}
+  </div><div class="cc-foot"><button type="button" class="btn" data-ss-clear>${t('Clear all')}</button><button type="button" class="btn primary" data-cc-close>${esc(n === 1 ? t('Show 1 place') : t('Show {n} places', { n }))}</button></div></div>`;
+}
+function ssOutHTML(cfg, tg, rentals) {
+  const tr = tripDates(cfg); const q = [tg.city, tg.country].filter(Boolean).join(', ') || tg.name; const p = { q, d1: tg.d1, d2: tg.d2, n: tr.guests || 2 };
+  const ap = tg.venue && cfg.tools.travel ? chosenAirport(cfg) : null;
+  const rows = [['home', 'Airbnb', t('Homes in {c}', { c: tg.city || tg.name }), bookingLink('hotels', 'airbnb', p).url], ['bed', 'Booking.com', t('Hotels and apartments'), bookingLink('hotels', 'booking', p).url], ['search', 'Google Hotels', t('Prices across sites'), bookingLink('hotels', 'ghotels', p).url]];
+  if (rentals) rows.splice(2, 1);
+  return `<div class="ss-out${rentals ? ' rent' : ''}"><h3>${rentals ? t('Search Airbnb for these dates') : t('See everything on')}</h3><p>${esc(t('Most rental homes aren’t on the map. These open with your dates and guests filled in ({d}).', { d: [tvDays(tg.d1, tg.d2), tvGuests(tr.guests)].join(', ') }))}</p>
+    ${rows.map(([ic, b, s, u]) => tvRow(ic, b, s, u)).join('')}${!rentals && ap && ap.d > AP_FAR ? tvRow('plane', t('Hotels near {a}', { a: `${ap.name} (${ap.iata})` }), 'Google Hotels', bookingLink('hotels', 'ghotels', { q: ap.name, d1: tg.d1, d2: tg.d2, n: tr.guests || 2 }).url) : ''}</div>`;
+}
+function ssBlockHTML(cfg, D) {
+  const { blk, bm, tg } = D; if (!blk) return ''; const bk = tvBooked(cfg, 'stay').length;
+  const sub = [blk.blockCode ? t('Code {c}', { c: blk.blockCode }) : '', blockByText(blk.blockBy, (x) => fmt(x, { month: 'short', day: 'numeric' }))].filter(Boolean).join(' · ');
+  return `<article class="ss-c ss-pin">${bm ? ssPhoto(bm) : `<span class="ss-ph" aria-hidden="true">${tvIc('bed')}</span>`}<div class="ss-tx"><span class="ss-k">${t('Hosts’ room block')}</span><b class="ss-nm">${esc(blk.blockHotel || t('Room block'))}</b>${sub ? `<div class="ss-meta">${esc(sub)}</div>` : ''}
+    ${bm ? `<div class="ss-dl">${esc(fmtDist(bm.d, tg.cc))} <span>· ${esc(walkTxt(bm.d))}</span></div>` : ''}
+    <div class="ss-acts">${blk.blockUrl ? tvExt(blk.blockUrl, `${t('Book the block')} ↗`, 'mini-b p') : ''}${bm ? `<button type="button" class="mini-b" data-ss-det="${D.S.rows.indexOf(bm)}">${t('Details')}</button>` : ''}${canAddTrip(cfg) && !bk ? `<button type="button" class="mini-b" data-addtrip="hotel" data-at-place="${esc(blk.blockHotel || '')}" data-at-label="${esc(blk.blockHotel || t('Room block'))}">${t('I booked it')}</button>` : ''}</div></div></article>`;
+}
+function ssRender(cfg, art) {
+  const d = art._ssD; if (!d || !d.open) return; const D = ssData(cfg, art); const { S, F, xs, tg } = D;
+  d.querySelector('[data-ss-chips]').innerHTML = ssChipsHTML(cfg, D);
+  const showBlk = D.blk && (!F.q || lfMatch(F.q, D.blk.blockHotel || '')) && (D.bm ? ssFilter([D.bm], F).length > 0 : !F.types.length && !F.dist && !F.prices.length && !F.minR);
+  const n = xs.length + (showBlk && D.bm ? 1 : 0); const loadingMore = !S.osmDone || (GKEY && !gpBroken && S.gP && !S.gDone);
+  const rentals = F.types.length === 1 && F.types[0] === 'rental';
+  const within = S.osmDone && !S.osmFail ? ` ${esc(t('within {d}', { d: fmtDist(S.r, tg.cc).replace(/[.,]0 (km|mi)$/, ' $1') }))}` : '';
+  F.shown = Math.max(F.shown || SS_SHOW, SS_SHOW);
+  const list = d.querySelector('[data-ss-list]');
+  list.innerHTML = `<div class="ss-cnt" role="status" aria-live="polite"><span><b>${esc(n === 1 ? t('1 place') : t('{n} places', { n }))}</b>${within}${loadingMore ? ` · <span class="ss-load">${t('Loading more places…')}</span>` : ''}</span><span>${esc(t(F.sort === 'dist' ? 'Nearest first' : SS_SORTS.find(x => x[0] === F.sort)[1]))}</span></div>
+    ${!S.rows.length && S.osmDone && !loadingMore ? `<p class="tv-note">${t(S.osmFail ? 'Places to stay could not be loaded right now.' : 'No places to stay are mapped here. The sites below have more.')}</p>` : ''}
+    ${rentals ? ssOutHTML(cfg, tg, true) : ''}${showBlk ? ssBlockHTML(cfg, D) : ''}
+    <div data-ss-cards>${xs.slice(0, F.shown).map(h => ssCardHTML(cfg, tg, h, S.rows.indexOf(h))).join('')}</div>
+    ${xs.length > F.shown ? `<button type="button" class="ss-more" data-ss-more>${esc(t(rentals ? 'Show {n} more rentals' : 'Show {n} more', { n: xs.length - F.shown }))}</button>` : ''}
+    ${!xs.length && !(showBlk) && S.rows.length ? `<p class="tv-note">${t('Nothing matches these filters.')} <button type="button" class="link" data-ss-clear>${t('Clear filters')}</button></p>` : ''}
+    ${rentals ? '' : ssOutHTML(cfg, tg, false)}${photoCredits(xs.slice(0, F.shown))}`;
+  ssObserve(cfg, art);
+  const sh = d.querySelector('[data-ss-sheet]'); if (sh && sh.open) { const b = sh.querySelector('.cc-body'); const y = b ? b.scrollTop : 0; sh.innerHTML = ssSheetHTML(cfg, D); const b2 = sh.querySelector('.cc-body'); if (b2) b2.scrollTop = y; }
+  if (F.view === 'map') ssMapPaint(cfg, art, D);
+}
+// the next cards come in as the end of the list nears (and on Show more)
+function ssMore(cfg, art) {
+  const d = art._ssD; const D = ssData(cfg, art); const { F, xs, S, tg } = D; const box = d.querySelector('[data-ss-cards]'); if (!box) return;
+  const from = F.shown; F.shown = Math.min(xs.length, F.shown + 60);
+  box.insertAdjacentHTML('beforeend', xs.slice(from, F.shown).map(h => ssCardHTML(cfg, tg, h, S.rows.indexOf(h))).join(''));
+  const b = d.querySelector('[data-ss-more]'); const rentals = F.types.length === 1 && F.types[0] === 'rental';
+  if (b) { if (xs.length > F.shown) b.textContent = t(rentals ? 'Show {n} more rentals' : 'Show {n} more', { n: xs.length - F.shown }); else b.remove(); }
+  ssObserve(cfg, art);
+}
+function ssObserve(cfg, art) {
+  const d = art._ssD; if (art._ssIO) art._ssIO.disconnect(); const b = d.querySelector('[data-ss-more]'); if (!b || !window.IntersectionObserver) return;
+  art._ssIO = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) ssMore(cfg, art); }, { root: d.querySelector('[data-ss-body]'), rootMargin: '600px 0px' }); art._ssIO.observe(b);
+}
+// the map: the Nearby map's own adapters (Google Maps with a key, else Leaflet + OpenStreetMap)
+function ssMapPaint(cfg, art, D) {
+  const d = art._ssD; const w = d.querySelector('[data-ss-mapw]'); const el = w.querySelector('[data-ss-map]'); const { tg, xs, S } = D;
+  w.querySelector('[data-ss-mapn]').textContent = xs.length === 1 ? t('1 place') : t('{n} places', { n: xs.length });
+  const dots = () => { const a = art._ssMap; if (!a) return; art._ssDots.set(xs.map(h => ({ lat: h.lat, lon: h.lon, title: h.name, onClick: () => ssMapPick(cfg, art, S.rows.indexOf(h)) }))); };
+  if (art._ssMap && art._ssMapEl === el) { dots(); try { art._ssMap.invalidateSize(); } catch {} return; }
+  if (art._ssMapBusy === el) return; art._ssMapBusy = el;
+  const mk = (a) => { if (!d.contains(el)) return; art._ssMap = a; art._ssMapEl = el; maps.add(a);
+    a.pin(tg.lat, tg.lon, { title: tg.name, color: cfg.theme.accent, html: `<b>${esc(tg.name)}</b>` });
+    if (D.bm) a.label(D.bm.lat, D.bm.lon, { title: D.blk.blockHotel, text: t('Room block'), html: `<b>${esc(D.blk.blockHotel)}</b><br>${esc(t('Hosts’ room block'))}` });
+    art._ssDots = a.group('#0B7A75'); dots(); setTimeout(() => { try { a.invalidateSize(); const pts = [[tg.lat, tg.lon]].concat(xs.slice(0, 25).map(h => [h.lat, h.lon])); if (pts.length > 1) a.fit(pts); } catch {} }, 60); };
+  const leaf = () => { if (window.L && d.contains(el)) { el.dataset.engine = 'leaflet'; mk(leafletAdapter(el, { lat: tg.lat, lon: tg.lon, zoom: 15 })); } else el.innerHTML = `<p class="tv-note">${t('The map could not be loaded right now.')}</p>`; };
+  loadGoogleMaps().then(g => { if (gmapsBroken) throw new Error('key refused'); el.dataset.engine = 'google'; mk(googleAdapter(g, el, { lat: tg.lat, lon: tg.lon, zoom: 15 })); }).catch(leaf);
+}
+function ssMapPick(cfg, art, i) {
+  const d = art._ssD; const tg = art._ssT; const h = stayState(art, tg).rows[i]; const c = d.querySelector('[data-ss-mcard]'); if (!h || !c) return;
+  c.innerHTML = `<button type="button" class="x ss-mx" data-ss-mx aria-label="${esc(t('Close'))}">×</button>${ssCardHTML(cfg, tg, h, i)}`; c.hidden = false;
+}
+function ssOpen(cfg, art, i) {
+  const tg = ssTargets(cfg)[i]; if (!tg) return;
+  let d = art.querySelector('dialog[data-ss]');
+  if (!d) {
+    art.insertAdjacentHTML('beforeend', `<dialog class="ss" data-ss aria-labelledby="ss-t"></dialog>`); d = art.querySelector('dialog[data-ss]');
+    d.addEventListener('close', () => { document.documentElement.classList.remove('ss-lock'); if (art._ssIO) art._ssIO.disconnect(); const b = art.querySelector(`[data-ss-open="${art._ssT ? art._ssT.i : 0}"]`); if (b) b.focus({ preventScroll: true }); });
+    d.addEventListener('input', (e) => { if (!e.target.matches('[data-ss-q]')) return; art._ssF.q = e.target.value.slice(0, 60); art._ssF.shown = SS_SHOW; ssRender(cfg, art); });
+    d.addEventListener('click', (e) => {
+      const T = (s) => e.target.closest(s); const F = art._ssF;
+      if (T('[data-ss-close]')) { d.close(); return; }
+      if (T('[data-addtrip]')) { d.close(); return; } // the booking form is on My trip (the page's own handler opens it)
+      const vw = T('[data-ss-view]'); if (vw) { F.view = vw.dataset.ssView; d.querySelectorAll('[data-ss-view]').forEach(b => b.setAttribute('aria-pressed', String(b === vw))); d.querySelector('[data-ss-list]').hidden = F.view !== 'list'; d.querySelector('[data-ss-mapw]').hidden = F.view !== 'map'; ssRender(cfg, art); return; }
+      const shb = T('[data-ss-sh]'); if (shb) { const sh = d.querySelector('[data-ss-sheet]'); sh.innerHTML = ssSheetHTML(cfg, ssData(cfg, art)); sh.showModal(); const g = shb.dataset.ssSh && sh.querySelector(`[data-ss-g="${shb.dataset.ssSh}"]`); if (g) g.scrollIntoView({ block: 'start' }); return; }
+      const cl = T('[data-ss-clr]'); if (cl) { const g = cl.dataset.ssClr; if (g === 'type') F.types = []; else if (g === 'dist') F.dist = 0; else if (g === 'price') F.prices = []; else if (g === 'rate') F.minR = 0; F.shown = SS_SHOW; ssRender(cfg, art); const f = d.querySelector(`[data-ss-sh="${g}"]`); if (f) f.focus({ preventScroll: true }); return; }
+      const fb = T('[data-ss-f]'); if (fb) { const [g, v] = fb.dataset.ssF.split(':');
+        if (g === 'type') F.types = F.types.includes(v) ? F.types.filter(x => x !== v) : F.types.concat(v); else if (g === 'price') F.prices = F.prices.includes(v) ? F.prices.filter(x => x !== v) : F.prices.concat(v);
+        else if (g === 'dist') F.dist = +v; else if (g === 'rate') F.minR = +v; else if (g === 'sort') F.sort = v;
+        F.shown = SS_SHOW; ssRender(cfg, art); const nb = d.querySelector(`[data-ss-sheet] [data-ss-f="${CSS.escape(fb.dataset.ssF)}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
+      if (T('[data-ss-clear]')) { const keep = F.view; art._ssF = { ...ssF0(), view: keep }; const q = d.querySelector('[data-ss-q]'); if (q) q.value = ''; ssRender(cfg, art); return; }
+      if (T('[data-ss-more]')) { ssMore(cfg, art); return; }
+      if (T('[data-ss-mx]')) { const c = d.querySelector('[data-ss-mcard]'); c.hidden = true; c.innerHTML = ''; return; }
+      const dt = T('[data-ss-det]'); if (dt) { const h = stayState(art, art._ssT).rows[+dt.dataset.ssDet]; if (h) placeSheet(cfg, art, { ...h, cat: 'hotel', stayKind: h.kind }, (p) => { F.view = 'map'; d.querySelectorAll('[data-ss-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ssView === 'map'))); d.querySelector('[data-ss-list]').hidden = true; d.querySelector('[data-ss-mapw]').hidden = false; ssRender(cfg, art); ssMapPick(cfg, art, +dt.dataset.ssDet); setTimeout(() => { if (art._ssMap) art._ssMap.center(p.lat, p.lon, 17); }, 120); }); }
+    });
+  }
+  art._ssD = d; art._ssFs = art._ssFs || new Map(); if (!art._ssFs.has(i)) art._ssFs.set(i, ssF0()); art._ssF = art._ssFs.get(i); art._ssT = tg;
+  art._ssMap = null; art._ssMapEl = null; art._ssMapBusy = null;
+  d.setAttribute('lang', LANG); d.innerHTML = ssShellHTML(cfg, tg, art._ssF);
+  if (!d.open) d.showModal(); document.documentElement.classList.add('ss-lock');
+  const q = d.querySelector('[data-ss-q]'); if (q && matchMedia('(hover: hover) and (pointer: fine)').matches) q.focus(); else d.querySelector('[data-ss-close]').focus();
+  stayLoad(cfg, art, tg, true, () => { if (art._ssT === tg) ssRender(cfg, art); if (art._tvPaint) art._tvPaint(); });
+  ssRender(cfg, art);
+}
 const blockByText = (by, f) => !by ? '' : by.slice(0, 10) < todayYMD() ? t('The book-by date ({d}) has passed', { d: f(by) }) : t('Book by {d}', { d: f(by) });
 // the room block's room terms, short: "Free cancellation until Apr 10" / "Non-refundable"
 const blockCancelText = (d) => { const h = hfOfBlock(d); return h.nonRef ? t('Non-refundable') : h.cancelBy ? `${t('Free cancellation until')} ${fmt(h.cancelBy.slice(0, 10), { month: 'short', day: 'numeric' })}` : ''; };
@@ -3391,7 +3766,7 @@ function wireEvent(cfg, art, seq, air, opts) {
     if (art._osm && slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(art._osm, art));
     art._th && art._th();
     $$('[data-k]', art).forEach(i => { const tr = tripDates(cfg); if (document.activeElement !== i && tr[i.dataset.k] != null) i.value = tr[i.dataset.k]; });
-    art._pack && art._pack(); art._tpPaint && art._tpPaint();
+    art._pack && art._pack(); art._tvPaint && art._tvPaint();
   };
   // "Flying into": one saved pick per event; the flights list, rental and My trip pickers all write it
   let apLast = (chosenAirport(cfg, air) || {}).iata;
@@ -3435,7 +3810,7 @@ function wireEvent(cfg, art, seq, air, opts) {
   const oi = art.querySelector('#ep-origin');
   if (oi) {
     const list = oi.nextElementSibling;
-    const fold = () => { if (!art._tpEdit && art._tpLine) art._tpLine(true); }; // a first From folds into the trip line
+    const fold = () => { if (!art._tvEdit && art._tvLine) art._tvLine(true); }; // a first From folds into the trip line
     const pick = (a) => { LS.set('origin', a[0]); oi.value = `${a[2] || a[1]} (${a[0]})`; list.hidden = true; refreshTrip(); fold(); };
     oi.addEventListener('input', () => {
       const res = searchAirports(oi.value.replace(/\(.*\)/, ''));
@@ -3456,7 +3831,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       else if (LS.get('origin')) { LS.del('origin'); refreshTrip(); }
     });
   }
-  wireTripPlan(cfg, art, air);
+  wireTravel(cfg, art, air);
   refreshTrip(); applyModes();
 
   if (cfg.start && (slot('weather') || art._pack) && !tripRouteOn(cfg)) { // a trip's weather is every city's (wireTripRoute)
@@ -3503,7 +3878,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       if (!alive()) return; art._osm = d; art._useSrc(d.src === 'google' ? 'google' : 'osm');
       const at = art.querySelector('.ev-foot [data-slot="attrib"]'); if (at && d.snapshot && !art.querySelector('.ev-foot [data-slot="snap"]')) at.insertAdjacentHTML('beforebegin', `<p data-slot="snap">${esc(t('Nearby places as mapped on {d}', { d: /^\d{4}-\d{2}-\d{2}$/.test(d.snapshot) ? fmt(d.snapshot, { month: 'short', day: 'numeric', year: 'numeric' }) : d.snapshot }))}</p>`);
       if (slot('hotels')) slot('hotels').innerHTML = hotelsHTML(cfg, withArt(d, art));
-      art._tpPaint && art._tpPaint();
+      art._tvPaint && art._tvPaint();
       setPill(art, 'stay-pill', d.hotels && d.hotels.length ? `${ccSvg('hotels')}${esc(t('{n} hotels', { n: Math.min(30, d.hotels.length) }))}` : '');
       if (slot('sights')) { if (tripRouted(cfg) && art._tripSights) art._tripSights(); else slot('sights').innerHTML = sightsHTML(cfg, withArt(d, art)); }
       if (slot('transit')) slot('transit').innerHTML = transitHTML(cfg, d);
@@ -3518,7 +3893,7 @@ function wireEvent(cfg, art, seq, air, opts) {
       const msg = (what, q) => `<p class="muted">${t('Nearby places could not be loaded right now.')}</p>${ext(L.place(q, placeLabel(v)), t('Search on Google Maps'), 'btn')}`;
       if (slot('food')) slot('food').innerHTML = msg('restaurants', 'restaurants near ' + v.name);
       if (slot('hotels')) slot('hotels').innerHTML = msg('hotels', 'hotels near ' + v.name);
-      art._osmFail = true; art._tpPaint && art._tpPaint();
+      art._osmFail = true; art._tvPaint && art._tvPaint();
       if (slot('sights')) slot('sights').innerHTML = msg('sights', 'things to do near ' + v.name);
       if (slot('transit')) slot('transit').innerHTML = `<p class="muted">${t('Nearby stations could not be loaded right now.')}</p>${ext(L.dir(v, 'transit'), t('Transit directions'), 'btn')}`;
     });
@@ -3949,6 +4324,7 @@ function buildForm() {
     ${whenFieldsHTML(c, 'f')}
     ${venueFieldHTML(c)}
     ${flyIntoFieldHTML(c)}
+    ${dropoffFieldHTML(c)}
   </div></details>
   <details class="acc" data-acc="design" ${open.has('design') ? 'open' : ''}><summary><span class="st ok" aria-hidden="true" style="background:${esc(c.theme.accent)};border-color:${esc(c.theme.accent)}"></span><b>${t('Design')}</b><small>${esc([FONTS[c.theme.font]?.label, c.theme.mode === 'dark' ? 'Dark' : 'Light', c.cover ? 'Cover photo' : ''].filter(Boolean).map(x => t(x)).join(' · '))}</small></summary><div class="acc-b">
     ${designHTML(c)}
@@ -3977,6 +4353,11 @@ function flyIntoFieldHTML(c, p = 'f') {
   const pin = c.flyInto && !list.some(a => a.iata === c.flyInto) && airportByCode(c.flyInto) ? [apRow(airportByCode(c.flyInto), v.lat, v.lon)] : [];
   const lab = (a) => `${a.iata} · ${a.city || a.name} · ${fmtDist(a.d, v.cc)}`; const au = list.find(a => a.iata === auto);
   return fieldWrap('Fly into', `<select id="${p}-fly" data-f="flyInto"><option value="">${esc(au ? `${t('Automatic')} (${au.iata} · ${au.city || au.name})` : t('Automatic'))}</option><option value="none"${c.flyInto === 'none' ? ' selected' : ''}>${t('No airport (don\'t show flying info)')}</option>${list.concat(pin).map(a => `<option value="${esc(a.iata)}"${a.iata === c.flyInto ? ' selected' : ''}>${esc(lab(a))}</option>`).join('')}</select>${p === 'sh' ? '' : `<p class="hint">${t('The airport guests see on the ticket, flight searches and rental cars. Change it, or pick No airport if guests won’t fly.')}</p>`}`, p + '-fly');
+}
+// Getting a ride (Travel): the hosts' drop-off / pickup note, shown to guests getting a ride and put in the message they send their driver
+function dropoffFieldHTML(c, p = 'f') {
+  if (!c.venue || (c.tools && c.tools.travel === false)) return '';
+  return fieldWrap('Drop-off note for guests', `<input id="${p}-dropoff" data-f="dropoff" value="${esc(c.dropoff || '')}" maxlength="200" placeholder="${esc(t('Optional'))}">${p === 'sh' ? '' : `<p class="hint">${t('Shown to guests getting a ride, and in the message they send their driver.')}</p>`}`, p + '-dropoff');
 }
 function venueFieldHTML(c) {
   return c.venue ? `<div class="venue-sel"><div><b>${esc(c.venue.name)}</b><span>${esc(c.venue.address || '')}</span></div><button type="button" class="btn sm" data-b="clear-venue">${t('Change')}</button></div>
@@ -4217,9 +4598,9 @@ function onpSheet(c, id) {
       <p class="es-sub"><span>${esc(v.address || '')}</span>${v.address ? ' · ' : ''}<button type="button" class="es-chg" data-b="clear-venue">${t('Change')}</button></p>`
       : `<div class="es-line es-placeq search">${esIc('search')}<input id="vq-sh" placeholder="${t(isTrip(c) ? 'City or region' : 'Venue name or address')}" aria-label="${t(isTrip(c) ? 'Destination' : 'Venue')}" value="${esc(B.vq || '')}" enterkeyhint="search"><button type="button" class="es-find" data-b="search">${t('Search')}</button></div>
       <ul class="vres">${B.venueResults.map((r, i) => `<li><button type="button" data-pick="${i}"><b>${esc(r.name)}</b><span>${esc(r.display)}</span></button></li>`).join('')}</ul>${B.vmsg ? `<p class="hint">${esc(B.vmsg)}</p>` : ''}`;
-    return { title: isTrip(c) ? 'Dates and destination' : 'Date and place', body: `<div class="es-card es-when">${venue}${whenFieldsHTML(c, 'sh')}</div>${flyIntoFieldHTML(c, 'sh')}` };
+    return { title: isTrip(c) ? 'Dates and destination' : 'Date and place', body: `<div class="es-card es-when">${venue}${whenFieldsHTML(c, 'sh')}</div>${flyIntoFieldHTML(c, 'sh')}${dropoffFieldHTML(c, 'sh')}` };
   }
-  if (id === 'fly') return { title: 'Fly into', body: flyIntoFieldHTML(c, 'sh') || `<p class="hint">${t('Pick a venue first.')}</p>` };
+  if (id === 'fly') return { title: 'Fly into', body: (flyIntoFieldHTML(c, 'sh') + dropoffFieldHTML(c, 'sh')) || `<p class="hint">${t('Pick a venue first.')}</p>` };
   if (id === 'details') {
     const cs = (TYPE_CARDS[c.type] || []).filter(x => x[0] !== 'route' && x[0] !== 'companions').concat([COMMON_CARDS.find(x => x[0] === 'notes'), COMMON_CARDS.find(x => x[0] === 'bring')]);
     return { title: 'Need to know', body: `<div class="cards">${cs.map(x => cardBtn(c, x)).join('')}</div>` };
@@ -5987,7 +6368,7 @@ function placeCardHTML(cfg, p) {
   const addr = [p.street, p.city || v.city].filter(Boolean).join(', ');
   const dirURL = `https://www.google.com/maps/dir/?api=1&origin=${v.lat},${v.lon}&destination=${p.lat},${p.lon}&travelmode=walking`;
   return `<div class="pc"><button type="button" class="x" data-pc-close aria-label="${t('Close')}">×</button>
-    <p class="lbl">${esc([t(PLACE_ONE[p.cat] || p.kind || ''), cuisineList(p).map(cuisineLabel).join(', ')].filter(Boolean).join(' · '))}</p>
+    <p class="lbl">${esc([p.stayKind ? t(STAY_ONE[p.stayKind] || 'Hotel') : t(PLACE_ONE[p.cat] || p.kind || ''), cuisineList(p).map(cuisineLabel).join(', ')].filter(Boolean).join(' · '))}</p>
     <h2>${esc(p.name)}</h2>
     ${GKEY && p.cat !== 'pharmacy' && p.cat !== 'grocery' ? `<div class="pc-g" data-gslot>${p.g && p.g.rating ? `<p class="rt">${gRatingHTML(p.g)}</p>` : ''}</div>` : ''}
     <p class="pc-dist">${esc(t('{d} from the venue', { d: fmtDist(p.d, v.cc) }))} · ${walkTxt(p.d)}${placePrice(p) ? ' · ' + esc(placePrice(p)) : ''}</p>
@@ -5999,6 +6380,22 @@ function placeCardHTML(cfg, p) {
     <div class="btns sec-acts">${p.cat === 'hotel' ? (() => { const a = hotelBookAction(cfg, p); return ext(a.url, a.label, 'btn book'); })() : ''}${ext(dirURL, t('Directions'), 'btn')}${p.cat === 'restaurant' ? bookExt('restaurants', 'opentable', { name: p.name, venue: v, date: cfg.start.slice(0, 10), n: tr.guests || 2 }, t('Reserve') + ' · OpenTable', 'btn') : ''}${p.phone ? `<a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${t('Call')}</a>` : ''}${p.website ? ext(p.website, t('Website'), 'btn') : ''}</div>
     <button type="button" class="link" data-pc-map>${t('Show on map')}</button>
   </div>`;
+}
+// a place's sheet (Nearby lists, map pins, the stay search); onMap: what Show on map does (the Nearby map by default)
+function placeSheet(cfg, art, p, onMap) {
+  let d = $('#placedlg'); if (!d) { d = document.createElement('dialog'); d.id = 'placedlg'; d.className = 'sheet place-sheet'; document.body.appendChild(d); d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); }
+  d.setAttribute('style', themeStyle(cfg.theme)); d.classList.toggle('dark', cfg.theme.mode === 'dark'); d.setAttribute('lang', LANG);
+  d.innerHTML = placeCardHTML(cfg, p);
+  d.onclick = (e) => { if (hsClick(cfg, art, e)) return; if (planCardClick(cfg, art, d, e, osmPlanPlace(p))) return; if (e.target === d || e.target.closest('[data-pc-close]')) d.close(); if (e.target.closest('[data-pc-map]')) { d.close(); if (onMap) onMap(p); else if (art._focusPlace) art._focusPlace(p); } };
+  if (!d.open) d.showModal();
+  const gs = d.querySelector('[data-gslot]');
+  if (gs) gDetails(p).then(g => {
+    if (!g || !d.open || !d.contains(gs)) return;
+    gs.innerHTML = `${g.photo ? `<figure class="pc-photo"><img src="${esc(gPhotoURL(g.photo))}" alt="${esc(p.name)}" loading="lazy" onerror="this.closest('figure').remove()">${g.photoBy && g.photoBy.name ? `<figcaption>${esc(t('Photo: {n}', { n: g.photoBy.name }))}</figcaption>` : ''}</figure>` : ''}
+      ${g.rating ? `<p class="rt">${gRatingHTML(g)} <small class="muted">${t('on Google')}</small></p>` : ''}
+      ${!p.hours && g.hours.length ? `<div class="pc-hours"><b>${g.openNow === true ? `<span class="open">${t('Open now')}</span>` : g.openNow === false ? `<span class="closed">${t('Closed now')}</span>` : t('Hours')}</b><ul>${g.hours.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}`;
+    if (g.rating && !p.g) p.g = { gid: g.gid, rating: g.rating, count: g.count, price: g.price, url: g.url };
+  }).catch(() => {});
 }
 function wirePlaces(cfg, art, data, setMarkers, center) {
   const s = art.querySelector('[data-slot="food"]'); if (!s) return;
@@ -6017,22 +6414,7 @@ function wirePlaces(cfg, art, data, setMarkers, center) {
   const bar = art.querySelector('[data-slot="near-cc"]'); let box = bar && bar.querySelector('[data-ccb="near"]');
   if (bar && !box) { bar.insertAdjacentHTML('beforeend', ccShell('near', `<div class="gp-search ccb-q"><input type="search" data-pf-q placeholder="${esc(t('Search by name'))}" aria-label="${esc(t('Search by name'))}" autocomplete="off" enterkeyhint="search"></div>`)); box = bar.querySelector('[data-ccb="near"]'); }
   const render = () => { if (ac.signal.aborted) return; s.innerHTML = placesHTML(cfg, data, art); foodPill(art, filterPlaces(cfg, all, placeFilters(cfg, art)).length); if (box) placesBar(cfg, data, art, box); if (setMarkers) setMarkers(filterPlaces(cfg, all, placeFilters(cfg, art)).slice(0, 60)); gLoad(); };
-  art._openPlace = (key) => {
-    const p = byKey.get(key); if (!p) return;
-    let d = $('#placedlg'); if (!d) { d = document.createElement('dialog'); d.id = 'placedlg'; d.className = 'sheet place-sheet'; document.body.appendChild(d); d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); }
-    d.setAttribute('style', themeStyle(cfg.theme)); d.classList.toggle('dark', cfg.theme.mode === 'dark'); d.setAttribute('lang', LANG);
-    d.innerHTML = placeCardHTML(cfg, p);
-    d.onclick = (e) => { if (hsClick(cfg, art, e)) return; if (planCardClick(cfg, art, d, e, osmPlanPlace(p))) return; if (e.target === d || e.target.closest('[data-pc-close]')) d.close(); if (e.target.closest('[data-pc-map]')) { d.close(); art._focusPlace && art._focusPlace(p); } };
-    if (!d.open) d.showModal();
-    const gs = d.querySelector('[data-gslot]');
-    if (gs) gDetails(p).then(g => {
-      if (!g || !d.open || !d.contains(gs)) return;
-      gs.innerHTML = `${g.photo ? `<figure class="pc-photo"><img src="${esc(gPhotoURL(g.photo))}" alt="${esc(p.name)}" loading="lazy" onerror="this.closest('figure').remove()">${g.photoBy && g.photoBy.name ? `<figcaption>${esc(t('Photo: {n}', { n: g.photoBy.name }))}</figcaption>` : ''}</figure>` : ''}
-        ${g.rating ? `<p class="rt">${gRatingHTML(g)} <small class="muted">${t('on Google')}</small></p>` : ''}
-        ${!p.hours && g.hours.length ? `<div class="pc-hours"><b>${g.openNow === true ? `<span class="open">${t('Open now')}</span>` : g.openNow === false ? `<span class="closed">${t('Closed now')}</span>` : t('Hours')}</b><ul>${g.hours.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}`;
-      if (g.rating && !p.g) p.g = { gid: g.gid, rating: g.rating, count: g.count, price: g.price, url: g.url };
-    }).catch(() => {});
-  };
+  art._openPlace = (key) => { const p = byKey.get(key); if (p) placeSheet(cfg, art, p); };
   if (!art._placeClicks) { art._placeClicks = true; art.addEventListener('click', (e) => { const b = e.target.closest('[data-place]'); if (b && art._openPlace) art._openPlace(b.dataset.place); }); }
   const onClick = (e) => {
     const b = e.target.closest('button'); if (!b) return; const f = placeFilters(cfg, art); const d = b.dataset;
@@ -10059,7 +10441,7 @@ const hashStr = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((
 // every piece of organizer-written text, by path
 function textFields(cfg) {
   const out = {}; const put = (k, v) => { if (typeof v === 'string' && v.trim()) out[k] = v; };
-  ['title', 'tagline', 'description', 'bring'].forEach(k => put(k, cfg[k]));
+  ['title', 'tagline', 'description', 'bring', 'dropoff'].forEach(k => put(k, cfg[k]));
   (cfg.schedule || []).forEach((x, i) => { put(`schedule[${i}].title`, x.title); put(`schedule[${i}].note`, x.note); });
   (cfg.notes || []).forEach((x, i) => { put(`notes[${i}].label`, x.label); put(`notes[${i}].text`, x.text); });
   (cfg.custom || []).forEach((x, i) => { put(`custom[${i}].title`, x.title); put(`custom[${i}].sum`, x.sum); put(`custom[${i}].text`, x.text); put(`custom[${i}].label`, x.label); });

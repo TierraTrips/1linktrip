@@ -174,15 +174,13 @@ const guest = (page) => page.evaluate(() => ({
         aps: document.querySelectorAll('[data-ap-sel], .ap-pick, .ap-code, .ap-transfer, [data-slot="ap-mine"] select').length,
         kayakCars: document.querySelectorAll('a[href*="kayak.com/cars"]').length,
         nearAp: [...document.querySelectorAll('[data-slot="stay-links"] a')].some(a => /Hotels near/.test(a.textContent)),
-        rows: [...document.querySelectorAll('[data-tp-it]')].map(e => e.dataset.tpIt), // Travel's trip plan (12/26): no Flight row
-        modes: [...document.querySelectorAll('[data-tp-it="go"] [data-tp-pick]')].map(b => b.dataset.tpV),
-        order: [...document.querySelectorAll('#tp-m-go > [data-tp-part]')].map(e => e.dataset.tpPart),
+        tiles: [...document.querySelectorAll('[data-tv-mode]')].map(b => b.dataset.tvMode), // Travel v2 (12/26): the mode tiles, Fly last
         flights: [...document.querySelectorAll('[data-slot="flights"] a')].map(a => [a.textContent, decodeURIComponent(a.href)]),
         rental: [...document.querySelectorAll('[data-slot="rental"] a')].map(a => a.textContent),
       }));
       ok(!nf.side.length && !nf.fly, `@${w} No airport: no Fly into on the Event tab (no ticket side, no tile) ${JSON.stringify([nf.side, nf.fly])}`);
       ok(nf.aps === 0 && nf.kayakCars === 0 && !nf.nearAp, `@${w} No airport: no airport list, picker, transfer, airport rentals or Hotels near airport ${JSON.stringify(nf)}`);
-      ok(!nf.rows.includes('fly') && nf.order[0] === 'drive' && nf.order[nf.order.length - 1] === 'fly' && nf.modes.join() === 'drive,transit', `@${w} No airport: no Flight row; Getting there leads with Driving, flights last (rows ${nf.rows}, sections ${nf.order}, choices ${nf.modes})`);
+      ok(nf.tiles[0] === 'drive' && nf.tiles[nf.tiles.length - 1] === 'fly', `@${w} No airport: the ways of getting there lead with Drive, Fly last (${nf.tiles})`);
       ok(nf.flights.length === 1 && /Flights to Xpu Há/.test(nf.flights[0][0]) && /Flights to Xpu Há/.test(nf.flights[0][1]) && !/[?&](utm_|aff|ref=)/.test(nf.flights[0][1]) && !/\b(CUN|CZM|TQO)\b/.test(nf.flights[0][1]), `@${w} No airport: one plain flight search to the town ${JSON.stringify(nf.flights)}`);
       ok(nf.rental.some(t => /Rental desks near the venue/.test(t)), `@${w} No airport: rental desks near the venue stay ${JSON.stringify(nf.rental)}`);
       await page.click('[data-tab-go="mytrip"]'); await page.waitForTimeout(300);

@@ -1,7 +1,7 @@
 // Guest tabs stay tidy: a Travel part the guest already booked folds to one line ("✓ Flight · NH 105 · Apr 1",
 // "✓ Hotel · Park Hyatt Tokyo · Apr 1–4"), tap to open. ONE way to fold (Dylan's simplify review, item 4): tap the
 // section's title row — a single button with aria-expanded and one chevron; no second arrow, also for
-// the trip-plan rows on Travel (since 12/26, tests/travel-plan.js). Kept per guest per trip (localStorage; synced with My trip when
+// the legs on Travel (since 12/26, tests/travel-modes.js). Kept per guest per trip (localStorage; synced with My trip when
 // signed in); a section hidden with the old Hide button comes back folded. 40px tap targets; 390 + 320.
 // Since 11/25 (Dylan: "more hide buttons on the travel part") Travel's optional blocks have a separate Hide (.th-hide,
 // tests/travel-hide.js) — a different action from folding; it is not a second fold control.
@@ -37,26 +37,27 @@ const keyOf = (c) => Math.abs([...(c.title || '') + (c.start || '') + (c.venue ?
       { id: 'b1', kind: 'flight', name: 'ANA', flight: 'NH 105', start: '2027-04-01T10:30', end: '2027-04-02T14:00' },
       { id: 'b2', kind: 'hotel', name: 'Park Hyatt Tokyo', start: '2027-04-01T15:00', end: '2027-04-04T11:00', address: 'Shinjuku' }])); }, k);
     const packed = await page.evaluate((c) => window.__ep.packEvent(c), CFG);
-    await page.goto(BASE + '#e=' + packed + '&t=travel'); await page.waitForSelector('[data-panel="travel"] [data-tp]'); await page.waitForTimeout(400);
-    // Travel is a trip-plan checklist since 12/26 (tests/travel-plan.js): a booked part is a row reading Booked with its one line
-    const part = (k) => page.evaluate((k) => { const el = document.querySelector(`[data-tp-it="${k}"]`); return { open: el.classList.contains('open'), vis: el.querySelector('.tp-b').checkVisibility(), sum: el.querySelector('[data-tp-sum]').textContent, st: el.querySelector('[data-tp-st]').textContent }; }, k);
+    await page.evaluate((k) => localStorage.setItem('ep:tv2:' + k, JSON.stringify({ modes: ['fly', 'drive'], stay: 'yes' })), k); // Travel v2 (12/26): Fly → Drive, staying
+    await page.goto(BASE + '#e=' + packed + '&t=travel'); await page.waitForSelector('[data-panel="travel"] [data-tv-leg]'); await page.waitForTimeout(400);
+    // Travel v2 since 12/26 (tests/travel-modes.js): each way of travelling is a leg; a booked leg folds to one Booked line
+    const part = (k) => page.evaluate((k) => { const el = document.querySelector(`[data-tv-leg="${k}"]`); return { open: el.classList.contains('open'), vis: el.querySelector('.tv-lb').checkVisibility(), sum: el.querySelector('.tv-lt > span').textContent, st: el.querySelector('.tv-st').textContent }; }, k);
     const fly = await part('fly');
     ok(!fly.open && !fly.vis && fly.st === '✓ Booked' && fly.sum === 'NH 105 · Apr 1', `@${w} booked flight is one Booked line: ${JSON.stringify(fly)}`);
-    const car = await part('go'); ok(car.open && car.vis && car.st === 'To do', `@${w} the first part not booked (getting there) starts open`);
-    const stay = await part('stay');
-    ok(!stay.open && stay.st === '✓ Booked' && stay.sum === 'Park Hyatt Tokyo · Apr 1–4', `@${w} booked hotel is one Booked line: ${JSON.stringify(stay)}`);
+    const car = await part('drive'); ok(car.open && car.vis && car.st === 'To do', `@${w} the first leg not booked (Drive) starts open`);
+    const stay = await page.evaluate(() => ({ st: document.querySelector('[data-tv-staysec] .tv-st').textContent, line: document.querySelector('[data-tv-staysec] .tv-booked').textContent }));
+    ok(stay.st === '✓ Booked' && /Park Hyatt Tokyo · Apr 1–4/.test(stay.line), `@${w} booked hotel reads Booked with its one line: ${JSON.stringify(stay)}`);
     // one control per header: the title row button, no Hide, no second arrow
-    const ctl = await page.evaluate(() => [...document.querySelectorAll('.ev-sec[data-sec], [data-tp-it]')].filter(x => x.checkVisibility()).map(x => {
+    const ctl = await page.evaluate(() => [...document.querySelectorAll('.ev-sec[data-sec], [data-tv-leg].tv-leg')].filter(x => x.checkVisibility()).map(x => {
       const btns = [...x.querySelectorAll(':scope > .sec-h button:not(.th-hide), :scope > button')];
-      return { id: x.dataset.sec || x.dataset.tpIt, n: btns.length, exp: btns.map(b => b.getAttribute('aria-expanded')).join(), chev: x.querySelectorAll(':scope > .sec-h .cx-chev, :scope > button .cx-chev, :scope > button .tp-chv').length };
+      return { id: x.dataset.sec || x.dataset.tvLeg, n: btns.length, exp: btns.map(b => b.getAttribute('aria-expanded')).join(), chev: x.querySelectorAll(':scope > .sec-h .cx-chev, :scope > button .cx-chev, :scope > button .tv-chv').length };
     }));
-    ok(ctl.length >= 3 && ctl.every(c => c.n === 1 && /^(true|false)$/.test(c.exp) && c.chev === 1), `@${w} each section / part header = one button with aria-expanded and one chevron ${JSON.stringify(ctl)}`);
+    ok(ctl.length >= 2 && ctl.every(c => c.n === 1 && /^(true|false)$/.test(c.exp) && c.chev === 1), `@${w} each section / leg header = one button with aria-expanded and one chevron ${JSON.stringify(ctl)}`);
     ok(!(await page.$('.cx-hide, [data-cx-hide], .cx-hidden')) && !(await page.$$eval('.ev button', bs => bs.some(b => b.checkVisibility() && !b.matches('.th-hide') && /^(Hide|Ocultar)$/.test(b.textContent.trim())))), `@${w} no fold-style Hide buttons (Travel's .th-hide is its own action)`);
-    const sizes = await page.$$eval('[data-panel="travel"] [data-tp-tog]', bs => bs.map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    const sizes = await page.$$eval('[data-panel="travel"] [data-tv-tog]', bs => bs.map(b => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
     ok(sizes.length && sizes.every(x => x >= 40), `@${w} 40px tap targets (${Math.min(...sizes)})`);
     if (SHOTS) await page.locator('[data-panel="travel"]').screenshot({ path: `${SHOTS}/collapse-travel-${w}.png` });
-    // open the booked flight row
-    await page.click('[data-tp-tog="fly"]'); ok((await part('fly')).vis && !(await part('go')).vis, `@${w} tapping Flight opens it (and folds the open row)`);
+    // open the booked flight leg
+    await page.click('[data-tv-tog="fly"]'); ok((await part('fly')).vis, `@${w} tapping Flight opens it`);
     // a section on the Event tab: tap the title to fold, again to open; keyboard works the same
     await page.click('[data-tab-go="event"]'); await page.waitForSelector('#sec-schedule [data-cx-tog]');
     await page.click('#sec-schedule .sec-h');

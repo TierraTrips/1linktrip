@@ -47,16 +47,21 @@ const fails = []; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m
   await page.goto(BASE + '?demo=wedding#t=travel'); await page.waitForSelector('[data-slot="rental"] a'); await page.waitForTimeout(800);
   const kayak = () => page.$$eval('[data-slot="rental"] a[href*="kayak.com/cars"]', as => as.map(a => a.href.match(/cars\/(\w+)\//)[1]));
   const state = () => page.evaluate(() => ({ chip: [...document.querySelectorAll('[data-slot="flights"] .airports li.on .ap-code')].map(b => b.textContent) /* chosen airport (picked = folded to it + Change) */, sel: [...document.querySelectorAll('[data-ap-sel]')].map(s => s.value),
-    stub: (document.querySelector('.stub-side .code') || {}).textContent, near: [...document.querySelectorAll('[data-slot="stay-links"] a')].some(a => /Hotels near/.test(a.textContent)),
+    stub: (document.querySelector('.stub-side .code') || {}).textContent,
     transfer: (document.querySelector('.ap-transfer a') || {}).href || '' }));
-  let k = await kayak(); let s = await state();
+  // "Hotels near <a far airport>" sits at the end of the stay search since Travel v2 (12/26): Fly, then Yes to a place to stay, then Browse
+  const nearLink = async () => { if (!(await page.$('[data-tv-leg]'))) { await page.click('[data-tv-mode="fly"]'); await page.click('[data-tv-done]'); }
+    if (!(await page.$('[data-ss-open]'))) await page.click('[data-tv-stay="yes"]');
+    await page.click('[data-ss-open]'); await page.waitForSelector('dialog[data-ss][open] .ss-out');
+    const r = await page.$$eval('dialog[data-ss] .ss-out a', as => as.some(a => /Hotels near/.test(a.textContent))); await page.click('dialog[data-ss] [data-ss-close]'); return r; };
+  let k = await kayak(); let s = await state(); s.near = await nearLink();
   ok(k.length === 1 && k[0] === 'TQO', `rental shows one Kayak link, for TQO (${k})`);
   ok(s.chip.join() === 'TQO' && s.sel.every(x => x === 'TQO'), `TQO chosen in flights + rental picker (${JSON.stringify(s)})`);
   ok(!s.near, 'no "Hotels near" link for a 24 km airport');
   if (SHOTS) { await page.locator('[data-slot="flights"]').screenshot({ path: `${SHOTS}/flights-default.png` }); await page.locator('[data-slot="rental"]').screenshot({ path: `${SHOTS}/rental-default.png` }); }
 
   await page.click('[data-ap="CUN"]'); await page.waitForTimeout(300);
-  k = await kayak(); s = await state();
+  k = await kayak(); s = await state(); s.near = await nearLink();
   ok(k.length === 1 && k[0] === 'CUN', `after tapping CUN: Kayak link is CUN (${k})`);
   ok(s.chip.join() === 'CUN' && s.sel.every(x => x === 'CUN') && !s.stub, `CUN synced to flights and rental picker; no airport on the Event tab's ticket (Dylan 12/26) (${JSON.stringify(s)})`);
   ok(s.near, '"Hotels near" Cancún link shown (110 km)');

@@ -33,7 +33,11 @@ const WED = (x, more = {}) => ({ v: 2, type: 'Wedding', title: 'Maya & Leo — T
   };
   const ev = (page, sel) => page.$(`.ev-panel[data-panel="event"] ${sel}`);
   const evText = (page) => page.textContent('.ev-panel[data-panel="event"] #sec-details').catch(() => '');
-  const travel = async (page) => { await page.click('[data-tab-go="travel"]'); await page.waitForSelector('.ev-panel[data-panel="travel"]:not([hidden])'); return page.textContent('.ev-panel[data-panel="travel"]'); };
+  // Travel v2 (12/26): the room block is in step 2 (Need a place to stay? → Yes), after the guest says how they are coming
+  const travel = async (page) => { await page.click('[data-tab-go="travel"]'); await page.waitForSelector('.ev-panel[data-panel="travel"]:not([hidden])');
+    if (await page.$('[data-tv-mode="ride"]')) { await page.click('[data-tv-mode="ride"]'); await page.click('[data-tv-done]'); }
+    if (await page.$('[data-tv-stay="yes"]')) await page.click('[data-tv-stay="yes"]');
+    return page.textContent('.ev-panel[data-panel="travel"]'); };
   try {
     for (const w of [390, 320]) {
       const { ctx, page } = await mk(w);
@@ -50,7 +54,7 @@ const WED = (x, more = {}) => ({ v: 2, type: 'Wedding', title: 'Maya & Leo — T
       ok(await overflow(page) === 0, `@${w} no overflow (Event)`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/roomblock-know-${w}.png`, fullPage: true });
       let tt = await travel(page);
-      ok(!!(await page.$('.ev-panel[data-panel="travel"] [data-tp-it="stay"] .tp-c[data-tp-v="block"]')) && /MAYALEO27/.test(tt) && /Book by Jan 15/.test(tt), `@${w} Travel → Place to stay still has the room block (first choice, terms under its button)`);
+      ok(!!(await page.$('.ev-panel[data-panel="travel"] [data-tv-staysec] .tv-block')) && /MAYALEO27/.test(tt) && /Book by Jan 15/.test(tt), `@${w} Travel → Where are you staying still has the room block (its card, with the terms)`);
       ok(await overflow(page) === 0, `@${w} no overflow (Travel)`);
       // ---- 2. book-by date passed: said plainly on both tabs ----
       await open(page, WED({ ...BLOCK, blockBy: '2025-01-15' }));

@@ -3,7 +3,7 @@
 //  - Flights: once an airport is settled (the guest's pick, a booked flight's arrival, or the organizer's Fly into) the
 //    list folds to that one airport + one Change; Change brings the others back, a pick folds again.
 //  - (Travel modes and Where to stay's Hide went with the trip-plan checklist, 12/26.)
-//  - Hide on Airlines, Hotels near the venue, Rental counters; one "Show hidden (N)" restores them.
+//  - Hide on Airlines and Rental counters; one "Show hidden (N)" restores them. (Hotels near the venue became the stay search, 12/26.)
 // Also Between stops (Dylan: "it just opens up Google Maps between hotels"): each leg runs from the hotel at the stop
 // being left to the hotel at the next stop — the guest's own hotel (the organizer's check-in is a suggestion); no hotel → the stop.
 //
@@ -85,17 +85,17 @@ const shown = (page) => page.evaluate(() => { const v = (s) => { const e = docum
     {
       const { ctx, page } = await setup(browser, { ...CFG, type: 'Party', stops: [] }); // a Trip with a route lists hotels per city, never "near the venue" (12/26): an event page here
       ok(!(await page.$('.mode-bar')), 'no travel-mode chips on the trip plan');
-      let s = await shown(page); ok(s.airlines && s.hotels && !s.show, `everything shown, no Show hidden ${JSON.stringify(s)}`);
+      let s = await shown(page); ok(s.airlines && !s.show, `everything shown, no Show hidden ${JSON.stringify(s)}`);
       const hides = await page.$$eval('[data-panel="travel"] [data-th-hide]', bs => bs.filter(b => b.checkVisibility()).map(b => b.dataset.thHide));
-      ok(['airlines', 'hotels'].every(x => hides.includes(x)), `Hide on Airlines, Hotels near the venue (${hides})`);
-      await page.click('.airline-pick [data-th-hide]'); await page.click('.th-hotels [data-th-hide]');
-      s = await shown(page); ok(!s.airlines && !s.hotels && s.show === 'Show hidden (2)', `two hidden ${JSON.stringify(s)}`);
+      ok(hides.includes('airlines'), `Hide on Airlines (${hides})`); // the Hotels near the venue list became the stay search (Travel v2, 12/26)
+      await page.click('.airline-pick [data-th-hide]');
+      s = await shown(page); ok(!s.airlines && s.show === 'Show hidden (1)', `one hidden ${JSON.stringify(s)}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/travel-hide-hidden.png`, fullPage: true });
       const of = await overflow(page); ok(!of.length, `@390 no overflow ${of.join(' ')}`);
       await open(page); s = await shown(page);
-      ok(!s.airlines && !s.hotels && s.show === 'Show hidden (2)', `reload: still hidden ${JSON.stringify(s)}`);
+      ok(!s.airlines && s.show === 'Show hidden (1)', `reload: still hidden ${JSON.stringify(s)}`);
       await page.click('[data-th-show]'); s = await shown(page);
-      ok(s.airlines && s.hotels && !s.show, `Show hidden restores all ${JSON.stringify(s)}`);
+      ok(s.airlines && !s.show, `Show hidden restores all ${JSON.stringify(s)}`);
       const ev = await page.evaluate(() => Object.keys(localStorage).filter(k => /thide:/.test(k)));
       ok(!ev.length, `cleared from this device after Show hidden (${ev})`);
       ok(!page._err.length, `no page errors ${page._err.join(' | ')}`);
