@@ -853,7 +853,7 @@ const TYPE_FIELDS = {
     ['checkin', 'Check-in and wristband pickup', 'text', 'Where'], ['checkinWhen', 'Check-in time', 'datetime'],
     ['bagdrop', 'Bag drop', 'text', 'Where, what to leave'], ['spectators', 'Spectator info', 'text', 'Tickets, where to watch'],
     ['results', 'Live results', 'url', 'https://…'], ['parking', 'Parking', 'text']] },
-  'Sporting event': { name: 'Game day', fields: [
+  'Sporting event': { name: 'Sports', fields: [
     ['seating', 'Seating chart', 'url', 'https://…'], ['teams', 'Teams', 'links'],
     ['tailgate', 'Tailgating', 'text'], ['parking', 'Parking', 'text'], ['bags', 'Bag policy', 'text', 'Clear bags only']] },
   Conference: { name: 'Attending', fields: [
@@ -2153,9 +2153,9 @@ TYPE_ICONS.Music = TYPE_ICONS.Concert; // the Concert / Festival tile
 // an internal type, or a group of them: Concert / Festival (Music) is Concert for one day and Festival for several, by
 // the dates; Race / Fitness is Race (Hyrox inside it); Celebration is Party (Birthday, Bachelor/ette party, Reunion by
 // the title). Every internal type stays (existing pages, demos, the editor's Event type list, the AI import).
-const SETUP_TYPES = [['Wedding', 'Wedding', 'RSVP, room block, dress code', '#0B7A75'], ['Trip', 'Trip', 'Day by day, stays, packing', '#1E7FA8'],
+const SETUP_TYPES = [['Wedding', 'Wedding', 'RSVP, room block, dress code', '#0B7A75'], ['Trip', 'Trip / Vacation', 'Day by day, stays, packing', '#1E7FA8'],
   ['Race', 'Race / Fitness', 'Start, finish, packet pickup', '#2E7D32'], ['Conference', 'Conference', 'Badges, agenda, speakers', LAGOON],
-  ['Music', 'Concert / Festival', 'Set times, stages, multi-day', '#FF6B35'], ['Sporting event', 'Game day', 'Seats, tailgating, parking', '#C2185B'],
+  ['Music', 'Concert / Festival', 'Set times, stages, multi-day', '#FF6B35'], ['Sporting event', 'Sports', 'Seats, tailgating, parking', '#C2185B'],
   ['Performance', 'Theater / Show', 'Recital, show, call time', '#6D28D9'], ['Party', 'Celebration', 'Birthday, bachelor/ette, reunion', '#B8860B'],
   ['Other', 'Something else', 'Retreat, meetup, anything', '#1F2937']];
 const PICK_GROUP = { Music: ['Concert', 'Festival'], Race: ['Race', 'Hyrox'], Party: ['Party', 'Birthday', 'Bachelor party', 'Bachelorette party', 'Reunion'] };

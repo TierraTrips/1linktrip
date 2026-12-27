@@ -189,3 +189,12 @@ window.EP_I18N = {"es":{"Apartments":"Apartamentos","Homes":"Casas","None nearby
   add('it', {"Add a file": "Aggiungi un file", "Paste a link or add a file": "Incolla un link o aggiungi un file", "A website link, or add a PDF or photo": "Un link a un sito, o aggiungi un PDF o una foto", "Paste a website link, or add a PDF or photo.": "Incolla il link di un sito, o aggiungi un PDF o una foto.", "Your document": "Il tuo documento", "Use a PDF or a photo.": "Usa un PDF o una foto.", "your document": "il tuo documento", "Using {n}’s colors and logo": "Con i colori e il logo di {n}", "Using {n}’s colors": "Con i colori di {n}", "Turn off for the standard 1LinkTrip colors.": "Disattiva per i colori standard di 1LinkTrip.", "Turn off": "Disattiva", "Dismiss": "Chiudi", "Back to the standard colors.": "Tornato ai colori standard."});
   add('ja', {"Add a file": "ファイルを追加", "Paste a link or add a file": "リンクを貼り付けるかファイルを追加", "A website link, or add a PDF or photo": "ウェブサイトのリンク、またはPDFや写真を追加", "Paste a website link, or add a PDF or photo.": "ウェブサイトのリンクを貼り付けるか、PDFや写真を追加してください。", "Your document": "あなたのドキュメント", "Use a PDF or a photo.": "PDFか写真を使ってください。", "your document": "ドキュメント", "Using {n}’s colors and logo": "{n}の色とロゴを使用中", "Using {n}’s colors": "{n}の色を使用中", "Turn off for the standard 1LinkTrip colors.": "オフにすると1LinkTripの標準の色になります。", "Turn off": "オフにする", "Dismiss": "閉じる", "Back to the standard colors.": "標準の色に戻しました。"});
 })(window.EP_I18N);
+// home type tiles renamed (Dylan 12/26)
+(function (I) { const add = (l, o) => { I[l] = Object.assign(I[l] || {}, o); };
+  add('es', { 'Trip / Vacation': 'Viaje / Vacaciones', 'Sports': 'Deportes' });
+  add('fr', { 'Trip / Vacation': 'Voyage / Vacances', 'Sports': 'Sport' });
+  add('pt', { 'Trip / Vacation': 'Viagem / Férias', 'Sports': 'Esportes' });
+  add('de', { 'Trip / Vacation': 'Reise / Urlaub', 'Sports': 'Sport' });
+  add('it', { 'Trip / Vacation': 'Viaggio / Vacanza', 'Sports': 'Sport' });
+  add('ja', { 'Trip / Vacation': '旅行・休暇', 'Sports': 'スポーツ' });
+})(window.EP_I18N);
