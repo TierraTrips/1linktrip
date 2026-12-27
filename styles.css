@@ -442,6 +442,9 @@ details.menu > summary::-webkit-details-marker { display: none; }
 /* travel tab */
 .trip-sec { padding: 16px; }
 .tripbar { display: grid; grid-template-columns: 1fr 1fr 5.5em; gap: 10px; }
+/* phone: the dates must fit whole ("03/12/2027", "Mar 12, 2027"); 16px on touch so iOS doesn't zoom on focus */
+@container (max-width: 599px) { .tripbar { grid-template-columns: 1fr 1fr 3.8em; gap: 8px; } .tripbar input[type=date] { padding-left: 10px; padding-right: 8px; font-size: 15px; min-width: 0; } .tripbar .narrow input { padding-left: 10px; padding-right: 4px; } }
+@media (pointer: coarse) { @container (max-width: 599px) { .tripbar input[type=date] { font-size: 16px; } } }
 .tripbar .origin { grid-column: 1 / -1; }
 .tripbar + .mode-bar { margin: 14px 0 0; }
 @container (min-width: 600px) { .tripbar { grid-template-columns: 1.4fr 1fr 1fr 5.5em; } .tripbar .origin { grid-column: auto; } }
