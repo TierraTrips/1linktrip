@@ -4966,7 +4966,7 @@ let SU = null;
 const SU_PHOTO = { Wedding: 'wedding', Race: 'race', Conference: 'conference', Music: 'music', Concert: 'music', Festival: 'music', 'Sporting event': 'gameday', Performance: 'performance', Hyrox: 'hyrox', Party: 'celebration', Other: 'party', Trip: 'trip' };
 const suPhoto = (type, thumb) => `img/types/${SU_PHOTO[type] || 'party'}${thumb ? '-t' : ''}.webp`;
 // phones (up to 720px wide) get <type>-p.webp, about 2x the width the photo shows at there; wider screens the full file (speed, Dylan 12/29)
-const PH_MQ = '(max-width: 720px)'; const phSrc = (src) => src.replace(/\.webp$/, '-p.webp');
+const PH_MQ = '(max-width: 720px)'; const phSrc = (src) => src; // Dylan 12/30: the smaller phone copies looked worse on iPhone, so phones get the full photo again
 // what the type adds to the page: Travel, then its own cards (types without cards: the usual sections)
 function suKit(type) {
   const own = (TYPE_CARDS[pickType(type)] || []).map(x => x[1]);

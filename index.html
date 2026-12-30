@@ -18,9 +18,9 @@
 <link rel="alternate icon" href="icon-192.png" type="image/png">
 <script>
 // The home's header photo (the LCP) is only in the page once app.js has run: on the home address, start it now, ahead of the stylesheets (speed, Dylan 12/29).
-// Same files and media as the <picture> in app.js renderLanding: phones the -p copy, wider screens the full photo.
+// The full photo on every screen (Dylan 12/30: the smaller phone copies looked worse on iPhone).
 if (!location.hash.slice(1) && !/[?&](e|demo)=/.test(location.search) && /\/(index\.html)?$/.test(location.pathname))
-  [['img/types/trip-p.webp', '(max-width: 720px)'], ['img/types/trip.webp', '(min-width: 721px)']].forEach(([h, m]) => {
+  [['img/types/trip.webp', 'all']].forEach(([h, m]) => {
     const l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = h; l.media = m; l.fetchPriority = 'high'; document.head.appendChild(l); });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
