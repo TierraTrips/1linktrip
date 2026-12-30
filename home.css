@@ -196,6 +196,7 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-hero + .hm-main .hm-start { margin-top: -100px; } /* the photo runs down behind the paste box to just above 'or pick a type' (Dylan 12/29) */
 @media (max-width: 720px) {
   .hm-hero { height: calc(334px + env(safe-area-inset-top)); }
+  .hm-ph { top: calc(var(--lift, 0%) * -1); height: calc(100% + var(--lift, 0%)); bottom: auto; }
   .hm-hero .hm-nav > .brand { padding: 8px 12px 8px 9px; border-radius: 12px; }
   .hm-hero h1 { font-size: 32px; bottom: 112px; }
   .hm-hero + .hm-main .hm-start { margin-top: -94px; }
