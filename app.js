@@ -8891,9 +8891,64 @@ function aiPickType(pick, d) {
   if (PICK_GROUP.Music.includes(d.type) && isoDay(d.start_date)) d.type = musicType(isoDay(d.start_date), isoDay(d.end_date));
   return PICK_GROUP.Music.includes(d.type) ? 'music' : pick === 'Party' && PICK_GROUP.Party.includes(d.type) ? 'party' : '';
 }
+// The import progress sheet (Dylan 12/29: "some kind of load bar … when it's building out the website from a link. The
+// words underneath are easy to miss"): a calm card over the dimmed page from Fill in until the builder opens or it fails.
+// The bar is driven by the real steps (reading ≈60%, venue / places ≈75%, map / page ≈90%, done 100%) and creeps eased
+// between them, never reaching the next one and never going back, so the long AI read never looks frozen. Reduced motion:
+// no creep, the bar just moves with the steps. Mounted on <body>, so it outlives renderBuilder's #app swap.
+const importProgress = (() => {
+  const M = [0, 60, 75, 90, 100]; const TAU = [9000, 2500, 2500]; const STEPS = {
+    site: ['Reading the site', 'Finding the venue', 'Placing it on the map'],
+    doc: ['Reading your document', 'Finding the places', 'Building your page'] };
+  const ICON = { site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    doc: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>' };
+  let cur = null;
+  function open({ kind = 'site', src = '' } = {}) {
+    if (cur) cur.close(true);
+    const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const names = STEPS[kind] || STEPS.site; const el = document.createElement('div');
+    el.className = 'ip'; el.setAttribute('data-import-progress', kind);
+    el.innerHTML = `<div class="ip-card" role="group" aria-labelledby="ip-h"><div class="ip-ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[kind] || ICON.site}</svg></div>
+      <h2 class="ip-h" id="ip-h">${esc(t('Creating your page'))}</h2>${src ? `<p class="ip-src" dir="auto">${esc(src)}</p>` : ''}
+      <div class="ip-bar" role="progressbar" aria-labelledby="ip-h" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <ol class="ip-steps">${names.map((n, i) => `<li data-ip-step="${i}"><span class="ip-dot" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.2 8.4l2.4 2.4 5.2-5.4"/></svg></span><span class="ip-t">${esc(t(n))}</span></li>`).join('')}</ol>
+      <p class="ip-note">${esc(t('This usually takes under a minute.'))}</p><p class="sr" role="status" aria-live="polite" data-ip-live></p></div>`;
+    document.body.appendChild(el);
+    const bar = el.querySelector('.ip-bar'), fill = bar.firstElementChild, live = el.querySelector('[data-ip-live]');
+    let p = 0, base = 0, at = 0, idx = -1, t0 = 0, tm = 0, gone = false;
+    const paint = () => { fill.style.transform = `scaleX(${(p / 100).toFixed(4)})`; bar.setAttribute('aria-valuenow', Math.round(p)); };
+    const tick = () => { // eased creep toward 2 points short of the next milestone; never backwards
+      if (gone || idx < 0 || idx >= names.length) return;
+      const cap = M[idx + 1] - 2; const v = base + (cap - base) * (1 - Math.exp(-(Date.now() - t0) / TAU[idx]));
+      if (v > p) { p = v; paint(); }
+    };
+    const step = (n) => {
+      if (gone || n <= idx) return; idx = Math.min(n, names.length);
+      el.querySelectorAll('[data-ip-step]').forEach((li, i) => { li.classList.toggle('done', i < idx); li.classList.toggle('on', i === idx); if (i === idx) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+      p = Math.max(p, idx >= names.length ? 100 : still ? Math.max(M[idx], 6) : Math.max(M[idx], 4)); base = p; t0 = Date.now(); paint();
+      live.textContent = idx < names.length ? t(names[idx]) + '…' : t('Done');
+    };
+    const close = (now) => {
+      if (gone) return; gone = true; clearInterval(tm); if (cur === api) cur = null;
+      if (now || still) { el.remove(); return; }
+      el.classList.add('out'); setTimeout(() => el.remove(), 260);
+    };
+    const api = { step, done: () => step(names.length), close, el };
+    cur = api; requestAnimationFrame(() => el.classList.add('in'));
+    step(0); if (!still) tm = setInterval(tick, 200);
+    return api;
+  }
+  return { open };
+})();
+// opened only once there is a session (signed out, the import asks to sign in at once: no sheet flashing past)
+const importProgressFor = async (kind, src) => { try { if (!(await sbUser())) return null; } catch { return null; } return importProgress.open({ kind, src }); };
 async function startFromWebsite(url, msgEl, type, opts = {}) {
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
+  const prog = await importProgressFor('site', hostOf(url));
+  try { await siteImport(url, say, type, opts, prog); } catch (e) { if (prog) prog.close(); throw e; }
+}
+async function siteImport(url, say, type, opts, prog) {
   // the site's own colors, font and logo (ai-import "brand"), read alongside when the box is ticked and the function supports it
   const brandP = !opts.brand && LS.get('aiBrand') === false ? Promise.resolve(null) : aiModes().then(m => m.includes('brand') ? aiImport({ mode: 'brand', url }) : null).catch(() => null);
   const j = await aiImport(type && !PICK_GROUP[type] ? { url, type } : { url });
@@ -8902,17 +8957,19 @@ async function startFromWebsite(url, msgEl, type, opts = {}) {
   const cfg = aiEventToCfg(j.data, url); if (auto) cfg.autoType = auto;
   if (!cfg.title) cfg.title = hostOf(url);
   cfg.site = url; if (document.querySelector('[data-su-tonly]:checked')) cfg.travelOnly = true; // the event's own site: linked from the page (travel-only pages lead with it)
-  say('Finding the venue…');
+  say('Finding the venue…'); if (prog) prog.step(1);
   const v = await aiResolveVenue(j.data.venue_name, j.data.venue_address);
   if (v) { cfg.venue = { name: v.name, address: v.address, lat: v.lat, lon: v.lon, city: v.city, region: v.region, country: v.country, cc: v.cc }; try { cfg.tz = await lookupTZ(v.lat, v.lon); } catch { /* floating */ } }
-  say('Pinning the start, finish and other places…'); await aiPinPlaces(cfg).catch(() => {});
+  say('Pinning the start, finish and other places…'); if (prog) prog.step(2); await aiPinPlaces(cfg).catch(() => {});
   const bj = await brandP; const bp = bj && brandFromSite(bj.data, cfg.theme);
   const prev = { theme: { ...cfg.theme }, logo: cfg.logo || '' };
   if (bp) { cfg.theme = { ...cfg.theme, accent: bp.accent, mode: bp.mode, font: bp.font }; if (bp.logo) cfg.logo = bp.logo; }
   const pid = newPid(); LS.set('draft', cfg); LS.set('draftHosted', null); LS.set('draftId', pid); pageSave(pid, { cfg });
   if (bp) abSet(pid, { src: hostOf(url).replace(/^www\./, ''), on: true, theme: { accent: bp.accent, mode: bp.mode, font: bp.font }, logo: bp.logo || '', prev });
   SU = null; history.replaceState(null, '', siteBase() + '#page=' + pid);
+  if (prog) prog.done();
   renderBuilder(cfg, `Filled in from ${hostOf(url)}${bp ? ', in its colors' : ''}. Check every detail before you publish.`, null, pid);
+  if (prog) setTimeout(() => prog.close(), 450); // a beat at 100% with every step ticked, over the opened builder
 }
 function suAIHTML() {
   return `<div class="su-ai" data-su-ai hidden><div class="su-ai-starts"><button type="button" class="link strong" data-su="ai-open"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>${esc(t('✦ Start from a website').replace(/^✦\s*/, ''))}</button><button type="button" class="link strong" data-su="doc-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>${esc(t('✦ Start from a document').replace(/^✦\s*/, ''))}</button></div>
@@ -8932,6 +8989,10 @@ async function startFromDocument(file, msgEl, type, opts = {}) {
   if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error(t('Use a PDF or a photo.'));
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
   say('Reading your document and filling in your page…');
+  const prog = await importProgressFor('doc', cleanText(file.name || '', 80));
+  try { await docImport(file, say, type, opts, prog); } catch (e) { if (prog) prog.close(); throw e; }
+}
+async function docImport(file, say, type, opts, prog) {
   // the document's own colors (its first page / the photo, read on the phone), alongside the import; the page opens in them
   const brandP = opts.brand || LS.get('aiBrand') !== false ? docBrand(file) : Promise.resolve(null);
   const part = await bookingFile(file);
@@ -8939,11 +9000,12 @@ async function startFromDocument(file, msgEl, type, opts = {}) {
   const d = j.data || {}; const auto = aiPickType(type, d); const typ = TYPES.includes(d.type) ? d.type : 'Party';
   const base = freshEvent(typ); if (auto) base.autoType = auto; const items = docItems(base, { ...d, type: typ }, 'auto');
   if (!items.length && !cleanText(d.title, 80)) throw new Error('Nothing found to fill in. Try another file, or pick a category below.');
-  say('Finding the places…');
+  say('Finding the places…'); if (prog) prog.step(1);
   const cfg = await docApply(base, items);
   if (!isTrip(cfg) && cfg.start === isoDay(d.start_date) && isoTime(d.start_time)) { // an event keeps its start time (trips run by the day)
     cfg.start += 'T' + d.start_time; if (cfg.end && cfg.end === isoDay(d.end_date) && isoTime(d.end_time)) cfg.end += 'T' + d.end_time; else if (cfg.end && cfg.end.length === 10) cfg.end = cfg.end > cfg.start.slice(0, 10) ? cfg.end : ''; }
   if (!cfg.title.trim()) cfg.title = cleanText(d.title, 80) || cleanText((file.name || '').replace(/\.\w+$/, '').replace(/[_-]+/g, ' '), 80) || 'My trip';
+  if (prog) prog.step(2);
   if (cfg.venue && !cfg.tz) { try { cfg.tz = await lookupTZ(cfg.venue.lat, cfg.venue.lon); } catch { /* floating */ } }
   await aiPinPlaces(cfg).catch(() => {});
   const prev = { theme: { ...cfg.theme }, logo: cfg.logo || '' }; const bp = await brandP;
@@ -8951,7 +9013,9 @@ async function startFromDocument(file, msgEl, type, opts = {}) {
   const pid = newPid(); LS.set('draft', cfg); LS.set('draftHosted', null); LS.set('draftId', pid); pageSave(pid, { cfg });
   if (bp && !bp.same) abSet(pid, { src: cleanText((file.name || '').replace(/\.\w+$/, ''), 40) || t('your document'), on: true, theme: { ...cfg.theme }, logo: '', prev });
   SU = null; history.replaceState(null, '', siteBase() + '#page=' + pid);
+  if (prog) prog.done();
   renderBuilder(cfg, `Filled in from ${cleanText(file.name || 'your document', 80)}. Check every detail before you publish.`, null, pid);
+  if (prog) setTimeout(() => prog.close(), 450);
 }
 async function suDocGo(file) {
   const msg = $('[data-su-doc-msg]'); const drop = $('[data-su-doc-drop]'); if (drop) drop.classList.add('busy');

@@ -3040,3 +3040,42 @@ dialog.ss-sheet .chip small { color: var(--muted); font-weight: 500; } .ss-hint 
 dialog.ss-sheet .chip.on small { color: inherit; opacity: .8; }
 .tv-mlab { transform: translate(-50%, -205%); }
 .tv-city.done .tv-rt > span { color: var(--accent); }
+
+/* Import progress (Dylan 12/29, "some kind of load bar"): a calm card over the dimmed, blurred page while a link or a
+   document becomes a page. Fixed on <body>: nothing underneath moves. The bar is a scaled fill (smooth, GPU only). */
+.ip { --ip-card: rgba(255,255,255,.97); --ip-ink: #0F2E31; --ip-muted: #5E7773; --ip-track: #E3ECEA; --ip-fill: var(--forest, #0F4A50); --ip-line: rgba(15,74,80,.08);
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background: rgba(10,32,35,.32); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  opacity: 0; transition: opacity .28s ease .12s; overscroll-behavior: contain; font-family: var(--sans); }
+.ip.in { opacity: 1; } .ip.out { opacity: 0; transition: opacity .24s ease; }
+.ip-card { width: min(392px, 100%); background: var(--ip-card); color: var(--ip-ink); border-radius: 26px; padding: 30px 28px 22px;
+  box-shadow: 0 0 0 1px var(--ip-line), 0 30px 70px -28px rgba(6,30,33,.55), 0 10px 24px -14px rgba(6,30,33,.3); text-align: center;
+  transform: translateY(10px) scale(.985); transition: transform .42s cubic-bezier(.2,.8,.2,1) .12s; }
+.ip.in .ip-card { transform: none; }
+.ip-ic { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(160deg, #E4F0ED, #CFE3DE); color: var(--ip-fill); position: relative; }
+.ip-ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ip-ic::after { content: ''; position: absolute; inset: -5px; border-radius: 20px; border: 1.5px solid var(--ip-fill); opacity: 0; animation: ip-ring 2.4s ease-out infinite; }
+@keyframes ip-ring { 0% { opacity: .35; transform: scale(.92); } 70%, 100% { opacity: 0; transform: scale(1.12); } }
+.ip-h { margin: 0; font: 650 1.24rem/1.25 var(--sans); letter-spacing: -.015em; }
+.ip-src { margin: 5px 0 0; font-size: .86rem; color: var(--ip-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ip-bar { position: relative; height: 6px; margin: 22px 0 20px; border-radius: 99px; background: var(--ip-track); overflow: hidden; }
+.ip-bar > i { position: absolute; inset: 0; border-radius: inherit; background: var(--ip-fill); transform-origin: 0 50%; transform: scaleX(0); transition: transform .5s cubic-bezier(.25,.8,.25,1); overflow: hidden; }
+.ip-bar > i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent); transform: translateX(-100%); animation: ip-sheen 1.8s ease-in-out infinite; }
+@keyframes ip-sheen { to { transform: translateX(100%); } }
+[dir="rtl"] .ip-bar > i { transform-origin: 100% 50%; }
+.ip-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; text-align: start; }
+.ip-steps li { display: flex; align-items: center; gap: 12px; font-size: .97rem; color: var(--ip-muted); transition: color .25s; }
+.ip-steps li.on { color: var(--ip-ink); font-weight: 600; } .ip-steps li.done { color: var(--ip-ink); }
+.ip-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #C9D8D5; display: grid; place-items: center; transition: background .25s, border-color .25s; position: relative; }
+.ip-dot svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; transition: stroke-dashoffset .35s ease .05s; }
+.ip-steps li.done .ip-dot { background: var(--ip-fill); border-color: var(--ip-fill); }
+.ip-steps li.done .ip-dot svg { stroke-dashoffset: 0; }
+.ip-steps li.on .ip-dot { border-color: var(--ip-track); border-top-color: var(--ip-fill); border-width: 2px; animation: ip-spin .9s linear infinite; }
+@keyframes ip-spin { to { transform: rotate(360deg); } }
+.ip-note { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--ip-line); font-size: .8rem; color: var(--ip-muted); }
+@media (prefers-color-scheme: dark) {
+  .ip { --ip-card: rgba(30,36,38,.97); --ip-ink: #EEF4F3; --ip-muted: #9DB2AE; --ip-track: #33403F; --ip-fill: #8FBDB6; --ip-line: rgba(255,255,255,.07); background: rgba(0,0,0,.45); }
+  .ip-ic { background: linear-gradient(160deg, #24403F, #1A3132); }
+  .ip-dot { border-color: #4A5A58; } .ip-dot svg { stroke: #0F2E31; }
+}
+@media (prefers-reduced-motion: reduce) { .ip-ic::after, .ip-bar > i::after { display: none; } .ip-steps li.on .ip-dot { animation: none; border-color: var(--ip-fill); } }
