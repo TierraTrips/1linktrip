@@ -19,22 +19,6 @@ var rtEdAttrs = function rtEdAttrs(ed) {
   const lab = src.getAttribute('aria-label') || (() => { const l = src.labels && src.labels[0]; if (!l) return ''; const c = l.cloneNode(true); c.querySelectorAll('input, textarea, select, .rt-ed').forEach(x => x.remove()); return c.textContent.trim(); })() || src.placeholder || '';
   if (lab) ed.setAttribute('aria-label', lab);
 };
-var rtLook = function rtLook(src, ed) {
-  const cs = getComputedStyle(src), st = ed.style, px = (v) => parseFloat(v) || 0;
-  ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'color', 'backgroundColor', 'backgroundImage', 'textAlign',
-    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
-    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius',
-    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'boxShadow', 'flexGrow', 'flexShrink', 'flexBasis', 'minWidth'].forEach(k => { st[k] = cs[k]; });
-  const lh = cs.lineHeight === 'normal' || !px(cs.lineHeight) ? px(cs.fontSize) * 1.25 : px(cs.lineHeight);
-  const box = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
-  const rows = ed._one ? 1 : (+src.getAttribute('rows') || 2), h = Math.max(px(cs.minHeight), Math.round(rows * lh + box));
-  st.minHeight = h + 'px';
-  if (ed._one && h > lh + box + 1) { const d = (h - lh - box) / 2; st.paddingTop = px(cs.paddingTop) + d + 'px'; st.paddingBottom = px(cs.paddingBottom) + d + 'px'; }
-  ed.dataset.look = px(cs.borderTopWidth) + px(cs.borderBottomWidth) > 0 ? 'box' : 'line';
-  st.setProperty('--rt-focus', src.closest('.ev') ? 'var(--accent, #0F4A50)' : 'var(--gate, #0F4A50)');
-  let ph = ''; try { ph = getComputedStyle(src, '::placeholder').color; } catch {   }
-  if (ph && ph !== cs.color) st.setProperty('--rt-ph', ph);
-};
 var pnForget = function pnForget(name) { const m = pnGet(); delete m.n[name]; LS.set('pn', m); };
 var airportChoices = function airportChoices(lat, lon) {
   const all = (window.AIRPORTS || []).map(a => apRow(a, lat, lon)).filter(a => a.d < (a.large ? 320e3 : 130e3)).sort((a, b) => a.d - b.d);
@@ -601,14 +585,6 @@ var shMenuOpen = function shMenuOpen(on) {
   const m = $('#sheet .sh-menu'), b = $('#sheet [data-sh-more]'); if (!m || !b) return;
   m.hidden = !on; b.setAttribute('aria-expanded', String(on)); b.classList.toggle('on', on);
   if (on) m.querySelector('button:not([disabled])')?.focus();
-};
-var osmCrop = function osmCrop(lat, lon, z, w, h) {
-  if (!isFinite(lat) || !isFinite(lon)) return ''; const n = 2 ** z; const r = lat * Math.PI / 180;
-  const x = (lon + 180) / 360 * n * 256, y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256; const x0 = x - w / 2, y0 = y - h / 2; let img = '';
-  for (let tx = Math.floor(x0 / 256); tx * 256 < x0 + w; tx++) for (let ty = Math.floor(y0 / 256); ty * 256 < y0 + h; ty++) {
-    if (ty < 0 || ty >= n) continue;
-    img += `<img src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" draggable="false" style="left:${Math.round(tx * 256 - x0)}px;top:${Math.round(ty * 256 - y0)}px" onerror="this.remove()">`; }
-  return `<span class="es-tiles" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px">${img}</span><i class="es-pin" aria-hidden="true"></i>`;
 };
 var itemCardHTML = function itemCardHTML(c, i) {
   const x = c.schedule[i]; const trip = isTrip(c); const k = trip ? (PLAN_KINDS[x.kind] ? x.kind : 'activity') : 'activity'; const hotel = hotelCiLine(x);

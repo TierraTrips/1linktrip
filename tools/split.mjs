@@ -127,7 +127,9 @@ var __EP = (() => {
   const abs = (f) => /^https?:/.test(f) ? f : BASE + f;
   const exec = (code, url) => { const s = document.createElement('script'); s.text = code + '\\n//# sourceURL=' + url; document.head.appendChild(s); s.remove(); };
   const getSync = (url) => { const x = new XMLHttpRequest(); x.open('GET', url, false); x.send(); if (x.status && x.status !== 200) throw new Error('could not load ' + url + ' (' + x.status + ')'); return x.responseText; };
-  const css = (href) => new Promise(ok => { if (document.querySelector('link[href="' + href + '"]')) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.crossOrigin = ''; l.onload = l.onerror = () => ok(); document.head.appendChild(l); });
+  const css = (href) => new Promise(ok => { if (document.querySelector('link[href="' + href + '"]')) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.crossOrigin = ''; l.onload = l.onerror = () => ok();
+    // where index.html had it: before the app's own styles, which override some of its rules (.leaflet-container { font: inherit })
+    const own = document.querySelector('link[rel="stylesheet"][href="styles.css"]'); if (own) own.before(l); else document.head.appendChild(l); });
   // a file (chunk, data, library): once; async through a script tag, sync (a stub or a lazy property touched first) through XHR
   const fileAsync = (f, sp) => { if (files.has(f)) return files.get(f); const p = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = abs(f); if (/^https?:/.test(f)) s.crossOrigin = ''; s.onload = () => ok(); s.onerror = () => { files.delete(f); ko(new Error('could not load ' + f)); }; document.head.appendChild(s); });
     files.set(f, p); return Promise.all([p, sp && css(sp)]); };

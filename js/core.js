@@ -2,14 +2,16 @@
 'use strict';
 var __EP = (() => {
   const S = document.currentScript, BASE = new URL('..', S && S.src || location.href).href; // the site root (js/ is one level down)
-  const C = {"guest":"js/guest.js?v=172c3638dc","builder":"js/builder.js?v=648b030d23","org":"js/org.js?v=ddf8be6a97"}; // chunk → file (versioned)
+  const C = {"guest":"js/guest.js?v=3294145c65","builder":"js/builder.js?v=d8280627c5","org":"js/org.js?v=ddf8be6a97"}; // chunk → file (versioned)
   const LAZY = {"LZString":{"f":"https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"},"L":{"f":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","css":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"},"AIRPORTS":{"f":"airports.js"},"AIRPORT_TZ":{"f":"airports.js"},"REGIONAL_AIRLINES":{"f":"airlines.js"},"EXAMPLES":{"f":"examples.js"},"OSM_SNAPSHOTS":{"f":"osm-snapshots.js"},"qrcode":{"f":"qrcode.js"}}; // window property → file that defines it
   const LANGS = ["es","fr","pt","de","it","ja"], LV = {"es":"e5df48b556","fr":"193a09e4b0","pt":"2b1d76bdf1","de":"efab9a1350","it":"9f0ea67a68","ja":"c627ce5000"};
   const ran = new Set(), busy = new Map(), files = new Map(), sync = [];
   const abs = (f) => /^https?:/.test(f) ? f : BASE + f;
   const exec = (code, url) => { const s = document.createElement('script'); s.text = code + '\n//# sourceURL=' + url; document.head.appendChild(s); s.remove(); };
   const getSync = (url) => { const x = new XMLHttpRequest(); x.open('GET', url, false); x.send(); if (x.status && x.status !== 200) throw new Error('could not load ' + url + ' (' + x.status + ')'); return x.responseText; };
-  const css = (href) => new Promise(ok => { if (document.querySelector('link[href="' + href + '"]')) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.crossOrigin = ''; l.onload = l.onerror = () => ok(); document.head.appendChild(l); });
+  const css = (href) => new Promise(ok => { if (document.querySelector('link[href="' + href + '"]')) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.crossOrigin = ''; l.onload = l.onerror = () => ok();
+    // where index.html had it: before the app's own styles, which override some of its rules (.leaflet-container { font: inherit })
+    const own = document.querySelector('link[rel="stylesheet"][href="styles.css"]'); if (own) own.before(l); else document.head.appendChild(l); });
   // a file (chunk, data, library): once; async through a script tag, sync (a stub or a lazy property touched first) through XHR
   const fileAsync = (f, sp) => { if (files.has(f)) return files.get(f); const p = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = abs(f); if (/^https?:/.test(f)) s.crossOrigin = ''; s.onload = () => ok(); s.onerror = () => { files.delete(f); ko(new Error('could not load ' + f)); }; document.head.appendChild(s); });
     files.set(f, p); return Promise.all([p, sp && css(sp)]); };
@@ -270,7 +272,7 @@ var openDetail = __epStub("guest", "openDetail");
 var openQR = __epStub("builder", "openQR");
 var orgBar = __epStub("org", "orgBar");
 var orgBookingLine = __epStub("guest", "orgBookingLine");
-var osmCrop = __epStub("builder", "osmCrop");
+var osmCrop = __epStub("guest", "osmCrop");
 var osmGeocode = __epStub("guest", "osmGeocode");
 var osmKey = __epStub("guest", "osmKey");
 var osmQuery = __epStub("guest", "osmQuery");
@@ -326,7 +328,6 @@ var rtFire = __epStub("guest", "rtFire");
 var rtFromTags = __epStub("guest", "rtFromTags");
 var rtHTML = __epStub("guest", "rtHTML");
 var rtInsert = __epStub("guest", "rtInsert");
-var rtLook = __epStub("builder", "rtLook");
 var rtModel = __epStub("builder", "rtModel");
 var rtOffs = __epStub("guest", "rtOffs");
 var rtParas = __epStub("guest", "rtParas");
@@ -450,6 +451,22 @@ function rtEdToggle(ed, m) {
   const was = rtRaw(src); rtEdSet(ed, v); rtSelect(ed, a, b);
   if (v !== was) { (ed._hist = ed._hist || []).push({ a: was, b: v, sel: [a, b] }); ed._hist.splice(0, ed._hist.length - 50); ed._redo = []; rtRaw(src, v); rtFire(src, 'input'); rtFire(src, 'change'); ed._v0 = v; }
   return true;
+}
+function rtLook(src, ed) {
+  const cs = getComputedStyle(src), st = ed.style, px = (v) => parseFloat(v) || 0;
+  ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'color', 'backgroundColor', 'backgroundImage', 'textAlign',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
+    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius',
+    'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'boxShadow', 'flexGrow', 'flexShrink', 'flexBasis', 'minWidth'].forEach(k => { st[k] = cs[k]; });
+  const lh = cs.lineHeight === 'normal' || !px(cs.lineHeight) ? px(cs.fontSize) * 1.25 : px(cs.lineHeight);
+  const box = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+  const rows = ed._one ? 1 : (+src.getAttribute('rows') || 2), h = Math.max(px(cs.minHeight), Math.round(rows * lh + box));
+  st.minHeight = h + 'px';
+  if (ed._one && h > lh + box + 1) { const d = (h - lh - box) / 2; st.paddingTop = px(cs.paddingTop) + d + 'px'; st.paddingBottom = px(cs.paddingBottom) + d + 'px'; }
+  ed.dataset.look = px(cs.borderTopWidth) + px(cs.borderBottomWidth) > 0 ? 'box' : 'line';
+  st.setProperty('--rt-focus', src.closest('.ev') ? 'var(--accent, #0F4A50)' : 'var(--gate, #0F4A50)');
+  let ph = ''; try { ph = getComputedStyle(src, '::placeholder').color; } catch {   }
+  if (ph && ph !== cs.color) st.setProperty('--rt-ph', ph);
 }
 function rtEnhance(src) {
   if (src._rtEd || !src.isConnected || !RT_VD[src.tagName] || (src.tagName === 'INPUT' && !/^(text|search|)$/.test(src.getAttribute('type') || ''))) return;

@@ -2517,6 +2517,14 @@ var onpDelete = function onpDelete(cfg, k, i) {
   };
   if (empty) go(); else confirmDlg({ title: name ? t('Delete “{n}”?', { n: name }) : t('Delete this item?'), ok: t('Delete') }).then(yes => { if (yes) go(); });
 };
+var osmCrop = function osmCrop(lat, lon, z, w, h) {
+  if (!isFinite(lat) || !isFinite(lon)) return ''; const n = 2 ** z; const r = lat * Math.PI / 180;
+  const x = (lon + 180) / 360 * n * 256, y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256; const x0 = x - w / 2, y0 = y - h / 2; let img = '';
+  for (let tx = Math.floor(x0 / 256); tx * 256 < x0 + w; tx++) for (let ty = Math.floor(y0 / 256); ty * 256 < y0 + h; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    img += `<img src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" draggable="false" style="left:${Math.round(tx * 256 - x0)}px;top:${Math.round(ty * 256 - y0)}px" onerror="this.remove()">`; }
+  return `<span class="es-tiles" style="width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px">${img}</span><i class="es-pin" aria-hidden="true"></i>`;
+};
 var utcToWall = function utcToWall(date, tz) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(p => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
