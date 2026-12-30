@@ -3079,8 +3079,11 @@ function siteCardHTML(cfg, only) {
     ${go.length ? `<div class="to-go">${go.map(([k, l]) => `<button type="button" class="btn" data-tab-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[k]}</svg>${t(l)}</button>`).join('')}</div>` : ''}</section>`;
 }
 // ================= Event tab: "At a glance" tiles (Dylan 12/26: option 3, "I like tiles. And you can just make it easy to add more tiles.") =================
-// Event pages (not trips, not travel-only): the essentials card on top, then a 2-column grid of tiles. A tile is one
-// section: icon, small label, a one-line answer, a sub-line. A tap opens a bottom sheet with that section's full content.
+// Event pages (not trips, not travel-only): the essentials card on top, then the tiles. Since Dylan 12/29 (option 1,
+// "grouped list") the tiles are rows of one rounded card, Settings style: filled icon, title, the answer in full (never
+// clamped), a muted sub-line, a chevron; on a wide container the title and the answer are two columns. Need to know lists
+// every question; the Schedule row lists each day's first item (4 days and "+N more days" past 5). A tap opens a bottom
+// sheet with that section's full content.
 // The sections are rendered exactly as before, inside the sheet (one <dialog> in the Event tab's body, one pane per
 // section, only the open one shown), so slots filled later (RSVP form, weather, access), detail sheets and the owner's
 // on-page editing keep working. A tile shows only when its section has content. Order: the page's section order (default
@@ -3108,7 +3111,7 @@ const TILE_LOOK = { hotels: ['bed', '#0B7A75'], schedule: ['list', '#0B7A75'], d
 function tilesShellHTML(cfg, air, list, o = {}) {
   const pane = (id, h) => h ? `<div class="tsh-pane" data-tsh="${esc(id)}" hidden>${h}</div>` : '';
   const keys = list.map(x => x[0]).filter(k => !(o.notTiles || []).includes(k)); keys.push('files'); // notTiles: panes opened from elsewhere (a trip's city sheets)
-  return `<section class="tl-glance" aria-labelledby="tl-h"><div class="glh"><h2 id="tl-h">${t('At a glance')}</h2><small>${t('Tap for details')}</small></div><div class="tiles" data-slot="tiles"></div></section>
+  return `<section class="tl-glance" aria-labelledby="tl-h"><div class="glh"><h2 id="tl-h">${t('At a glance')}</h2></div><div class="tiles" data-slot="tiles"></div></section>
     <dialog class="tsheet" data-order="${esc(keys.join(','))}"><div class="tsh-top"><span class="grab" aria-hidden="true"></span><button type="button" class="tsh-x" data-tsh-close aria-label="${t('Close')}">×</button></div><div class="tsh-b">${list.map(([id, h]) => pane(id, h)).join('')}<div class="tsh-pane" data-tsh="files" hidden></div></div><div class="tsh-own" data-slot="tsh-own" hidden></div></dialog>`;
 }
 // does a section's sheet have anything in it
@@ -3121,33 +3124,41 @@ function tileHas(k, p) {
 // a tile's words: { ic, tc, k: small label, b: the answer, s: the sub-line, alert }
 function tileInfo(cfg, art, k, p) {
   const s = p.querySelector('.ev-sec'); const h = s.querySelector('.sec-h'); const title = h ? h.textContent.trim() : '';
-  const one = (x) => { if (x && x.nodeType) { const ps = [...x.querySelectorAll('p, li')]; x = ps.length ? ps.map(y => y.textContent).join(' ') : x.textContent; } x = String(x || '').replace(/\s+/g, ' ').trim(); const m = x.match(/^.{12,}?[.!?](\s|$)/); return (m ? m[0] : x).trim(); };
+  const tx = (e) => { const c = e.cloneNode(true); c.querySelectorAll('br').forEach(y => y.replaceWith(' · ')); return c.textContent; }; // a line break reads as " · ", not run together
+  const one = (x) => { if (x && x.nodeType) { const ps = [...x.querySelectorAll('p, li')]; x = ps.length ? ps.map(tx).join(' ') : tx(x); } x = String(x || '').replace(/\s+/g, ' ').trim(); const m = x.match(/^.{12,}?[.!?](\s|$)/); return (m ? m[0] : x).trim(); };
   const labs = () => [...new Set([...s.querySelectorAll('.sec-b li b, .sec-b .note > b, .sec-b h3')].map(x => x.textContent.trim()).filter(x => x && x.length <= 40))];
   const look = TILE_LOOK[/^c-/.test(k) ? 'custom' : k] || TILE_LOOK.custom; const r = { ic: look[0], tc: look[1], k: title, b: '', s: '' };
   if (s.dataset.tileB) { r.b = s.dataset.tileB; r.s = s.dataset.tileS || ''; return r; } // a section that words its own tile (a trip's Hotels, its cities' Weather)
   const docs = [...p.querySelectorAll('ul.docs > li')]; const docKind = () => [...new Set(docs.map(li => (li.querySelector('.doc-ic') || {}).textContent || ''))].filter(Boolean).join(' · ');
   if (k === 'schedule') {
     const ds = [...new Set([...p.querySelectorAll('.day[data-day]')].map(x => x.dataset.day).filter(isoDay))].sort(); const n = p.querySelectorAll('.tl > li:not(.onp-li)').length; const a = ds[0], z = ds[ds.length - 1];
-    r.b = !ds.length ? (n ? t('{n} items', { n }) : docs.length === 1 ? docs[0].querySelector('b').textContent : t('{n} files', { n: docs.length })) : ds.length === 1 ? fmt(a, { weekday: 'short', month: 'short', day: 'numeric' }) : daysBetween(a, z) < 7 ? `${fmt(a, { weekday: 'short' })} – ${fmt(z, { weekday: 'short' })}` : shortRange({ from: a, to: z });
+    r.b = !ds.length ? (n ? t('{n} items', { n }) : docs.length === 1 ? docs[0].querySelector('b').textContent : t('{n} files', { n: docs.length })) : ds.length === 1 ? fmt(a, { weekday: 'short', month: 'short', day: 'numeric' }) : shortRange({ from: a, to: z });
     r.s = [ds.length && n ? (n === 1 ? t('1 item') : t('{n} items', { n })) : '', docKind()].filter(Boolean).join(' · ');
+    // each day's first item (the organizer's, else the guest's own): "WED 17  Wristband pickup opens" (Dylan 12/29)
+    const own = (b) => b ? [...b.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').replace(/\s+/g, ' ').trim() : '';
+    const days = ds.map(d => { const lis = [...p.querySelectorAll(`.day[data-day="${CSS.escape(d)}"] .tl > li:not(.onp-li)`)]; const li = lis.find(x => !x.classList.contains('mine')) || lis[0];
+      return li ? [`${fmt(d, { weekday: 'short' })} ${fmt(d, { day: 'numeric' })}`, own(li.querySelector('.tl-tx b') || li.querySelector('b'))] : null; }).filter(x => x && x[1]);
+    if (days.length) { r.days = days.length > 5 ? days.slice(0, 4) : days; r.more = days.length - r.days.length; }
   } else if (k === 'details') {
     const ls = labs(); const dl = t('Dress code'); const dr = [...s.querySelectorAll('.sec-b li.note')].find(li => (li.querySelector('b') || {}).textContent === dl);
-    if (dr) { r.ic = 'shirt'; r.k = dl; r.b = one(dr.querySelector('span').textContent).replace(/\.$/, ''); r.s = ls.filter(x => x !== dl).slice(0, 3).join(' · '); }
-    else { r.b = ls[0] || one(s.querySelector('.sec-b').textContent); r.s = ls.slice(1, 4).join(' · '); }
+    if (dr) { r.ic = 'shirt'; r.k = dl; r.b = one(dr.querySelector('span').textContent).replace(/\.$/, ''); r.s = ls.filter(x => x !== dl).join(' · '); }
+    else if (ls.length > 1) { r.list = ls; r.b = ls.join(' · '); } // every question, as a bulleted list
+    else { r.b = ls[0] || one(s.querySelector('.sec-b').textContent); }
   } else if (k === 'weather') { const w = ovSummary(cfg, art, s).split(' · '); r.b = w[0] || '…'; r.s = w.slice(1).join(' · ') || (w[0] ? '' : t('Loading weather…'));
   } else if (k === 'rsvp') {
     const m = art._rsvpKey ? LS.get(art._rsvpKey) : null; const R = rsvpOf(cfg); const form = s.querySelector('form.rsvp, .rsvp-done');
     if (!form) { r.b = one(s.querySelector('.sec-b').textContent); }
     else if (m && !m.editing) { r.b = m.attending ? t('Going') : t('Not going'); r.s = m.attending && m.guests > 1 ? t('{n} people', { n: m.guests }) : m.name || ''; }
     else { r.k = t('Your RSVP'); r.b = t('Not replied'); r.alert = true; r.s = R.by ? t('Reply by {d}', { d: fmt(R.by, { month: 'short', day: 'numeric' }) }) : t('Tap to reply'); }
-  } else if (k === 'about') { const bx = s.querySelector('.rm-box'), ho = s.querySelector('.host'); r.b = one(bx || (ho ? ho.textContent : s.querySelector('.sec-b'))); r.s = bx && ho ? ho.textContent.trim() : docKind();
+  } else if (k === 'about') { const bx = s.querySelector('.rm-box'), ho = s.querySelector('.host'); // "Hosted by …", then the description's first sentence
+    r.b = ho ? ho.textContent.replace(/\s+/g, ' ').trim() : one(bx || s.querySelector('.sec-b')); r.s = ho && bx ? one(bx) : docKind();
   } else if (k === 'files') { r.b = docs.length === 1 ? docs[0].querySelector('b').textContent : t('{n} files', { n: docs.length }); r.s = docKind();
   } else if (/^c-/.test(k)) {
     const x = (cfg.custom || []).find(y => customSid(y) === k) || {}; const bx = s.querySelector('.rm-box'); const lk = s.querySelector('.sec-b > ul.links a');
     const txt = bx ? one(bx) : ''; const link = lk ? (lk.querySelector('b') || lk).textContent.trim() : '';
     r.b = (x.sum || '').trim() || txt || link || (s.querySelector('.cs-img') ? t('Photo') : docs.length ? docs[0].querySelector('b').textContent : title);
     r.s = (x.sum || '').trim() ? txt || link || docKind() : txt ? link || docKind() : docKind();
-  } else { const ls = labs(); r.b = ls[0] || one(s.querySelector('.sec-b').textContent); r.s = ls.slice(1, 4).join(' · '); }
+  } else { const ls = labs(); r.b = ls[0] || one(s.querySelector('.sec-b').textContent); r.s = ls.slice(1).join(' · '); }
   if (r.s === r.b) r.s = '';
   return r;
 }
@@ -3165,11 +3176,14 @@ function tilesPaint(cfg, art, opts) {
     return { key: k, ...tileInfo(cfg, art, k, p) };
   }).filter(Boolean);
   const n = xs.length + (own ? 1 : 0);
-  const one = (x, i) => { const wide = n % 2 && i === n - 1 ? ' wide' : ''; const st = `--tc:${x.tc}`;
-    const inner = `<span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC[x.ic] || TILE_IC.star}</svg></span><span class="k">${esc(x.k)}</span><b>${esc(x.b)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}`;
-    return x.href ? `<a class="tile${wide}" style="${st}" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-tile-k="${esc(x.key)}">${inner}</a>`
-      : `<button type="button" class="tile${x.alert ? ' alert' : ''}${wide}" style="${st}" data-tile="${esc(x.key)}"${x.go ? ` data-tab-go="${x.go}"` : ` aria-haspopup="dialog"`}${x.ed ? ` data-ed="${x.ed}"` : ''}>${inner}</button>`; };
-  const add = own ? `<button type="button" class="tile add${n % 2 ? ' wide' : ''}" data-tile-add><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC.plus}</svg></span><b>${t('Add tile')}</b><small>${t('Your own info: a title, a line, a photo or a link')}</small></button>` : '';
+  // a row: icon | title, then the answer (b), the Schedule's day lines, the sub-line | chevron
+  const one = (x) => { const st = `--tc:${x.tc}`;
+    const ans = x.list ? `<b class="gl-ls">${x.list.map(l => `<span>${esc(l)}</span>`).join('')}</b>` : `<b>${esc(x.b)}</b>`;
+    const days = x.days ? `<span class="gl-days">${x.days.map(([d, l]) => `<span class="gl-d"><span class="gl-dl">${esc(d)}</span><span>${esc(l)}</span></span>`).join('')}${x.more ? `<span class="gl-more">${t('+{n} more days', { n: x.more })}</span>` : ''}</span>` : '';
+    const inner = `<span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC[x.ic] || TILE_IC.star}</svg></span><span class="tt"><span class="k">${esc(x.k)}</span><span class="tv">${ans}${days}${x.s ? `<small>${esc(x.s)}</small>` : ''}</span></span><i class="chev" aria-hidden="true"></i>`;
+    return x.href ? `<a class="tile" style="${st}" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-tile-k="${esc(x.key)}">${inner}</a>`
+      : `<button type="button" class="tile${x.alert ? ' alert' : ''}" style="${st}" data-tile="${esc(x.key)}"${x.go ? ` data-tab-go="${x.go}"` : ` aria-haspopup="dialog"`}${x.ed ? ` data-ed="${x.ed}"` : ''}>${inner}</button>`; };
+  const add = own ? `<button type="button" class="tile add" data-tile-add><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24">${TILE_IC.plus}</svg></span><span class="tt"><span class="k">${t('Add tile')}</span><span class="tv"><small>${t('Your own info: a title, a line, a photo or a link')}</small></span></span></button>` : '';
   const html = xs.map(one).join('') + add;
   if (grid._h !== html) { grid._h = html; grid.innerHTML = html; }
   grid.closest('.tl-glance').hidden = !n;

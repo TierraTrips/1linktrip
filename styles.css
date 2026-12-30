@@ -2688,31 +2688,61 @@ a.vbar-note { text-decoration: none; }
   .stub.ess .stub-actions > *, .stub.ess .stub-actions summary.btn { width: auto; }
 }
 .tl-glance { min-width: 0; }
-.tl-glance .glh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 6px 4px 10px; }
-.tl-glance .glh h2 { font: 700 1.25rem/1.1 var(--display); margin: 0; }
-.tl-glance .glh small { color: var(--muted); font-size: .8rem; }
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@container (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tile.wide { grid-column: auto; } }
-.tile { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 8px; align-content: start; min-height: 96px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; box-sizing: border-box; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, box-shadow .15s; }
-.tile:active { transform: scale(.98); }
-.tile:hover { box-shadow: 0 6px 18px -12px rgba(0,0,0,.35); }
-.tile:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
-.tile .ti { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--card)); color: var(--tc, var(--accent)); }
-.ev.dark .tile .ti { color: color-mix(in srgb, var(--tc, var(--accent)) 55%, #fff); background: color-mix(in srgb, var(--tc, var(--accent)) 26%, var(--card)); }
-.tile .ti svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.tile .k { align-self: center; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font: 600 .6rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-inline-end: 12px; }
-.tile b { grid-column: 1 / -1; font-weight: 680; font-size: 1.02rem; line-height: 1.22; margin-top: 9px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.tile small { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.tile:not(.add)::after { content: ''; position: absolute; top: 21px; inset-inline-end: 14px; width: 7px; height: 7px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .55; }
-[dir="rtl"] .tile:not(.add)::after { transform: rotate(-135deg); }
-.tile.wide { grid-column: 1 / -1; min-height: 0; }
-.tile.alert b { color: var(--route-ink); }
-.ev.dark .tile.alert b { color: #F2917F; }
-.tile.add { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
-.tile.add b { color: var(--accent); margin-top: 9px; }
-.tile.add .ti { grid-row: 1; }
-.tile.add b { grid-column: 2; grid-row: 1; align-self: center; margin-top: 0; }
-.tile.add small { grid-row: 2; margin-top: 8px; }
+.tl-glance .glh { margin: 10px 4px 12px; }
+.tl-glance .glh h2 { font: 700 1.5rem/1.1 var(--display); margin: 0; }
+/* Dylan 12/29, option 1 "grouped list": one rounded card, a row per section (filled icon, title, the answer in full, a
+   muted sub-line, chevron), hairlines between rows; on a wide container the title and the answer are two columns.
+   Nothing here is clamped or ellipsized. */
+.tiles { background: var(--card); border-radius: 22px; overflow: hidden; }
+.tiles .tile { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) 14px; gap: 14px; align-items: center; justify-content: stretch; width: 100%; min-height: 0; margin: 0; padding: 15px 18px; background: none; border: 0; border-radius: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; text-decoration: none; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.tiles .tile + .tile::before { content: ''; position: absolute; top: 0; inset-inline: 66px 0; border-top: 1px solid var(--line); }
+@media (hover: hover) { .tiles .tile:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); } }
+.tiles .tile:active { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.tiles .tile:focus-visible { outline: 2.5px solid var(--accent); outline-offset: -3px; border-radius: 18px; }
+.tiles .ti { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; align-self: start; margin-top: 1px; background: var(--tc, var(--accent)); color: #fff; }
+.ev.dark .tiles .ti { background: color-mix(in srgb, var(--tc, var(--accent)) 80%, #fff 20%); color: #0F1116; }
+.tiles .ti svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tiles .tt { display: grid; gap: 2px; min-width: 0; }
+.tiles .tt .k { font-weight: 650; font-size: 1.02rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.tiles .tv { display: grid; gap: 2px; min-width: 0; }
+.tiles .tv > b { font-weight: 400; font-size: .95rem; line-height: 1.38; color: var(--ink); opacity: .86; overflow-wrap: anywhere; }
+.tiles .tv small { font-size: .84rem; line-height: 1.38; color: var(--muted); overflow-wrap: anywhere; }
+.tiles .chev { width: 8px; height: 8px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .6; justify-self: center; }
+[dir="rtl"] .tiles .chev { transform: rotate(-135deg); }
+.tiles .tile.alert .tv > b { color: var(--route-ink); opacity: 1; font-weight: 600; }
+.ev.dark .tiles .tile.alert .tv > b { color: #F2917F; }
+/* Need to know: every question, bulleted */
+.tiles .gl-ls { display: grid; gap: 3px; }
+.tiles .gl-ls > span { position: relative; padding-inline-start: 14px; }
+.tiles .gl-ls > span::before { content: ''; position: absolute; inset-inline-start: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--tc, var(--accent)); }
+/* Schedule: each day's first item */
+.tiles .gl-days { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 4px 12px; margin: 4px 0 2px; font-size: .92rem; line-height: 1.35; }
+.tiles .gl-d { display: contents; }
+.tiles .gl-d > span:last-child { color: var(--ink); opacity: .86; overflow-wrap: anywhere; }
+.tiles .gl-dl { font: 600 .68rem/1.35 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.tiles .gl-more { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); }
+/* the organizer's "+ Add tile": the last row, in accent */
+.tiles .tile.add { grid-template-columns: 34px minmax(0, 1fr); }
+.tiles .tile.add .ti { background: transparent; color: var(--accent); border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); box-sizing: border-box; }
+.tiles .tile.add .tt .k { color: var(--accent); }
+@container (min-width: 620px) {
+  .tiles .tile { grid-template-columns: 34px minmax(0, 1fr) 14px; padding: 17px 22px; gap: 16px; }
+  .tiles .tile + .tile::before { inset-inline-start: 72px; }
+  .tiles .tile:not(.add) .tt { grid-template-columns: 170px minmax(0, 1fr); gap: 3px 16px; padding-top: 5px; }
+  .tiles .tile.add .tt { padding-top: 0; }
+  .tiles .tile.add { grid-template-columns: 34px minmax(0, 1fr); }
+  .tiles .chev { align-self: center; }
+}
+/* My trip's Packing / Shopping tiles (.mt-tile): the old tile rules, kept as they were for them */
+.mt-tile { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 8px; align-content: start; min-height: 96px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; box-sizing: border-box; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, box-shadow .15s; }
+.mt-tile:active { transform: scale(.98); }
+.mt-tile:hover { box-shadow: 0 6px 18px -12px rgba(0,0,0,.35); }
+.mt-tile:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.mt-tile .k { align-self: center; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font: 600 .6rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-inline-end: 12px; }
+.mt-tile b { grid-column: 1 / -1; font-weight: 680; font-size: 1.02rem; line-height: 1.22; margin-top: 9px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mt-tile small { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mt-tile::after { content: ''; position: absolute; top: 21px; inset-inline-end: 14px; width: 7px; height: 7px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .55; }
+[dir="rtl"] .mt-tile::after { transform: rotate(-135deg); }
 /* the bottom sheet a tile opens */
 dialog.tsheet { padding: 0; border: 0; background: var(--card, #fff); color: var(--ink, #12141B); width: min(560px, 100vw); max-width: 100vw; max-height: min(88vh, 900px); max-height: min(88dvh, 900px); margin: auto auto 0; border-radius: 22px 22px 0 0; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -18px 50px -20px rgba(0,0,0,.45); padding-bottom: env(safe-area-inset-bottom, 0px); }
 dialog.tsheet::backdrop { background: rgba(10, 12, 18, .45); }
