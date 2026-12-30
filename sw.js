@@ -1,6 +1,6 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-12-29o';
+const VERSION = 'ep-2026-12-29p';
 const SHELL = ['./', './index.html', './app.js', './styles.css', './home.css', './airports.js', './airlines.js', './examples.js', './osm-snapshots.js', './qrcode.js', './i18n.js', './supabase-config.js', './google-config.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon.svg',
   // setup step 0 (Spotlight): every pill icon and every hero, so a pick swaps instantly; -m = the home type cards' larger icons
@@ -43,5 +43,6 @@ self.addEventListener('fetch', (e) => {
   if (STATIC_HOSTS.some(re => re.test(req.url))) { e.respondWith(staleWhileRevalidate(req, e)); return; }
   // a trip's documents and photos (Supabase Storage): the network, else the copy saved for offline
   if (/\/storage\/v1\/object\/public\//.test(url.pathname)) { e.respondWith(fetch(req).catch(async () => (await (await caches.open(DATA)).match(req.url, { ignoreSearch: true })) || Response.error())); return; }
-  // everything else (weather, Overpass, Nominatim, map tiles — never cached): straight to the network
+  // everything else (weather, Overpass, Nominatim, map tiles — never cached here): straight to the network. The page keeps
+  // its own weather cache (app.js wxGet: TTLs, stale copy on a 429), so caching here too would only serve stale data twice.
 });

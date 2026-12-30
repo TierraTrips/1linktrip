@@ -654,6 +654,47 @@ const ICONS = {
 };
 const icon = (k) => `<svg class="wx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.cloud}</svg>`;
 
+// ---------- weather fetches: cached, deduped, gentle on Open-Meteo (Dylan 12/29: lookups were getting HTTP 429) ----------
+// One cache entry per endpoint + rounded place (2 decimals, ~1 km, finer than the model grid) + dates + units + fields,
+// kept in memory and in localStorage ('wx:…'): a forecast for 2 h, archive / typical-year data for 30 days. Identical
+// requests in flight share one fetch. On a 429, 5xx, timeout or no network, an expired copy is used if there is one;
+// otherwise one retry after a short backoff, then the error goes to the caller ("Weather is unavailable right now").
+// After a second 429 new uncached lookups wait out a 60 s cool-down instead of asking again. The service worker never
+// caches these calls (sw.js passes data APIs straight through), so this is the only cache.
+const WX_TTL = { forecast: 2 * 3600e3, archive: 30 * 864e5 };
+const wxMem = new Map(), wxLive = new Map(); let wxCool = 0, wxPruned = false;
+const wx2 = (x) => (Math.round(+x * 100) / 100).toFixed(2);
+function wxPrune() { // drop entries past the longest TTL, once a session
+  if (wxPruned || ORG) return; wxPruned = true;
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (!k || !k.startsWith('ep:wx:')) continue; const v = JSON.parse(localStorage.getItem(k) || 'null'); if (!v || !(Date.now() - v.t < WX_TTL.archive)) localStorage.removeItem(k); } } catch { /* storage off */ }
+}
+async function wxGet(base, params, ttl) {
+  const q = { ...params, latitude: wx2(params.latitude), longitude: wx2(params.longitude) };
+  const qs = Object.keys(q).sort().map(k => `${k}=${enc(q[k])}`).join('&'); const url = `${base}?${qs}`, key = 'wx:' + url.replace(/^https:\/\//, '');
+  wxPrune();
+  const have = wxMem.get(key) || LS.get(key);
+  if (have && have.d && (Date.now() - have.t < ttl || navigator.onLine === false)) { wxMem.set(key, have); return have.d; }
+  if (wxLive.has(key)) return wxLive.get(key);
+  const p = (async () => {
+    for (let n = 0; ; n++) {
+      let status = 0;
+      try {
+        if (!have && Date.now() < wxCool) { status = 429; throw new Error('HTTP 429 (cooling down)'); }
+        const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+        let r; try { r = await fetch(url, { signal: ctl.signal }); } finally { clearTimeout(tm); }
+        if (!r.ok) { status = r.status; const ra = +r.headers.get('retry-after'); throw Object.assign(new Error('HTTP ' + r.status), { ra: ra > 0 ? Math.min(ra, 5) * 1000 : 0 }); }
+        const d = await r.json(); const v = { t: Date.now(), d }; wxMem.set(key, v); LS.set(key, v); return d;
+      } catch (e) {
+        if (have && have.d) return have.d; // stale beats nothing
+        const soft = !status || status === 429 || status >= 500; // network error / timeout / rate limit / server trouble
+        if (status === 429 && n) wxCool = Date.now() + 60e3;
+        if (n || !soft || Date.now() < wxCool) throw e;
+        await sleep(e.ra || (status === 429 ? 1500 : 700) + Math.random() * 600); // jitter: parallel lookups don't retry in lockstep
+      }
+    }
+  })().finally(() => wxLive.delete(key));
+  wxLive.set(key, p); return p;
+}
 async function weatherFor(cfg, max = 6) {
   const { lat, lon } = cfg.venue; const tz = cfg.tz || 'auto';
   const s = cfg.start.slice(0, 10); let e = (cfg.end || cfg.start).slice(0, 10);
@@ -663,11 +704,11 @@ async function weatherFor(cfg, max = 6) {
   if (s <= horizon && e >= addDays(today, -60)) {
     const ee = e > horizon ? horizon : e;
     const ss = s < addDays(today, -60) ? addDays(today, -60) : s;
-    const d = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=${vars},precipitation_probability_max&temperature_unit=fahrenheit&timezone=${enc(tz)}&start_date=${ss}&end_date=${ee}`, { ttl: 3 * 3600e3 });
+    const d = await wxGet('https://api.open-meteo.com/v1/forecast', { latitude: lat, longitude: lon, daily: vars + ',precipitation_probability_max', temperature_unit: 'fahrenheit', timezone: tz, start_date: ss, end_date: ee }, WX_TTL.forecast);
     return { kind: s < today ? 'recent' : 'forecast', partial: e > horizon, days: d.daily.time.map((t, i) => ({ date: t, hi: d.daily.temperature_2m_max[i], lo: d.daily.temperature_2m_min[i], code: d.daily.weather_code[i], pop: d.daily.precipitation_probability_max?.[i] })) };
   }
   if (e < addDays(today, -60)) {
-    const d = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&daily=${vars},precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=${enc(tz)}&start_date=${s}&end_date=${e}`, { ttl: 864e5 * 30 });
+    const d = await wxGet('https://archive-api.open-meteo.com/v1/archive', { latitude: lat, longitude: lon, daily: vars + ',precipitation_sum', temperature_unit: 'fahrenheit', precipitation_unit: 'inch', timezone: tz, start_date: s, end_date: e }, WX_TTL.archive);
     return { kind: 'past', days: d.daily.time.map((t, i) => ({ date: t, hi: d.daily.temperature_2m_max[i], lo: d.daily.temperature_2m_min[i], code: d.daily.weather_code[i], precip: d.daily.precipitation_sum[i] })) };
   }
   // Beyond the 16-day forecast: typical weather from the same dates in the previous five complete years.
@@ -676,7 +717,7 @@ async function weatherFor(cfg, max = 6) {
     const ys = `${y}${s.slice(4)}`, ye = `${y + (e.slice(0, 4) - s.slice(0, 4))}${e.slice(4)}`;
     if (ye <= cutoff) years.push([ys, ye, y]);
   }
-  const runs = await Promise.all(years.map(([a, b]) => getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=${enc(tz)}&start_date=${a}&end_date=${b}`, { ttl: 864e5 * 30 }).catch(() => null)));
+  const runs = await Promise.all(years.map(([a, b]) => wxGet('https://archive-api.open-meteo.com/v1/archive', { latitude: lat, longitude: lon, daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum', temperature_unit: 'fahrenheit', precipitation_unit: 'inch', timezone: tz, start_date: a, end_date: b }, WX_TTL.archive).catch(() => null)));
   const ok = runs.filter(Boolean); if (!ok.length) throw new Error('no history');
   const n = daysBetween(s, e) + 1; const days = [];
   for (let i = 0; i < n; i++) {
