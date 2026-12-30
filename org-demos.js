@@ -168,7 +168,7 @@ function fakeClient(S, files) {
     rpc: (fn, args = {}) => Promise.resolve(RPC[fn] ? { data: RPC[fn](args), error: null } : { data: null, error: { message: 'Not available in the demo' } }),
     auth: {
       getSession: () => Promise.resolve({ data: { session }, error: null }), getUser: () => Promise.resolve({ data: { user: session.user }, error: null }),
-      signOut: () => Promise.resolve({ error: null }), signInWithOtp: () => Promise.resolve({ error: { message: 'Not available in the demo' } }),
+      signOut: () => Promise.resolve({ error: null }), signInWithOtp: () => Promise.resolve({ error: { message: 'Not available in the demo' } }), verifyOtp: () => Promise.resolve({ error: { message: 'Not available in the demo' } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     },
     storage: { from: (b) => ({

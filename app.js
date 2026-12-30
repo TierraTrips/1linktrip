@@ -5733,10 +5733,17 @@ function wireHosted(cfg, art, hosted, opts = {}) {
   });
 }
 
-// ---------- organizer: sign-in (magic link) ----------
+// ---------- organizer: sign-in (a 6-digit code typed in the app; the same email carries a link too) ----------
+// The code is what keeps sign-in inside the installed iPhone app: iOS opens email links in Safari, whose storage is not
+// the app's, so a link signs the browser in and leaves the app signed out. The link still works on a computer.
 async function sendMagicLink(email) {
   const c = await sb();
   const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: siteBase(), shouldCreateUser: true } });
+  if (error) throw error;
+}
+async function verifyCode(email, token) {
+  const c = await sb();
+  const { error } = await c.auth.verifyOtp({ email, token, type: 'email' });
   if (error) throw error;
 }
 // Social sign-in: add a provider here and switch it on in supabase-config.js (EP_AUTH_PROVIDERS)
@@ -5749,17 +5756,38 @@ function oauthSignIn(provider, before) {
   try { if (before) before(); } catch { /* storage full: sign-in still works, the draft stays saved locally */ }
   LS.set('afterSignIn', location.hash || '#mine');
 }
-const signInFormHTML = (msg, email = '') => `<div class="signin">${oauthOn().length ? `<div class="oauth">${oauthOn().map(([k, l]) => `<a class="btn oauth-${k}" data-si-oauth="${k}" href="${esc(oauthURL(k))}">${esc(t(l))}</a>`).join('')}</div><p class="or muted small">${t('or get a link by email')}</p>` : ''}
-    <div class="field"><label for="si-email">${t('Your email')}</label><div class="search"><input id="si-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(email)}"><button type="button" class="btn primary" data-si="send">${t('Send link')}</button></div></div>
-    <p class="hint" role="status" aria-live="polite">${esc(msg || t('We’ll email you a one-time sign-in link. No password.'))}</p></div>`;
+// a code was sent in the last 55 min (it lives an hour): the sign-in form opens on the code step, so an app that iOS
+// reloaded while the user was in Mail still takes the code
+const siPending = () => { const p = LS.get('siPending'); return p && p.e && Date.now() - (p.at || 0) < 55 * 60 * 1000 ? p : null; };
+const signInCodeHTML = (email, msg) => `<div class="signin sent" data-si-to="${esc(email)}"><p><b>${t('Check your email.')}</b> ${esc(t('We sent a 6-digit code to {e}. Type it here to sign in.', { e: email }))}</p>
+    <div class="field"><label for="si-code">${t('Sign-in code')}</label><div class="search"><input id="si-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" placeholder="123456" enterkeyhint="go"><button type="button" class="btn primary" data-si="verify">${t('Verify')}</button></div></div>
+    <p class="hint" role="status" aria-live="polite">${esc(msg || t('It can take a minute to arrive. Check spam too.'))}</p>
+    <p class="si-alt"><button type="button" class="link" data-si="resend">${t('Send a new code')}</button> · <button type="button" class="link" data-si="retry">${t('Use a different email')}</button></p></div>`;
+// Installed on an iPhone (standalone), Google's sign-in finishes in Safari, not the app (see siEmailFirst below), so
+// there the email code comes first and Google second.
+const siEmailFirst = () => { try { return !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches) && /iPhone|iPad|iPod/.test(navigator.userAgent || ''); } catch { return false; } };
+const signInFormHTML = (msg, email = '') => {
+  const p = siPending(); if (p) return signInCodeHTML(p.e);
+  const oa = oauthOn().length ? `<div class="oauth">${oauthOn().map(([k, l]) => `<a class="btn oauth-${k}" data-si-oauth="${k}" href="${esc(oauthURL(k))}">${esc(t(l))}</a>`).join('')}</div>` : '';
+  const em = `<div class="field"><label for="si-email">${t('Your email')}</label><div class="search"><input id="si-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(email)}"><button type="button" class="btn primary" data-si="send">${t('Send code')}</button></div></div>
+    <p class="hint" role="status" aria-live="polite">${esc(msg || t('We’ll email you a 6-digit code. No password.'))}</p>`;
+  if (!oa) return `<div class="signin">${em}</div>`;
+  return siEmailFirst() ? `<div class="signin">${em}<p class="or muted small">${t('or')}</p>${oa}</div>` : `<div class="signin">${oa}<p class="or muted small">${t('or sign in with email')}</p>${em}</div>`;
+};
+const siSendErr = (e) => /after \d+ seconds?/i.test(e.message || '') ? t('Wait a minute, then send a new code.')
+  : /rate|too many|seconds/i.test(e.message || '') ? t('Sign-in email limit reached for now. Use Continue with Google, or try again in an hour.')
+  : t('Couldn’t send the code.') + ' ' + (e.message || t('Try again.'));
 async function signInSubmit(root, after) {
   const inp = root.querySelector('#si-email'); const hint = root.querySelector('.signin .hint'); const btn = root.querySelector('[data-si="send"]');
+  if (!inp) return; // already on the code step
   const email = (inp.value || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { hint.textContent = t('Enter the email address you want to sign in with.'); inp.focus(); return; }
   if (navigator.onLine === false) { hint.textContent = t('Offline') + ' · ' + t('Sign in when you’re back online.'); return; }
   btn.disabled = true; hint.textContent = t('Sending…');
-  try { if (after) after(); await sendMagicLink(email); LS.set('signinEmail', email); root.querySelector('.signin').outerHTML = `<div class="signin sent"><p><b>${t('Check your email.')}</b> ${esc(t('We sent a sign-in link to {e}. Open it on this device to finish.', { e: email }))}</p><button type="button" class="link" data-si="retry">${t('Use a different email')}</button></div>`; }
-  catch (e) { btn.disabled = false; hint.textContent = /rate|too many|seconds/i.test(e.message || '') ? t('Sign-in email limit reached for now. Use Continue with Google, or try the email link again in an hour.') : t('Couldn’t send the link.') + ' ' + (e.message || t('Try again.')); }
+  try {
+    if (after) after(); await sendMagicLink(email); LS.set('signinEmail', email); LS.set('siPending', { e: email, at: Date.now() });
+    const box = root.querySelector('.signin'); box.outerHTML = signInCodeHTML(email); const ci = root.querySelector('#si-code'); if (ci) ci.focus();
+  } catch (e) { btn.disabled = false; hint.textContent = siSendErr(e); }
 }
 // a step waiting on a sign-in (an import, Share, Save): kept 30 minutes with its time, taken once, then forgotten. An old
 // one (a failed sign-in long ago, or the older untimed form) is dropped, so it can never reopen or re-import a past page
@@ -5768,13 +5796,56 @@ const PEND_MS = 30 * 60 * 1000;
 function pendSet(k, v) { LS.set(k, { ...v, at: Date.now() }); }
 function pendTake(k) { const v = LS.get(k); LS.del(k); return v && typeof v === 'object' && v.at > Date.now() - PEND_MS && v.at <= Date.now() + 60000 ? v : null; }
 let SU_RESUME = null; // set by authReturn for #setup: the import that asked for the sign-in
+async function signInVerify(box) {
+  const inp = box.querySelector('#si-code'), hint = box.querySelector('.hint'), btn = box.querySelector('[data-si="verify"]');
+  const email = box.dataset.siTo || ''; const code = (inp.value || '').replace(/\D/g, '');
+  if (code.length !== 6) { hint.textContent = t('Enter the 6-digit code from the email.'); inp.focus(); return; }
+  if (navigator.onLine === false) { hint.textContent = t('Offline') + ' · ' + t('Sign in when you’re back online.'); return; }
+  if (box._busy) return; box._busy = true; btn.disabled = true; hint.textContent = t('Checking…');
+  try { await verifyCode(email, code); }
+  catch (e) {
+    box._busy = false; btn.disabled = false; inp.focus(); inp.select();
+    const m = e.message || '';
+    hint.textContent = /expired|invalid/i.test(m) ? t('That code is wrong or has expired. Check the newest email, or send a new code.')
+      : /rate|too many|seconds/i.test(m) ? t('Too many tries. Wait a minute, then try again.')
+      : isNetErr(e) ? t('Couldn’t check the code. Check your connection and try again.') : t('Couldn’t check the code.') + ' ' + (m || t('Try again.'));
+    return;
+  }
+  document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch { /* gone */ } });
+  afterAuth(true);
+}
+async function signInResend(box) {
+  const email = box.dataset.siTo || ''; const hint = box.querySelector('.hint'); const b = box.querySelector('[data-si="resend"]');
+  if (navigator.onLine === false) { hint.textContent = t('Offline') + ' · ' + t('Sign in when you’re back online.'); return; }
+  b.disabled = true; hint.textContent = t('Sending…');
+  try { await sendMagicLink(email); LS.set('siPending', { e: email, at: Date.now() }); hint.textContent = t('New code sent. Use the one in the newest email.'); }
+  catch (e) { hint.textContent = siSendErr(e); }
+  setTimeout(() => { b.disabled = false; }, 30000);
+}
+// the code step, wherever the sign-in form is (pages, sheets, dialogs): handled here once, before the screen's own handlers
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.signin.sent [data-si]'); if (!b) return;
+  const box = b.closest('.signin.sent'); e.preventDefault(); e.stopPropagation();
+  if (b.dataset.si === 'verify') signInVerify(box);
+  else if (b.dataset.si === 'resend') signInResend(box);
+  else if (b.dataset.si === 'retry') { const em = box.dataset.siTo || LS.get('signinEmail') || ''; const root = box.parentElement; LS.del('siPending'); box.outerHTML = signInFormHTML('', em); const i = root && root.querySelector('#si-email'); if (i) i.focus(); }
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'si-code') { e.preventDefault(); e.stopPropagation(); signInVerify(e.target.closest('.signin.sent')); } }, true);
+// typed, autofilled from Mail or pasted ("622 034", "Your 1LinkTrip code: 622034"): keep the 6 digits; at 6 it checks itself
+const siCodeOf = (raw) => { const d = raw.replace(/\D/g, ''); if (d.length <= 6) return d; const m = raw.match(/(?<!\d)\d{6}(?!\d)/); return m ? m[0] : d.slice(0, 6); };
+document.addEventListener('input', (e) => { if (e.target.id !== 'si-code') return; const v = siCodeOf(e.target.value); if (v !== e.target.value) e.target.value = v; if (v.length === 6) signInVerify(e.target.closest('.signin.sent')); });
 async function authReturn() {
   $('#app').innerHTML = `<main class="land"><section class="broken"><h1>${t('Signing you in…')}</h1></section></main>`;
   let session = null;
   try { const c = await sb(); const r = await c.auth.getSession(); session = r.data && r.data.session; } catch { /* below */ }
   history.replaceState(null, '', siteBase());
   if (!session) { LS.del('pendingPublish'); return renderMine('', 'That sign-in link has expired or was already used. Send yourself a new one.'); }
-  LS.set('signedIn', true);
+  return afterAuth(false);
+}
+// Signed in (the email link's return, Google's, or a code typed in the app): finish what sign-in was started for.
+// inApp: a code typed here; with nowhere recorded to go, stay on this screen instead of opening My pages.
+async function afterAuth(inApp) {
+  LS.set('signedIn', true); LS.del('siPending');
   const pp = LS.get('pendingPlanner'); LS.del('pendingPlanner'); // signed in from a co-planner invite: join, then open the page
   if (pp && pp.tok && SLUG_RE.test(pp.slug || '')) { await plannerJoin(pp.tok); history.replaceState(null, '', siteBase() + '?e=' + pp.slug); return route(); }
   const sync = acctSyncAll(); // this device's pages join the account
@@ -5787,6 +5858,7 @@ async function authReturn() {
   SU_RESUME = back === '#setup' && (pu || pd) ? { url: pu && pu.url, utype: pu && pu.type, doc: pd } : null;
   if (back && back !== '#mine' && /^#(mine|new|setup|page=[\w-]+$|guests\/[0-9a-f-]{36}$)/.test(back)) { history.replaceState(null, '', siteBase() + back); return route(); }
   if (back && /^\?e=[a-z0-9-]+(#t=[a-z]+)?$/.test(back)) { history.replaceState(null, '', siteBase() + back); return route(); } // a guest signed in on a hosted page
+  if (inApp && back !== '#mine') { await sync; return route(); }
   history.replaceState(null, '', siteBase() + '#mine'); await sync; renderMine('');
 }
 

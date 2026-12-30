@@ -712,6 +712,7 @@ dialog.place-sheet::backdrop { background: rgba(10, 12, 18, .45); }
 .pc-photo figcaption { font-size: .7rem; color: var(--muted, var(--slate)); padding: 4px 8px; }
 .g-attr { margin-top: 6px; }
 .oauth { display: grid; gap: 8px; margin-bottom: 4px; } .oauth .btn { width: 100%; justify-content: center; } .or { text-align: center; margin: 4px 0 8px; }
+.signin #si-code { font-size: 20px; letter-spacing: .25em; font-variant-numeric: tabular-nums; } .signin .si-alt { margin: 8px 0 0; font-size: 14px; } .signin.sent .field { margin-top: 8px; } .signin.sent .hint { margin-top: 6px; }
 
 /* home: My pages and samples */
 .ex-card { position: relative; color: inherit; }
