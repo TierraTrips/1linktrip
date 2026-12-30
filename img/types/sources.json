@@ -2,11 +2,10 @@
  "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap). Dec 26 2026: celebration, gameday, music, race replaced (Dylan picks). Dec 29 2026: photos back on the type cards (Dylan): <type>-m.webp = 288x288 and <type>-t.webp = 144x144 centre crops of <type>.webp.",
  "photos": {
   "wedding": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Aisle_for_a_Wedding_%28Unsplash%29.jpg",
-   "file": "File:Aisle for a Wedding (Unsplash).jpg",
-   "license": "CC0",
-   "author": "Shardayyy Photography shardayyy",
-   "credit": "https://unsplash.com/photos/fJzmPe-a0eU Image at the Wayback Machine Gallery at the Wayback Machine"
+   "page": "https://unsplash.com/photos/bouquet-of-assorted-color-flowers-hanged-on-brown-plank-with-white-textile-x40Q9jrEVT0",
+   "license": "Unsplash License",
+   "author": "Samantha Gades (Unsplash)",
+   "note": "Dec 29 2026: Dylan's own pick."
   },
   "race": {
    "page": "https://unsplash.com/photos/people-running-on-gray-asphalt-road-during-daytime-QDv-uBc-poY",
@@ -81,11 +80,10 @@
    "note": "Dec 29 2026: Dylan's own pick (replaces the golden-stage photo from earlier the same day)."
   },
   "celebration": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Orange_sunset_celebration_(Unsplash).jpg",
-   "file": "File:Orange sunset celebration (Unsplash).jpg",
-   "license": "CC0",
-   "author": "Levi Guzman homeschool",
-   "credit": "https://unsplash.com/photos/zdSoe8za6Hs Image at the Wayback Machine Gallery at the Wayback Machine"
+   "page": "https://unsplash.com/photos/green-red-and-white-fireworks-on-sky-at-nighttime-gdTxVSAE5sk",
+   "license": "Unsplash License",
+   "author": "Ray Hennessy (Unsplash)",
+   "note": "Dec 29 2026: Dylan's own pick."
   }
  },
  "icons": {
