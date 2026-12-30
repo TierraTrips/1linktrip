@@ -410,7 +410,7 @@ const LS = {
 // that file exists, by 404.html (the same app). Either way the app reads the name from the path and opens the page as if
 // the address were ?e=<slug>, keeping the pretty address. ?e= links keep working; a page's old names keep opening it and
 // move the address to its current name. "/<name>&g=…" (a ?e= style suffix glued on) is read as "/<name>?g=…".
-const APP_ROOT = (() => { try { const s = document.currentScript && document.currentScript.src; if (s) return new URL('./', s).pathname; } catch {} return '/'; })();
+const APP_ROOT = (() => { try { const s = document.currentScript && document.currentScript.src; if (s) return new URL(/\/js\/core\.js(\?|$)/.test(s) ? '../' : './', s).pathname; } catch {} return '/'; })(); // js/core.js: the site root is one up
 const NAME_RE = /^(?!.*--)[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 // kept in step with ep_private.name_reserved() (the server has the final say)
 const NAME_RESERVED = new Set(('about account accounts admin administrator ai api app apps apple-touch-icon assets auth billing blog book booking brand ' +
@@ -756,7 +756,7 @@ async function nearby(lat, lon) {
   return osmNearby(lat, lon);
 }
 async function osmNearby(lat, lon) {
-  const key = osmKey(lat, lon);
+  const key = osmKey(lat, lon); await need('OSM_SNAPSHOTS').catch(() => {}); // the example venues' places (osm-snapshots.js, loaded when first needed)
   const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[key]; if (snap) return snap;
   const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return c.d;
   if (memo.has(key)) return memo.get(key);
@@ -5009,7 +5009,7 @@ function renderSetup() {
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
   suRender();
 }
-const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') renderEvent(SU.cfg, p, { preview: true }); }, 250);
+const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') { if (needed('guest')) renderEvent(SU.cfg, p, { preview: true }); else need('guest').then(() => { if (SU && document.body.contains(p)) suPreview(); }, () => {}); } }, 250);
 function suTicket(c) {
   const g = (v, ph) => v ? esc(v) : `<span class="ghost">${ph}</span>`;
   const air = c.venue ? pickAirport(airFor(c), null, []) : null;
@@ -5540,6 +5540,8 @@ async function renderHosted(slug, tab) {
       if (hh && hh.people) { hosted.hh = { tok: htok, ...hh, trOff: !('travel' in hh), seats: Array.isArray(seats) ? seats : [], inv: inv && inv.path ? inv : null }; try { sessionStorage.setItem(k, '1'); } catch {} } else LS.del('hh:' + row.id); }
     catch { /* offline: the page without the household form */ }
   } else if (!htok && !pagesAll().some(p => p.hosted && p.hosted.id === row.id)) pageOpenOnce(row);
+  // the organizer's own page opens in the editor; the page's language: their code and table, before drawing (split loading)
+  await need(pagesAll().some(p => p.hosted && p.hosted.id === row.id) ? 'builder' : '', 'lang:' + guestLangPick(cfg), hosted.hh && hosted.hh.lang ? 'lang:' + hosted.hh.lang : '').catch(() => {});
   LANG = guestLangPick(cfg);
   if (hosted.hh && hosted.hh.lang && !locQ().get('lang') && !LS.get('lang') && pageLangs(cfg).includes(hosted.hh.lang)) LANG = hosted.hh.lang;
   document.documentElement.lang = LANG; document.documentElement.dir = RTL.has(LANG) ? 'rtl' : 'ltr';
@@ -5878,6 +5880,7 @@ const acctOsm = new Map(); // pid → the nearby-places snapshot last stored wit
 async function hostConfig(pid, cfg, fetchOsm) {
   const config = normalize(clone(cfg));
   if (config.venue) { // guests then skip the slow public Overpass servers
+    await need('OSM_SNAPSHOTS').catch(() => {});
     const v = config.venue; const cached = LS.get('c4:' + osmKey(v.lat, v.lon)); const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[osmKey(v.lat, v.lon)];
     const osm = snap || (cached && cached.d) || (fetchOsm ? await Promise.race([osmNearby(v.lat, v.lon).catch(() => null), sleep(15000).then(() => null)]) : null) || acctOsm.get(pid) || config.osm;
     if (osm) { config.osm = { ...osm, snapshot: osm.snapshot || todayYMD() }; acctOsm.set(pid, osm); }
@@ -7033,7 +7036,7 @@ const loadScript = (src) => new Promise((res, rej) => { const s = document.creat
 async function orgBoot() {
   LANG = uiLang(); document.documentElement.lang = LANG;
   $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p class="muted">${t('Loading…')}</p></div></main>`;
-  try { await loadScript('org-demos.js'); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
+  try { await Promise.all([loadScript('org-demos.js'), need('org', ...GUEST_NEEDS, ...__EP.langs())]); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
   if (window.EXAMPLES_TR === undefined) { window.EXAMPLES_TR = null; await loadScript('examples-tr.js').catch(() => {}); }
   const exId = DEMOS[ORG.k]; const cfg = normalize(clone(window.EXAMPLES[exId])); delete cfg.demoTrip;
   if (window.EXAMPLES_TR && window.EXAMPLES_TR[exId]) cfg.tr = clone(window.EXAMPLES_TR[exId]);
@@ -7097,6 +7100,8 @@ function wireLanding() {
     const si = e.target.closest('[data-si]'); if (si && si.dataset.si === 'send') { signInSubmit(si.closest('[data-hm-ai-signin], [data-hm-doc-signin]'), () => LS.set('afterSignIn', '#setup')); return; }
   });
   m.addEventListener('submit', (e) => { if (e.target.matches('[data-hm-url-form]')) { e.preventDefault(); hmUrlGo(); } });
+  // the box's importer (and the editor it opens) start loading as soon as the box is used (split loading)
+  ['focusin', 'dragenter', 'pointerdown'].forEach(ev => m.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('[data-hm-drop], [data-hm-url-form]') && !needed(BUILDER_NEEDS)) need(BUILDER_NEEDS).catch(() => {}); }, { passive: true }));
   m.addEventListener('change', (e) => {
     const el = e.target;
     if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
@@ -9072,9 +9077,10 @@ const importProgress = (() => {
 // opened only once there is a session (signed out, the import asks to sign in at once: no sheet flashing past)
 const importProgressFor = async (kind, src) => { try { if (!(await sbUser())) return null; } catch { return null; } return importProgress.open({ kind, src }); };
 async function startFromWebsite(url, msgEl, type, opts = {}) {
+  const codeReady = need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
-  const prog = await importProgressFor('site', hostOf(url));
+  const prog = await importProgressFor('site', hostOf(url)); await codeReady;
   try { await siteImport(url, say, type, opts, prog); } catch (e) { if (prog) prog.close(); throw e; }
 }
 async function siteImport(url, say, type, opts, prog) {
@@ -9114,11 +9120,12 @@ function suAIHTML() {
 // "Start from a document": the same reader as Upload a document in the builder (ai-import mode doc), filling a new page
 // (type, title, dates, venue or route, schedule, notes, sections), then on to the builder like Start from a website.
 async function startFromDocument(file, msgEl, type, opts = {}) {
+  const codeReady = need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error(t('Use a PDF or a photo.'));
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
   say('Reading your document and filling in your page…');
-  const prog = await importProgressFor('doc', cleanText(file.name || '', 80));
+  const prog = await importProgressFor('doc', cleanText(file.name || '', 80)); await codeReady;
   try { await docImport(file, say, type, opts, prog); } catch (e) { if (prog) prog.close(); throw e; }
 }
 async function docImport(file, say, type, opts, prog) {
@@ -13497,7 +13504,48 @@ async function pathResolve(bg) {
   if (cur !== P.name) { P.name = cur; P.path = APP_ROOT + cur; try { history.replaceState(history.state, '', APP_ROOT + cur + location.search + location.hash); } catch { /* keep */ } }
   if (r.slug !== P.slug) { P.slug = r.slug; P.checked = true; route(); } else if (!bg) route();
 }
+// The code of every screen but the home is in js/<chunk>.js, made from this file by tools/split.mjs (speed, Dylan 12/30):
+// before a screen is drawn its chunks, data files and interface language load (in parallel), with the loading skeleton
+// showing meanwhile. Anything not listed here still works (its first use loads it), only without the skeleton.
+const GUEST_NEEDS = ['guest', 'AIRPORTS', 'REGIONAL_AIRLINES', 'LZString', 'EXAMPLES']; // a page draws its travel tab (airports, airlines), its edit-a-copy link (lz-string), sample checks (examples)
+const BUILDER_NEEDS = ['builder', ...GUEST_NEEDS];
+function routeNeeds() {
+  const full = location.hash.slice(1); const [h] = full.split('&t='); const q = new URLSearchParams(location.search);
+  const guestLang = () => { const l = (q.get('lang') || '').slice(0, 2).toLowerCase(); return 'lang:' + (LOCALES[l] ? l : pickLang()); };
+  const GU = GUEST_NEEDS;
+  if (ORG) return [];
+  if ((PATH && (h === '' || h.startsWith('t='))) || (q.get('e') && (h === '' || h.startsWith('t=')))) return [...GU, guestLang()];
+  if (q.get('demo') && (h === '' || h.startsWith('t='))) return [...GU, guestLang()];
+  if (h.startsWith('guests/')) return ['org', ...GU, ...__EP.langs()]; // the lists read column names in every language (otNames)
+  if (h.startsWith('e=')) return [...GU, guestLang()];
+  if (h.startsWith('ex=')) return [...GU, guestLang()];
+  if (h.startsWith('edit=')) return [...BUILDER_NEEDS, 'lang:' + uiLang()];
+  if (h.startsWith('edit-ex=')) return [...BUILDER_NEEDS, 'lang:' + uiLang()];
+  if (h === 'examples' || h === 'planners') return ['EXAMPLES', 'AIRPORTS', 'lang:' + uiLang()]; // the cards' dates (airport time zones)
+  if (h.startsWith('page=') || h.startsWith('dup=') || (h === 'new' && (LS.get('draft') || {}).title)) return [...BUILDER_NEEDS, 'lang:' + uiLang()];
+  return ['lang:' + uiLang()];
+}
+// what a screen is likely to need next, loaded in the background once it is drawn: setup's later steps (the editor's code),
+// a page's maps (Leaflet), opened from its tabs and detail sheets
+function routeLater() {
+  const h = location.hash.slice(1).split('&t=')[0]; const xs = h === 'setup' || h === 'new' ? BUILDER_NEEDS : needed('guest') ? ['L'] : [];
+  if (xs.length && !needed(xs)) setTimeout(() => need(xs).catch(() => {}), 300);
+}
+let routeWait = '', routeOnce = false;
+function routeReady() {
+  const xs = routeNeeds(); if (navigator.onLine === false) xs.push(...__EP.all()); // offline: everything, from the cache (Safari can't load on first use offline)
+  // a language switch on a screen already loaded draws at once (its table loads on first use, synchronously)
+  if (needed(xs) || (routeOnce && needed(xs.filter(x => !x.startsWith('lang:'))))) { routeWait = ''; return true; }
+  const at = location.href; if (routeWait === at) return false; routeWait = at;
+  if (!$('#app .skel')) $('#app').innerHTML = `<div class="viewer"><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
+  need(xs).catch(() => {}).then(() => { if (routeWait !== at) return; routeWait = ''; if (location.href === at) { routeForce = true; route(); } });
+  return false;
+}
+let routeForce = false;
 function route() {
+  if (routeForce) routeForce = false; else if (!routeReady()) return;
+  routeOnce = true;
+  routeLater();
   if (B && B.pushT) acctPushNow(); // leaving the builder: save to the account now
   const full = location.hash.slice(1);
   if (/(^|&)(access_token|error_description|error_code)=/.test(full)) return authReturn();

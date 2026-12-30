@@ -26,24 +26,16 @@ if (!location.hash.slice(1) && !/[?&](e|demo)=/.test(location.search) && /\/(ind
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Public+Sans:wght@400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="home.css">
 </head>
 <body>
 <div id="app" aria-live="polite"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="airports.js"></script>
-<script src="airlines.js"></script>
-<script src="examples.js"></script>
-<script src="osm-snapshots.js"></script>
-<script src="qrcode.js"></script>
-<script src="i18n.js"></script>
 <script src="supabase-config.js"></script>
 <script src="google-config.js"></script>
-<script src="app.js"></script>
+<!-- js/ and i18n/ are generated from app.js and i18n.js by tools/split.mjs: edit those, then run node tools/split.mjs -->
+<script src="js/core.js"></script>
 <script>
 // Service worker: offline shell. When a new version takes over an open page, offer a one-tap reload.
 if ('serviceWorker' in navigator) addEventListener('load', () => {
@@ -56,8 +48,10 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
   // the header photos this visit showed before the worker took over (it does not precache them): hand them over for offline
   const warm = () => navigator.serviceWorker.ready.then(r => r.active && r.active.postMessage({ type: 'warm', urls: performance.getEntriesByType('resource').map(e => e.name).filter(u => /\/img\/types\//.test(u)) })).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', warm);
+  // the code, data and language files of screens not opened yet (js/core.js knows them), once this visit has settled
+  const warmFiles = () => navigator.serviceWorker.ready.then(r => r.active && window.__EP && r.active.postMessage({ type: 'warm', urls: __EP.warmList() })).catch(() => {});
   navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(reg => {
-    warm();
+    warm(); navigator.serviceWorker.ready.then(() => (window.requestIdleCallback || setTimeout)(warmFiles));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
 });

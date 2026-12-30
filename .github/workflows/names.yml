@@ -21,13 +21,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Write 404.html and <name>.html
         run: node .github/names.mjs
+      # js/ and i18n/ are made from app.js and i18n.js (tools/split.mjs): kept in step here too, in case a push forgot to run it
+      - name: Split app.js and i18n.js
+        run: node tools/split.mjs
       - name: Commit and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name '1LinkTrip names'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A -- '*.html'
+          git add -A -- '*.html' js i18n
           if git diff --cached --quiet; then echo 'nothing changed'; exit 0; fi
           git commit -q -m 'Page names: link-preview pages'
           for i in 1 2 3 4 5; do
@@ -38,7 +41,7 @@ jobs:
               exit 0
             fi
             sleep $((i * 3))
-            git fetch -q origin main && git reset -q --hard origin/main && node .github/names.mjs && git add -A -- '*.html'
+            git fetch -q origin main && git reset -q --hard origin/main && node .github/names.mjs && node tools/split.mjs && git add -A -- '*.html' js i18n
             if git diff --cached --quiet; then echo 'nothing changed after sync'; exit 0; fi
             git commit -q -m 'Page names: link-preview pages'
           done

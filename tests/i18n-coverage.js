@@ -64,8 +64,11 @@ async function newCtx(browser, lang, mode) {
   await ctx.route(/googleapis|gstatic|overpass|nominatim|maps\.mail\.ru|open-meteo|tile\.openstreetmap|timeapi|photon|supabase\.co/, r => r.abort());
   // mode 'pseudo': every key → ⟦key⟧; 'real': the table, misses recorded
   await ctx.addInitScript(([L, mode]) => { let v; window.__miss = [];
-    Object.defineProperty(window, 'EP_I18N', { configurable: true, get: () => v, set: (o) => { const tb = o[L] || {};
-      o[L] = new Proxy(tb, { get: (t, k) => { if (typeof k !== 'string') return t[k]; if (mode === 'pseudo') return '⟦' + k + '⟧'; if (!(k in t)) window.__miss.push(k); return t[k]; } }); v = o; } }); }, [lang, mode]);
+    // js/core.js sets window.EP_I18N once (its tables load per language, i18n/<lang>.js, on first use): wrap the one for L as it's read
+    const wrap = (tb) => new Proxy(tb, { get: (t, k) => { if (typeof k !== 'string') return t[k]; if (mode === 'pseudo') return '⟦' + k + '⟧'; if (!(k in t)) window.__miss.push(k); return t[k]; } });
+    let w = null, raw = null;
+    Object.defineProperty(window, 'EP_I18N', { configurable: true, get: () => v, set: (o) => {
+      v = new Proxy(o, { get: (t, k) => { if (k !== L) return t[k]; const tb = t[k] || {}; if (tb !== raw) { raw = tb; w = wrap(tb); } return w; } }); } }); }, [lang, mode]);
   return ctx;
 }
 async function screens(page, kind, url, cb) {
