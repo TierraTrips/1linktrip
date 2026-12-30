@@ -15,11 +15,10 @@
    "note": "Dec 29 2026: Dylan's own pick. Cropped to the runners (empty road below removed)."
   },
   "conference": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Vice_President_Pence_at_the_2019_International_Astronautical_Congress_Opening_Ceremony_(48943045288).jpg",
-   "file": "File:Vice President Pence at the 2019 International Astronautical Congress Opening Ceremony (48943045288).jpg",
-   "license": "Public domain (US government work)",
-   "author": "The White House",
-   "use": "Conference: header photo on the home and setup hero (Dylan 12/27, C1)."
+   "page": "https://unsplash.com/photos/people-sitting-on-chair-inside-room-ID1yWa1Wpx0",
+   "license": "Unsplash License",
+   "author": "Wan San Yip (Unsplash)",
+   "note": "Dec 29 2026: Dylan's own pick."
   },
   "concert": {
    "commons": "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg",
@@ -76,11 +75,10 @@
    "use": "Something else: header photo on the home and setup hero (Dylan 12/27, E6)."
   },
   "music": {
-   "commons": "https://commons.wikimedia.org/wiki/File:Audience_enjoying_a_concert_(Unsplash).jpg",
-   "file": "File:Audience enjoying a concert (Unsplash).jpg",
-   "license": "CC0",
-   "author": "Yvette de Wit (Unsplash)",
-   "note": "Dec 29 2026: Dylan's pick (concert option 1)."
+   "page": "https://unsplash.com/photos/group-of-people-in-front-of-stage-ZhQCZjr9fHo",
+   "license": "Unsplash License",
+   "author": "Aditya Chinchure (Unsplash)",
+   "note": "Dec 29 2026: Dylan's own pick (replaces the golden-stage photo from earlier the same day)."
   },
   "celebration": {
    "commons": "https://commons.wikimedia.org/wiki/File:Orange_sunset_celebration_(Unsplash).jpg",
