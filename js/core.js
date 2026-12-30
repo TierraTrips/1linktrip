@@ -2,7 +2,7 @@
 'use strict';
 var __EP = (() => {
   const S = document.currentScript, BASE = new URL('..', S && S.src || location.href).href; // the site root (js/ is one level down)
-  const C = {"guest":"js/guest.js?v=3294145c65","builder":"js/builder.js?v=d8280627c5","org":"js/org.js?v=ddf8be6a97"}; // chunk → file (versioned)
+  const C = {"guest":"js/guest.js?v=09e0f1f510","builder":"js/builder.js?v=d8280627c5","org":"js/org.js?v=ddf8be6a97"}; // chunk → file (versioned)
   const LAZY = {"LZString":{"f":"https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"},"L":{"f":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","css":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"},"AIRPORTS":{"f":"airports.js"},"AIRPORT_TZ":{"f":"airports.js"},"REGIONAL_AIRLINES":{"f":"airlines.js"},"EXAMPLES":{"f":"examples.js"},"OSM_SNAPSHOTS":{"f":"osm-snapshots.js"},"qrcode":{"f":"qrcode.js"}}; // window property → file that defines it
   const LANGS = ["es","fr","pt","de","it","ja"], LV = {"es":"e5df48b556","fr":"193a09e4b0","pt":"2b1d76bdf1","de":"efab9a1350","it":"9f0ea67a68","ja":"c627ce5000"};
   const ran = new Set(), busy = new Map(), files = new Map(), sync = [];
@@ -56,7 +56,6 @@ var __EP = (() => {
   if (navigator.onLine === false) setTimeout(offline); addEventListener('offline', offline);
   return { need, has, needSync, booted: () => { booting = false; }, run: (n) => !ran.has(n) && !!ran.add(n), sync, warmList, langFile: (l) => LANGS.includes(l) ? abs(langFile(l)) : '', all: () => [...Object.keys(C), ...Object.keys(LAZY)], langs: () => LANGS.map(l => 'lang:' + l), chunks: C };
 })();
-var need = __EP.need, needed = __EP.has;
 function __epStub(c, n) {
   const f = function () { __EP.needSync(c, n); const g = window[n]; if (g === f) throw new Error(n + ' is not in chunk ' + c); return new.target ? Reflect.construct(g, arguments) : g.apply(this, arguments); };
   return f;
@@ -426,6 +425,7 @@ var wireSendTo = __epStub("guest", "wireSendTo");
 var withIds = __epStub("guest", "withIds");
 var withQ = __epStub("guest", "withQ");
 var zonedMs = __epStub("guest", "zonedMs");
+if (!window.__EP) window.__EP = { need: () => Promise.resolve(), has: () => true, all: () => [], langs: () => [] };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1403,7 +1403,7 @@ function renderSetup() {
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
   suRender();
 }
-const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') { if (needed('guest')) renderEvent(SU.cfg, p, { preview: true }); else need('guest').then(() => { if (SU && document.body.contains(p)) suPreview(); }, () => {}); } }, 250);
+const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') { if (__EP.has('guest')) renderEvent(SU.cfg, p, { preview: true }); else __EP.need('guest').then(() => { if (SU && document.body.contains(p)) suPreview(); }, () => {}); } }, 250);
 function suTicket(c) {
   const g = (v, ph) => v ? esc(v) : `<span class="ghost">${ph}</span>`;
   const air = c.venue ? pickAirport(airFor(c), null, []) : null;
@@ -2061,7 +2061,7 @@ const loadScript = (src) => new Promise((res, rej) => { const s = document.creat
 async function orgBoot() {
   LANG = uiLang(); document.documentElement.lang = LANG;
   $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p class="muted">${t('Loading…')}</p></div></main>`;
-  try { await Promise.all([loadScript('org-demos.js'), need('org', ...GUEST_NEEDS, ...__EP.langs())]); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
+  try { await Promise.all([loadScript('org-demos.js'), __EP.need('org', ...GUEST_NEEDS, ...__EP.langs())]); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
   if (window.EXAMPLES_TR === undefined) { window.EXAMPLES_TR = null; await loadScript('examples-tr.js').catch(() => {}); }
   const exId = DEMOS[ORG.k]; const cfg = normalize(clone(window.EXAMPLES[exId])); delete cfg.demoTrip;
   if (window.EXAMPLES_TR && window.EXAMPLES_TR[exId]) cfg.tr = clone(window.EXAMPLES_TR[exId]);
@@ -2111,7 +2111,7 @@ function wireLanding() {
     const si = e.target.closest('[data-si]'); if (si && si.dataset.si === 'send') { signInSubmit(si.closest('[data-hm-ai-signin], [data-hm-doc-signin]'), () => LS.set('afterSignIn', '#setup')); return; }
   });
   m.addEventListener('submit', (e) => { if (e.target.matches('[data-hm-url-form]')) { e.preventDefault(); hmUrlGo(); } });
-  ['focusin', 'dragenter', 'pointerdown'].forEach(ev => m.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('[data-hm-drop], [data-hm-url-form]') && !needed(BUILDER_NEEDS)) need(BUILDER_NEEDS).catch(() => {}); }, { passive: true }));
+  ['focusin', 'dragenter', 'pointerdown'].forEach(ev => m.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('[data-hm-drop], [data-hm-url-form]') && !__EP.has(BUILDER_NEEDS)) __EP.need(BUILDER_NEEDS).catch(() => {}); }, { passive: true }));
   m.addEventListener('change', (e) => {
     const el = e.target;
     if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
@@ -2344,7 +2344,7 @@ const importProgress = (() => {
 })();
 const importProgressFor = async (kind, src) => { try { if (!(await sbUser())) return null; } catch { return null; } return importProgress.open({ kind, src }); };
 async function startFromWebsite(url, msgEl, type, opts = {}) {
-  const codeReady = need(BUILDER_NEEDS).catch(() => {});
+  const codeReady = __EP.need(BUILDER_NEEDS).catch(() => {});
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
   const prog = await importProgressFor('site', hostOf(url)); await codeReady;
@@ -2362,7 +2362,7 @@ function suAIHTML() {
       <p class="hint" data-su-doc-msg role="status" aria-live="polite"></p><div data-su-doc-signin></div></div></div>`;
 }
 async function startFromDocument(file, msgEl, type, opts = {}) {
-  const codeReady = need(BUILDER_NEEDS).catch(() => {});
+  const codeReady = __EP.need(BUILDER_NEEDS).catch(() => {});
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error(t('Use a PDF or a photo.'));
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
@@ -2999,16 +2999,16 @@ function routeNeeds() {
   return ['lang:' + uiLang()];
 }
 function routeLater() {
-  const h = location.hash.slice(1).split('&t=')[0]; const xs = h === 'setup' || h === 'new' ? BUILDER_NEEDS : needed('guest') ? ['L'] : [];
-  if (xs.length && !needed(xs)) setTimeout(() => need(xs).catch(() => {}), 300);
+  const h = location.hash.slice(1).split('&t=')[0]; const xs = h === 'setup' || h === 'new' ? BUILDER_NEEDS : __EP.has('guest') ? ['L'] : [];
+  if (xs.length && !__EP.has(xs)) setTimeout(() => __EP.need(xs).catch(() => {}), 300);
 }
 let routeWait = '', routeOnce = false;
 function routeReady() {
   const xs = routeNeeds(); if (navigator.onLine === false) xs.push(...__EP.all());
-  if (needed(xs) || (routeOnce && needed(xs.filter(x => !x.startsWith('lang:'))))) { routeWait = ''; return true; }
+  if (__EP.has(xs) || (routeOnce && __EP.has(xs.filter(x => !x.startsWith('lang:'))))) { routeWait = ''; return true; }
   const at = location.href; if (routeWait === at) return false; routeWait = at;
   if (!$('#app .skel')) $('#app').innerHTML = `<div class="viewer"><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
-  need(xs).catch(() => {}).then(() => { if (routeWait !== at) return; routeWait = ''; if (location.href === at) { routeForce = true; route(); } });
+  __EP.need(xs).catch(() => {}).then(() => { if (routeWait !== at) return; routeWait = ''; if (location.href === at) { routeForce = true; route(); } });
   return false;
 }
 let routeForce = false;

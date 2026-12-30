@@ -1,6 +1,9 @@
 /* 1LinkTrip — static event microsite builder. No backend: events live in the URL hash. */
 (() => {
 'use strict';
+// split loading (tools/split.mjs): js/core.js provides __EP (load a screen's code, data, language); app.js run on its own
+// (an old cached page) has all of it already
+if (!window.__EP) window.__EP = { need: () => Promise.resolve(), has: () => true, all: () => [], langs: () => [] };
 
 // ---------- small utilities ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -756,7 +759,7 @@ async function nearby(lat, lon) {
   return osmNearby(lat, lon);
 }
 async function osmNearby(lat, lon) {
-  const key = osmKey(lat, lon); await need('OSM_SNAPSHOTS').catch(() => {}); // the example venues' places (osm-snapshots.js, loaded when first needed)
+  const key = osmKey(lat, lon); await __EP.need('OSM_SNAPSHOTS').catch(() => {}); // the example venues' places (osm-snapshots.js, loaded when first needed)
   const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[key]; if (snap) return snap;
   const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return c.d;
   if (memo.has(key)) return memo.get(key);
@@ -5009,7 +5012,7 @@ function renderSetup() {
   $('#app').innerHTML = `<div class="setup"><div class="su-main"></div><div class="su-preview"><div class="su-tag">${t('Preview')}</div><div class="b-frame" id="su-frame"></div></div></div>`;
   suRender();
 }
-const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') { if (needed('guest')) renderEvent(SU.cfg, p, { preview: true }); else need('guest').then(() => { if (SU && document.body.contains(p)) suPreview(); }, () => {}); } }, 250);
+const suPreview = debounce(() => { const p = $('#su-frame'); if (p && getComputedStyle(p.parentElement).display !== 'none') { if (__EP.has('guest')) renderEvent(SU.cfg, p, { preview: true }); else __EP.need('guest').then(() => { if (SU && document.body.contains(p)) suPreview(); }, () => {}); } }, 250);
 function suTicket(c) {
   const g = (v, ph) => v ? esc(v) : `<span class="ghost">${ph}</span>`;
   const air = c.venue ? pickAirport(airFor(c), null, []) : null;
@@ -5541,7 +5544,7 @@ async function renderHosted(slug, tab) {
     catch { /* offline: the page without the household form */ }
   } else if (!htok && !pagesAll().some(p => p.hosted && p.hosted.id === row.id)) pageOpenOnce(row);
   // the organizer's own page opens in the editor; the page's language: their code and table, before drawing (split loading)
-  await need(pagesAll().some(p => p.hosted && p.hosted.id === row.id) ? 'builder' : '', 'lang:' + guestLangPick(cfg), hosted.hh && hosted.hh.lang ? 'lang:' + hosted.hh.lang : '').catch(() => {});
+  await __EP.need(pagesAll().some(p => p.hosted && p.hosted.id === row.id) ? 'builder' : '', 'lang:' + guestLangPick(cfg), hosted.hh && hosted.hh.lang ? 'lang:' + hosted.hh.lang : '').catch(() => {});
   LANG = guestLangPick(cfg);
   if (hosted.hh && hosted.hh.lang && !locQ().get('lang') && !LS.get('lang') && pageLangs(cfg).includes(hosted.hh.lang)) LANG = hosted.hh.lang;
   document.documentElement.lang = LANG; document.documentElement.dir = RTL.has(LANG) ? 'rtl' : 'ltr';
@@ -5880,7 +5883,7 @@ const acctOsm = new Map(); // pid → the nearby-places snapshot last stored wit
 async function hostConfig(pid, cfg, fetchOsm) {
   const config = normalize(clone(cfg));
   if (config.venue) { // guests then skip the slow public Overpass servers
-    await need('OSM_SNAPSHOTS').catch(() => {});
+    await __EP.need('OSM_SNAPSHOTS').catch(() => {});
     const v = config.venue; const cached = LS.get('c4:' + osmKey(v.lat, v.lon)); const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[osmKey(v.lat, v.lon)];
     const osm = snap || (cached && cached.d) || (fetchOsm ? await Promise.race([osmNearby(v.lat, v.lon).catch(() => null), sleep(15000).then(() => null)]) : null) || acctOsm.get(pid) || config.osm;
     if (osm) { config.osm = { ...osm, snapshot: osm.snapshot || todayYMD() }; acctOsm.set(pid, osm); }
@@ -7036,7 +7039,7 @@ const loadScript = (src) => new Promise((res, rej) => { const s = document.creat
 async function orgBoot() {
   LANG = uiLang(); document.documentElement.lang = LANG;
   $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p class="muted">${t('Loading…')}</p></div></main>`;
-  try { await Promise.all([loadScript('org-demos.js'), need('org', ...GUEST_NEEDS, ...__EP.langs())]); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
+  try { await Promise.all([loadScript('org-demos.js'), __EP.need('org', ...GUEST_NEEDS, ...__EP.langs())]); } catch { $('#app').innerHTML = `<main class="mine"><div class="mine-in"><p>${t('Couldn’t load it.')} <a href="${esc(APP_ROOT)}#examples">${t('Example pages')}</a></p></div></main>`; return; }
   if (window.EXAMPLES_TR === undefined) { window.EXAMPLES_TR = null; await loadScript('examples-tr.js').catch(() => {}); }
   const exId = DEMOS[ORG.k]; const cfg = normalize(clone(window.EXAMPLES[exId])); delete cfg.demoTrip;
   if (window.EXAMPLES_TR && window.EXAMPLES_TR[exId]) cfg.tr = clone(window.EXAMPLES_TR[exId]);
@@ -7101,7 +7104,7 @@ function wireLanding() {
   });
   m.addEventListener('submit', (e) => { if (e.target.matches('[data-hm-url-form]')) { e.preventDefault(); hmUrlGo(); } });
   // the box's importer (and the editor it opens) start loading as soon as the box is used (split loading)
-  ['focusin', 'dragenter', 'pointerdown'].forEach(ev => m.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('[data-hm-drop], [data-hm-url-form]') && !needed(BUILDER_NEEDS)) need(BUILDER_NEEDS).catch(() => {}); }, { passive: true }));
+  ['focusin', 'dragenter', 'pointerdown'].forEach(ev => m.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('[data-hm-drop], [data-hm-url-form]') && !__EP.has(BUILDER_NEEDS)) __EP.need(BUILDER_NEEDS).catch(() => {}); }, { passive: true }));
   m.addEventListener('change', (e) => {
     const el = e.target;
     if (el.id === 'hm-doc-file') { const f = el.files && el.files[0]; el.value = ''; if (f) hmDocGo(f); }
@@ -9077,7 +9080,7 @@ const importProgress = (() => {
 // opened only once there is a session (signed out, the import asks to sign in at once: no sheet flashing past)
 const importProgressFor = async (kind, src) => { try { if (!(await sbUser())) return null; } catch { return null; } return importProgress.open({ kind, src }); };
 async function startFromWebsite(url, msgEl, type, opts = {}) {
-  const codeReady = need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
+  const codeReady = __EP.need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   say('Reading the site and filling in your page…');
   const prog = await importProgressFor('site', hostOf(url)); await codeReady;
@@ -9120,7 +9123,7 @@ function suAIHTML() {
 // "Start from a document": the same reader as Upload a document in the builder (ai-import mode doc), filling a new page
 // (type, title, dates, venue or route, schedule, notes, sections), then on to the builder like Start from a website.
 async function startFromDocument(file, msgEl, type, opts = {}) {
-  const codeReady = need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
+  const codeReady = __EP.need(BUILDER_NEEDS).catch(() => {}); // the importer's and the editor's code (split loading)
   const say = (t2) => { if (msgEl) msgEl.textContent = t2; };
   if (!file) return; if (!isPdf(file) && !/^image\//.test(file.type || '')) throw new Error(t('Use a PDF or a photo.'));
   if (isPdf(file) && file.size > 10 * 1024 * 1024) throw new Error('That PDF is too large (10 MB max).');
@@ -13528,17 +13531,17 @@ function routeNeeds() {
 // what a screen is likely to need next, loaded in the background once it is drawn: setup's later steps (the editor's code),
 // a page's maps (Leaflet), opened from its tabs and detail sheets
 function routeLater() {
-  const h = location.hash.slice(1).split('&t=')[0]; const xs = h === 'setup' || h === 'new' ? BUILDER_NEEDS : needed('guest') ? ['L'] : [];
-  if (xs.length && !needed(xs)) setTimeout(() => need(xs).catch(() => {}), 300);
+  const h = location.hash.slice(1).split('&t=')[0]; const xs = h === 'setup' || h === 'new' ? BUILDER_NEEDS : __EP.has('guest') ? ['L'] : [];
+  if (xs.length && !__EP.has(xs)) setTimeout(() => __EP.need(xs).catch(() => {}), 300);
 }
 let routeWait = '', routeOnce = false;
 function routeReady() {
   const xs = routeNeeds(); if (navigator.onLine === false) xs.push(...__EP.all()); // offline: everything, from the cache (Safari can't load on first use offline)
   // a language switch on a screen already loaded draws at once (its table loads on first use, synchronously)
-  if (needed(xs) || (routeOnce && needed(xs.filter(x => !x.startsWith('lang:'))))) { routeWait = ''; return true; }
+  if (__EP.has(xs) || (routeOnce && __EP.has(xs.filter(x => !x.startsWith('lang:'))))) { routeWait = ''; return true; }
   const at = location.href; if (routeWait === at) return false; routeWait = at;
   if (!$('#app .skel')) $('#app').innerHTML = `<div class="viewer"><div id="ev-root"><div class="skel" role="status"><span></span><span></span><em>${t('Loading…')}</em></div></div></div>`;
-  need(xs).catch(() => {}).then(() => { if (routeWait !== at) return; routeWait = ''; if (location.href === at) { routeForce = true; route(); } });
+  __EP.need(xs).catch(() => {}).then(() => { if (routeWait !== at) return; routeWait = ''; if (location.href === at) { routeForce = true; route(); } });
   return false;
 }
 let routeForce = false;

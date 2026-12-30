@@ -345,7 +345,7 @@ var nearby = async function nearby(lat, lon) {
   return osmNearby(lat, lon);
 };
 var osmNearby = async function osmNearby(lat, lon) {
-  const key = osmKey(lat, lon); await need('OSM_SNAPSHOTS').catch(() => {});
+  const key = osmKey(lat, lon); await __EP.need('OSM_SNAPSHOTS').catch(() => {});
   const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[key]; if (snap) return snap;
   const c = LS.get('c4:' + key); if (c && Date.now() - c.t < 864e5) return c.d;
   if (memo.has(key)) return memo.get(key);
@@ -2640,7 +2640,7 @@ var renderHosted = async function renderHosted(slug, tab) {
       if (hh && hh.people) { hosted.hh = { tok: htok, ...hh, trOff: !('travel' in hh), seats: Array.isArray(seats) ? seats : [], inv: inv && inv.path ? inv : null }; try { sessionStorage.setItem(k, '1'); } catch {} } else LS.del('hh:' + row.id); }
     catch {   }
   } else if (!htok && !pagesAll().some(p => p.hosted && p.hosted.id === row.id)) pageOpenOnce(row);
-  await need(pagesAll().some(p => p.hosted && p.hosted.id === row.id) ? 'builder' : '', 'lang:' + guestLangPick(cfg), hosted.hh && hosted.hh.lang ? 'lang:' + hosted.hh.lang : '').catch(() => {});
+  await __EP.need(pagesAll().some(p => p.hosted && p.hosted.id === row.id) ? 'builder' : '', 'lang:' + guestLangPick(cfg), hosted.hh && hosted.hh.lang ? 'lang:' + hosted.hh.lang : '').catch(() => {});
   LANG = guestLangPick(cfg);
   if (hosted.hh && hosted.hh.lang && !locQ().get('lang') && !LS.get('lang') && pageLangs(cfg).includes(hosted.hh.lang)) LANG = hosted.hh.lang;
   document.documentElement.lang = LANG; document.documentElement.dir = RTL.has(LANG) ? 'rtl' : 'ltr';
@@ -2802,7 +2802,7 @@ var wireHosted = function wireHosted(cfg, art, hosted, opts = {}) {
 var hostConfig = async function hostConfig(pid, cfg, fetchOsm) {
   const config = normalize(clone(cfg));
   if (config.venue) {
-    await need('OSM_SNAPSHOTS').catch(() => {});
+    await __EP.need('OSM_SNAPSHOTS').catch(() => {});
     const v = config.venue; const cached = LS.get('c4:' + osmKey(v.lat, v.lon)); const snap = window.OSM_SNAPSHOTS && window.OSM_SNAPSHOTS[osmKey(v.lat, v.lon)];
     const osm = snap || (cached && cached.d) || (fetchOsm ? await Promise.race([osmNearby(v.lat, v.lon).catch(() => null), sleep(15000).then(() => null)]) : null) || acctOsm.get(pid) || config.osm;
     if (osm) { config.osm = { ...osm, snapshot: osm.snapshot || todayYMD() }; acctOsm.set(pid, osm); }

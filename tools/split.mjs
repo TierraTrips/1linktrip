@@ -174,7 +174,6 @@ var __EP = (() => {
   if (navigator.onLine === false) setTimeout(offline); addEventListener('offline', offline);
   return { need, has, needSync, booted: () => { booting = false; }, run: (n) => !ran.has(n) && !!ran.add(n), sync, warmList, langFile: (l) => LANGS.includes(l) ? abs(langFile(l)) : '', all: () => [...Object.keys(C), ...Object.keys(LAZY)], langs: () => LANGS.map(l => 'lang:' + l), chunks: C };
 })();
-var need = __EP.need, needed = __EP.has;
 function __epStub(c, n) {
   const f = function () { __EP.needSync(c, n); const g = window[n]; if (g === f) throw new Error(n + ' is not in chunk ' + c); return new.target ? Reflect.construct(g, arguments) : g.apply(this, arguments); };
   return f;

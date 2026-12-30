@@ -38,8 +38,9 @@ list is `lazy` in `tools/split-map.json`).
   `split: loaded <chunk>:<function> on first use (…)`. If you see that on a common path, either move the function to core
   (delete its line from `assign`) or have the screen load its chunk first (below).
 - `routeNeeds()` in app.js lists what each address needs (chunks, data such as `AIRPORTS`, `lang:es`); `route()` loads
-  those first, with the loading skeleton, then draws. `need('builder', 'AIRPORTS')` (a promise) and `needed(…)` work
-  anywhere, e.g. before a screen opened by code rather than by the address (see startFromWebsite).
+  those first, with the loading skeleton, then draws. `__EP.need('builder', 'AIRPORTS')` (a promise) and `__EP.has(…)`
+  work anywhere, e.g. before a screen opened by code rather than by the address (see startFromWebsite). app.js run on its
+  own (no js/core.js) gets a stand-in `__EP` that says everything is loaded.
 - Functions that run while js/core.js itself starts (before `route()`) must stay in core: a chunk loaded then can't see
   the consts declared after that point.
 - Languages: `window.EP_I18N` loads `i18n/<lang>.js` the first time a language is read; `routeNeeds` loads the active
