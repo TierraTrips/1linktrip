@@ -8058,7 +8058,14 @@ function wireDetails(cfg, art) {
 const dsDay = (s) => s ? fmt(s.slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' }) : '';
 const dsTm = (s) => s && s.length > 10 ? fmtTime(s.slice(11, 16)) : '';
 const hostHotelName = (title) => String(title || '').replace(/^\s*check[- ]?in\s*[:\-–—·]?\s*(at\s+)?/i, '').trim();
-const isHostHotel = (x) => !!x && HOTEL_RE.test(x.title || '') && !/check[- ]?out/i.test(x.title || '');
+// "Check-in" alone makes a hotel line only when it leads and names a place: "Check in: <hotel>", "Check-in at <hotel>",
+// "Check in Hoshinoya". An event item that merely says check-in ("Check-in and wristband pickup opens", "Check-in opens",
+// "Athlete check-in", "Check-in: 7:00 AM") is not one (12/29: it read "Check in · and wristband pickup opens", Suggested)
+const CI_NOT_NAME = /^(and|or|&|\+|opens?|opening|begins?|starts?|closes?|closing|ends?|is|will|for|of|desk|time|times|table|tent|area|window|hours?|line|queue|counter|booth|point|zone|required|registration|online|on[- ]?site|from|until|till|by|between|before|after|\d)(?![a-z])/i;
+const ciHotelTitle = (title) => { const m = String(title || '').match(/^\s*check[- ]?in\b\s*(?:([:\-–—·])\s*)?(?:(at|to)\s+)?(.*)$/i); if (!m) return false;
+  const rest = m[3].trim(); return !!rest && !CI_NOT_NAME.test(rest) && (!!m[1] || !!m[2] || /^[A-Z\u00C0-\u024F\u3040-\u9FFF]/.test(rest)); };
+const isHostHotel = (x) => { const tl = (x && x.title) || ''; if (!x || /check[- ]?out/i.test(tl) || !HOTEL_RE.test(tl)) return false;
+  return /\b(hotel|hostel|ryokan|resort|airbnb|guest ?house|inn|lodge)\b/i.test(tl) || x.kind === 'reservation' || ciHotelTitle(tl); };
 // the organizer's hotel lines: "Check in: <hotel>" (or a hotel reservation) and its "Check out: <hotel>"
 const hotelCiLine = (x) => isHostHotel(x) && !!x.date && (/\bcheck[- ]?in\b/i.test(x.title || '') || x.kind === 'reservation');
 // a free-form stay line the organizer typed (or a document brought): "Tokyo: Hotel X, 6 nights", "Arima onsen: ryokan,
@@ -8415,7 +8422,7 @@ const freeHotelName = (title) => { const t0 = String(title || ''); if (/\b(not (
   return /^(the\s+)?(hotel|hostel|ryokan|resort|airbnb|guest ?house|inn|lodge)s?$/i.test(n) ? '' : n; };
 function hotelCands(cfg) {
   const sch = cfg.off.schedule ? [] : cfg.schedule || []; const out = [];
-  sch.filter(x => x.title && HOTEL_RE.test(x.title) && !/check[- ]?out/i.test(x.title)).forEach(x => {
+  sch.filter(x => x.title && isHostHotel(x)).forEach(x => {
     const free = hotelFreeLine(x);
     // a free-form stay line where the stop also has a check-in for those nights is the older note of the same stay
     if (free && sch.some(y => y !== x && hotelCiLine(y) && stopOfDay(cfg, y.date) === stopOfDay(cfg, x.date) && spanHit(hostStay(cfg, sch, x), hostStay(cfg, sch, y)))) return;
