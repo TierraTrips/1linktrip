@@ -1030,7 +1030,20 @@ function renderLanding() {
   </main>`;
   wireLanding(); wireHomeHeader(); wireHmStrip(); hmAcctWire();
 }
+const HM_WARM = {};
+function hmWarm(type) {
+  const src = hmPhoto(type); if (HM_WARM[src]) return HM_WARM[src];
+  const im = new Image(); im.decoding = 'async'; im.src = src;
+  return (HM_WARM[src] = (im.decode ? im.decode() : Promise.resolve()).catch(() => {}));
+}
+function hmWarmAll() {
+  const go = () => $$('[data-hm-type]').forEach((x, i) => setTimeout(() => hmWarm(x.dataset.hmType), i * 150));
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 2000 }) : setTimeout(go, 300));
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
+}
 function wireHomeHeader() {
+  hmWarmAll();
+  $$('[data-hm-type]').forEach(x => x.addEventListener('pointerdown', () => hmWarm(x.dataset.hmType), { passive: true }));
   $('#share-app')?.addEventListener('click', async () => {
     const url = siteBase();
     if (navigator.share) { try { await navigator.share({ title: '1LinkTrip', text: 'One link for your guests’ whole trip.', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -1041,7 +1054,9 @@ function hmPick(type) {
   HM.pick = HM.pick === type ? '' : type;
   $$('.hm-chip').forEach(x => { const on = x.dataset.hmType === HM.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   const nb = $('[data-hm-next]'); if (nb) nb.disabled = !HM.pick;
-  const img = $('.hm-ph'); if (img) { const so = img.previousElementSibling; if (so) so.srcset = phSrc(hmPhoto(HM.pick)); img.src = hmPhoto(HM.pick); img.style.cssText = hmPos(HM.pick); }
+  const img = $('.hm-ph'); if (!img) return;
+  const want = HM.pick; const swap = () => { if (HM.pick !== want) return; const so = img.previousElementSibling; if (so) so.srcset = phSrc(hmPhoto(want)); img.src = hmPhoto(want); img.style.cssText = hmPos(want); };
+  hmWarm(want).then(swap);
 }
 async function hmUrlGo() {
   const inp = $('#hm-url'); const msg = $('[data-hm-ai-msg]'); const raw = (inp ? inp.value : '').trim();

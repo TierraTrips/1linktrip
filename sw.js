@@ -1,6 +1,6 @@
 // 1LinkTrip service worker: app shell offline. Same-origin files are network-first, so deploys show up on the next open.
 // Bump VERSION on every deploy anyway: it clears old caches and triggers the in-page 'Updated' prompt.
-const VERSION = 'ep-2026-12-30b';
+const VERSION = 'ep-2026-12-30c';
 // The app's start (js/core.js: the home, setup's first step, sign-in). The other screens' code (js/<chunk>.js), the data files
 // (airports, examples, map snapshots, QR codes), Leaflet and the interface languages (i18n/<lang>.js) load when first needed
 // (speed, Dylan 12/30) and are cached then; once the page has settled it sends their list ('warm') so every screen opens offline.
