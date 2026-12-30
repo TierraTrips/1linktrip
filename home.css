@@ -184,7 +184,7 @@ html.on-home, body.on-home { background: var(--fog); }
 
 /* Photo header back, shorter (Dylan 12/27): the type photo behind the logo bar and headline, the icon cards stay */
 html.on-home, body.on-home { background: #16323B; }
-.hm-hero { position: relative; height: calc(260px + env(safe-area-inset-top)); color: #fff; isolation: isolate; background: #16323B; }
+.hm-hero { position: relative; height: calc(436px + env(safe-area-inset-top)); color: #fff; isolation: isolate; background: #16323B; }
 .hm-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; z-index: -2; }
 .hm-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(8,30,33,.55) 0%, rgba(8,30,33,.1) 35%, rgba(8,30,33,.18) 60%, rgba(8,30,33,.66) 100%); }
@@ -192,13 +192,13 @@ html.on-home, body.on-home { background: #16323B; }
 .hm-hero .hm-pill { color: #fff; border-color: transparent; background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .hm-hero .hm-pill:hover { background: rgba(10,32,36,.6); }
 .hm-hero .hm-ib { color: #fff; border-color: rgba(255,255,255,.35); background: rgba(10,32,36,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.hm-hero h1 { position: absolute; left: 0; right: 0; bottom: 66px; margin: 0; color: #fff; font-size: 52px; text-shadow: 0 2px 18px rgba(0,0,0,.3); }
-.hm-hero + .hm-main .hm-start { margin-top: -44px; }
+.hm-hero h1 { position: absolute; left: 0; right: 0; bottom: 122px; margin: 0; color: #fff; font-size: 52px; text-shadow: 0 2px 18px rgba(0,0,0,.3); }
+.hm-hero + .hm-main .hm-start { margin-top: -100px; } /* the photo runs down behind the paste box to just above 'or pick a type' (Dylan 12/29) */
 @media (max-width: 720px) {
-  .hm-hero { height: calc(200px + env(safe-area-inset-top)); }
+  .hm-hero { height: calc(334px + env(safe-area-inset-top)); }
   .hm-hero .hm-nav > .brand { padding: 8px 12px 8px 9px; border-radius: 12px; }
-  .hm-hero h1 { font-size: 32px; bottom: 58px; }
-  .hm-hero + .hm-main .hm-start { margin-top: -40px; }
+  .hm-hero h1 { font-size: 32px; bottom: 112px; }
+  .hm-hero + .hm-main .hm-start { margin-top: -94px; }
 }
 @media (max-width: 359px) { .hm-hero h1 { font-size: 28px; } }
 
