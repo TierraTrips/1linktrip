@@ -94,7 +94,11 @@ function fakeSupabase(user) {
     await page.waitForSelector('[data-su-doc-signin] .signin');
     ok(/Sign in first/.test(await page.textContent('[data-su-doc-msg]')) && !page._ai.length, 'signed out: Sign in first (inline), nothing sent');
     ok(await page.evaluate(() => localStorage.getItem('ep:pendingAiDoc')) !== null, 'remembers to reopen the document form after sign-in');
-    await page.goto(BASE + '#mine'); await page.goto(BASE + '#setup'); await page.waitForSelector('.su-doc-form:not([hidden])');
+    // since 12/24 (f8ab6cd, "sign-in leftovers expire") the form reopens only on the return from that sign-in, not on any later visit to #setup
+    await page.goto(BASE + '#mine'); await page.goto(BASE + '#setup'); await page.waitForSelector('[data-su-ai]:not([hidden])'); await page.waitForTimeout(500);
+    ok(await page.$eval('.su-doc-form', e => e.hidden) && !page._ai.length, 'reopening New page without signing in: the form stays closed, nothing sent');
+    await page.addInitScript(fakeSupabase, USER); // the magic link signs this device in
+    await page.goto('about:blank'); await page.goto(BASE + '#access_token=x&type=magiclink'); await page.waitForSelector('.su-doc-form:not([hidden])');
     ok(/Choose your document again/.test(await page.textContent('[data-su-doc-msg]')), 'back from sign-in: the form is open, choose the file again');
     ok(!page._err.length, 'no page errors ' + page._err.join(' | '));
     await ctx.close();

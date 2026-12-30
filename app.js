@@ -3664,7 +3664,10 @@ function renderEvent(cfg, root, opts = {}) {
   ONP = false;
   const art = root.querySelector('.ev');
   art._src = opts.src; // a change to the personal copy draws the page again, on the same tab and scroll
-  art._rerender = (noDs) => { if (!document.body.contains(root)) return; const p = root.querySelector('.ev-panel:not([hidden])'); const y = window.scrollY; renderEvent(cfgIn, root, { ...opts, tab: p ? p.dataset.panel : opts.tab, noDs: !!noDs }); window.scrollTo(0, y); };
+  art._rerender = (noDs) => { if (!document.body.contains(root)) return; const p = root.querySelector('.ev-panel:not([hidden])'); const y = window.scrollY;
+    const od = root.querySelector('dialog.tsheet[open]'), tid = od && od.dataset.open, ty = od ? od.scrollTop : 0; // a tile's sheet stays open (its history entry is still there)
+    renderEvent(cfgIn, root, { ...opts, tab: p ? p.dataset.panel : opts.tab, noDs: !!noDs }); window.scrollTo(0, y);
+    if (tid) { const a2 = root.querySelector('.ev'); tshOpen(a2, tid, false); const nd = a2 && a2.querySelector('dialog.tsheet[open]'); if (nd) nd.scrollTop = ty; } };
   if (opts.preview || opts.onpage) { if (B && B.cfg && !opts.src.demoTrip) shareNote(B.cfg, true); } else shareNote(cfg, false);
   art.addEventListener('click', (e) => { if (e.target.closest('[data-ov-show]')) { ovShowAll(cfg); art._rerender(true); } else if (e.target.closest('[data-shr-unfollow]')) { shareUnfollow(cfg); art._rerender(true); } });
   art._srcs = new Set();

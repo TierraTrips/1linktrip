@@ -61,7 +61,9 @@ function fakeSupabase() { // trip_shares / trip_items under owner-only rules; a 
   const norm = (page, c) => page.evaluate((c) => window.__ep.normalize(JSON.parse(JSON.stringify(c))), c);
   const openPacked = async (page, c, tab) => { const packed = await page.evaluate((c) => window.__ep.packEvent(c), c); await page.goto(BASE + '#e=' + packed + (tab ? '&t=' + tab : '')); await page.reload(); await page.waitForSelector('.ev'); await page.waitForTimeout(250); };
   const rows = (page) => page.$$eval('[data-panel="event"] .tl li', ls => ls.map(l => l.textContent.replace(/\s+/g, ' ').trim()));
-  const tapRow = async (page, txt) => { await page.evaluate((txt) => { document.querySelectorAll('.day:not(.open) [data-day-tog]').forEach(b => b.click()); }, txt); await page.locator('[data-panel="event"] .tl-go', { hasText: txt }).first().click(); await page.waitForSelector('dialog.ds-sheet[open]'); await page.waitForTimeout(150); };
+  // since 12/26 (b654e7b "At a glance" tiles) the schedule lives in the Schedule tile's sheet: open it first, then the row
+  const tapRow = async (page, txt) => { if (!(await page.$('dialog.tsheet[open]')) && await page.$('.tiles [data-tile="schedule"]')) { await page.click('.tiles [data-tile="schedule"]'); await page.waitForSelector('dialog.tsheet[open]'); }
+    await page.evaluate((txt) => { document.querySelectorAll('.day:not(.open) [data-day-tog]').forEach(b => b.click()); }, txt); await page.locator('[data-panel="event"] .tl-go', { hasText: txt }).first().click(); await page.waitForSelector('dialog.ds-sheet[open]'); await page.waitForTimeout(150); };
   const show = (sel) => (page) => page.$eval(sel, e => !!e.checkVisibility()).catch(() => false);
 
   // ---------- 1. pure parts ----------
@@ -160,6 +162,7 @@ function fakeSupabase() { // trip_shares / trip_items under owner-only rules; a 
     rs = (await rows(page)).join(' | ');
     const sh = await page.$eval('[data-ov-show]', b => b.textContent).catch(() => '');
     ok(!/Welcome drinks/.test(rs) && sh === 'Show hidden (1)', `Hide: gone, one "Show hidden (1)": ${rs} / ${sh}`);
+    ok(!!(await page.$('dialog.tsheet[open] [data-tsh="schedule"]:not([hidden])')), 'the Schedule sheet stays open after Hide (the page redraw keeps it)');
     await page.click('[data-ov-show]'); await page.waitForTimeout(400);
     ok(/Welcome drinks/.test((await rows(page)).join()), 'Show hidden brings it back');
     ok(!page._err.length, 'no page errors (copy) ' + page._err.join(' ')); await ctx.close();
