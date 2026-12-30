@@ -1902,7 +1902,7 @@ function renderLanding() {
   const pick = HM.pick;
   $('#app').innerHTML = `
   <main class="land home hm">
-    <div class="hm-top hm-hero"><img class="hm-ph" src="${esc(hmPhoto(pick))}" style="${hmPos(pick)}" alt="" decoding="async" fetchpriority="high">
+    <div class="hm-top hm-hero"><picture><source media="${PH_MQ}" srcset="${esc(phSrc(hmPhoto(pick)))}"><img class="hm-ph" src="${esc(hmPhoto(pick))}" style="${hmPos(pick)}" alt="" decoding="async" fetchpriority="high"></picture>
       <header class="hm-nav"><a class="brand" href="#" aria-label="1LinkTrip">${BRAND}</a><span class="hm-r"><a class="hm-pill hm-hide-s" href="#examples">${t('Examples')}</a><span class="hm-acct" data-hm-acct>${hmAcctHTML()}</span></span></header>
       <h1>${t('What are you planning?')}</h1></div>
     <div class="hm-main">
@@ -1933,7 +1933,7 @@ function hmPick(type) {
   HM.pick = HM.pick === type ? '' : type;
   $$('.hm-chip').forEach(x => { const on = x.dataset.hmType === HM.pick; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   const nb = $('[data-hm-next]'); if (nb) nb.disabled = !HM.pick;
-  const img = $('.hm-ph'); if (img) { img.src = hmPhoto(HM.pick); img.style.cssText = hmPos(HM.pick); }
+  const img = $('.hm-ph'); if (img) { const so = img.previousElementSibling; if (so) so.srcset = phSrc(hmPhoto(HM.pick)); img.src = hmPhoto(HM.pick); img.style.cssText = hmPos(HM.pick); }
 }
 // Start from a website / a document: the same AI import as setup step 0 (sign-in first; setup resumes it after)
 async function hmUrlGo() {
@@ -4965,6 +4965,8 @@ let SU = null;
 // Spotlight (step 0): a photo per type (img/types, sources in img/types/sources.json); nothing picked yet = the party photo
 const SU_PHOTO = { Wedding: 'wedding', Race: 'race', Conference: 'conference', Music: 'music', Concert: 'music', Festival: 'music', 'Sporting event': 'gameday', Performance: 'performance', Hyrox: 'hyrox', Party: 'celebration', Other: 'party', Trip: 'trip' };
 const suPhoto = (type, thumb) => `img/types/${SU_PHOTO[type] || 'party'}${thumb ? '-t' : ''}.webp`;
+// phones (up to 720px wide) get <type>-p.webp, about 2x the width the photo shows at there; wider screens the full file (speed, Dylan 12/29)
+const PH_MQ = '(max-width: 720px)'; const phSrc = (src) => src.replace(/\.webp$/, '-p.webp');
 // what the type adds to the page: Travel, then its own cards (types without cards: the usual sections)
 function suKit(type) {
   const own = (TYPE_CARDS[pickType(type)] || []).map(x => x[1]);
@@ -4980,18 +4982,22 @@ function suHeroHTML(prog, top, h) {
     <div class="su-hero-top">${prog}${top}</div>
     <div class="su-hero-bot"><div class="su-cap" data-su-cap>${suHeroCap(SU.pick)}</div><h1>${h}</h1><div class="su-kit" data-su-kit>${suKitHTML(SU.pick)}</div></div></div>`;
 }
-// every hero photo sits in the stack from the start (the current one shown), so a pick swaps instantly
+// every hero photo has its slot in the stack from the start; only the current one loads, the others on their first pick (speed, Dylan 12/29)
 function suHeroImgs() {
   const cur = suPhoto(SU.pick); const seen = new Set();
   return ['', ...SETUP_TYPES.map(x => x[0])].map(ty => suPhoto(ty)).filter(src => !seen.has(src) && seen.add(src))
-    .map(src => `<img class="${src === cur ? 'on' : ''}" src="${src}" data-src="${src}" alt="" decoding="async" fetchpriority="${src === cur ? 'high' : 'low'}">`).join('');
+    .map(src => src === cur ? `<picture><source media="${PH_MQ}" srcset="${phSrc(src)}"><img class="on" src="${src}" data-src="${src}" alt="" decoding="async" fetchpriority="high"></picture>`
+      : `<picture><source media="${PH_MQ}" data-srcset="${phSrc(src)}"><img data-src="${src}" alt="" decoding="async"></picture>`).join('');
 }
-// a new pick: the caption, kit and photo change at once
+// a new pick: the caption and kit change at once, the photo as soon as it has loaded (the last one stays until then)
 function suHero() {
   const hero = $('[data-su-hero]'); if (!hero) return;
   const type = SU.pick; const src = suPhoto(type);
   $('[data-su-cap]', hero).innerHTML = suHeroCap(type); $('[data-su-kit]', hero).innerHTML = suKitHTML(type);
-  $$('.su-hero-ph img', hero).forEach(img => img.classList.toggle('on', img.dataset.src === src));
+  const show = () => { const now = suPhoto(SU && SU.pick); $$('.su-hero-ph img', hero).forEach(img => img.classList.toggle('on', img.dataset.src === now)); };
+  const img = $$('.su-hero-ph img', hero).find(x => x.dataset.src === src);
+  if (img && !img.getAttribute('src')) { const so = img.previousElementSibling; if (so && so.dataset.srcset) so.srcset = so.dataset.srcset; img.src = src; }
+  if (img && !img.complete) { img.addEventListener('load', show, { once: true }); img.addEventListener('error', show, { once: true }); } else show();
 }
 function renderSetup() {
   LANG = uiLang(); document.documentElement.lang = LANG; document.documentElement.dir = 'ltr';
