@@ -1,5 +1,5 @@
 {
- "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap). Dec 26 2026: celebration, gameday, music, race replaced (Dylan picks). Dec 27 2026: <type>-m.webp = 288x288 icon for the home type cards (Dylan's hand-drawn icons, same crops as -t).",
+ "note": "Setup screen photos (Spotlight). Each one is CC0 or public domain: no attribution required. Cropped and resized: <type>.webp = 1200x960 hero, <type>-t.webp = 144x144 pill photo. No recognizable faces and no brand logos (Dec 18 2026 swap). Dec 26 2026: celebration, gameday, music, race replaced (Dylan picks). Dec 29 2026: photos back on the type cards (Dylan): <type>-m.webp = 288x288 and <type>-t.webp = 144x144 centre crops of <type>.webp.",
  "photos": {
   "wedding": {
    "commons": "https://commons.wikimedia.org/wiki/File:Aisle_for_a_Wedding_%28Unsplash%29.jpg",
@@ -91,6 +91,6 @@
   }
  },
  "icons": {
-  "note": "Tile icons (<type>-t.webp, 144px) since Dec 26 2026: hand-drawn style line icons made by Dylan (1LinkTrip owner) with an AI image tool and supplied for use; lines thickened and cropped by bbbot. The large <type>.webp photos are unchanged (CC0, see photos)."
+  "note": "Dec 26-29 2026 the tiles used hand-drawn icons supplied by Dylan (in git history, commit db5279e); since Dec 29 2026 the tiles are photo crops again (see note above)."
  }
 }

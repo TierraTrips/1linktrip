@@ -54,7 +54,7 @@ function fakeSupabase(user) {
     ok(await page.getAttribute('#hm-url', 'placeholder') === 'Paste a link or add a file', 'home: "Paste a link or add a file"');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'home @390: no sideways scroll');
     const b = await page.$eval('.hm-start', e => e.getBoundingClientRect().height); ok(b < 110, `home @390: the box is compact (${Math.round(b)}px)`);
-    // a short photo header (Dylan 12/27: photos back, smaller, keep the icon cards): nine icon cards in a 3x3 grid, Next on the first screen; picking fills the card and swaps the photo
+    // a short photo header (Dylan 12/27); since 12/29 the nine cards show round photo crops again (files keep the -m name): in a 3x3 grid, Next on the first screen; picking fills the card and swaps the photo
     const g = await page.evaluate(() => { const c = [...document.querySelectorAll('.hm-chip')].map(x => x.getBoundingClientRect()); const n = document.querySelector('[data-hm-next]').getBoundingClientRect();
       return { photo: (document.querySelector('.hm-ph') || {}).getAttribute?.('src') || '', hero: Math.round((document.querySelector('.hm-hero') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), n: c.length, cols: new Set(c.map(r => Math.round(r.top))).size, icons: [...document.querySelectorAll('.hm-chip img')].every(i => /-m\.webp$/.test(i.getAttribute('src'))),
         next: Math.round(n.bottom), vh: innerHeight, theme: document.querySelector('meta[name=theme-color]').content }; });
