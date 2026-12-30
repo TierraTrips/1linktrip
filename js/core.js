@@ -2,7 +2,7 @@
 'use strict';
 var __EP = (() => {
   const S = document.currentScript, BASE = new URL('..', S && S.src || location.href).href; // the site root (js/ is one level down)
-  const C = {"guest":"js/guest.js?v=09e0f1f510","builder":"js/builder.js?v=d8280627c5","org":"js/org.js?v=ddf8be6a97"}; // chunk → file (versioned)
+  const C = {"guest":"js/guest.js?v=3b683c690c","builder":"js/builder.js?v=05485e24d1","org":"js/org.js?v=ee611464d6"}; // chunk → file (versioned)
   const LAZY = {"LZString":{"f":"https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"},"L":{"f":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","css":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"},"AIRPORTS":{"f":"airports.js"},"AIRPORT_TZ":{"f":"airports.js"},"REGIONAL_AIRLINES":{"f":"airlines.js"},"EXAMPLES":{"f":"examples.js"},"OSM_SNAPSHOTS":{"f":"osm-snapshots.js"},"qrcode":{"f":"qrcode.js"}}; // window property → file that defines it
   const LANGS = ["es","fr","pt","de","it","ja"], LV = {"es":"e5df48b556","fr":"193a09e4b0","pt":"2b1d76bdf1","de":"efab9a1350","it":"9f0ea67a68","ja":"c627ce5000"};
   const ran = new Set(), busy = new Map(), files = new Map(), sync = [];
@@ -63,7 +63,7 @@ function __epStub(c, n) {
 var abChipHTML = __epStub("builder", "abChipHTML");
 var actChipsHTML = __epStub("guest", "actChipsHTML");
 var actKind = __epStub("guest", "actKind");
-var ago = __epStub("org", "ago");
+var ago = __epStub("guest", "ago");
 var aiEventToCfg = __epStub("guest", "aiEventToCfg");
 var aiImport = __epStub("guest", "aiImport");
 var aiItemsToBookings = __epStub("guest", "aiItemsToBookings");
@@ -167,10 +167,11 @@ var glParse = __epStub("org", "glParse");
 var glTabList = __epStub("org", "glTabList");
 var gpFilter = __epStub("guest", "gpFilter");
 var gpToVenue = __epStub("guest", "gpToVenue");
+var groupsEdHTML = __epStub("builder", "groupsEdHTML");
 var guestListKey = __epStub("org", "guestListKey");
 var guestView = __epStub("guest", "guestView");
 var hfBadge = __epStub("guest", "hfBadge");
-var hfFoldHTML = __epStub("builder", "hfFoldHTML");
+var hfFoldHTML = __epStub("guest", "hfFoldHTML");
 var hfFormHTML = __epStub("guest", "hfFormHTML");
 var hfOfBk = __epStub("guest", "hfOfBk");
 var hfOfBlock = __epStub("guest", "hfOfBlock");
@@ -203,7 +204,6 @@ var icsStamp = __epStub("guest", "icsStamp");
 var icsText = __epStub("guest", "icsText");
 var isNetErr = __epStub("guest", "isNetErr");
 var isNeutral = __epStub("guest", "isNeutral");
-var isoTime = __epStub("builder", "isoTime");
 var itinICS = __epStub("guest", "itinICS");
 var itinKey = __epStub("guest", "itinKey");
 var itinLoad = __epStub("guest", "itinLoad");
@@ -216,7 +216,6 @@ var ivFit = __epStub("org", "ivFit");
 var ivIsHeic = __epStub("org", "ivIsHeic");
 var ivLangs = __epStub("org", "ivLangs");
 var ivLangsOf = __epStub("org", "ivLangsOf");
-var ivLib = __epStub("org", "ivLib");
 var ivOpenBuilder = __epStub("org", "ivOpenBuilder");
 var ivPair = __epStub("org", "ivPair");
 var ivPal = __epStub("org", "ivPal");
@@ -236,6 +235,7 @@ var langName = __epStub("guest", "langName");
 var legDirURL = __epStub("guest", "legDirURL");
 var legOf = __epStub("guest", "legOf");
 var loadFont = __epStub("guest", "loadFont");
+var loadGroups = __epStub("builder", "loadGroups");
 var mineGet = __epStub("guest", "mineGet");
 var mineShown = __epStub("guest", "mineShown");
 var modOn = __epStub("org", "modOn");
@@ -249,7 +249,6 @@ var nearby = __epStub("guest", "nearby");
 var nearestAirports = __epStub("guest", "nearestAirports");
 var nightsOf = __epStub("guest", "nightsOf");
 var noFly = __epStub("guest", "noFly");
-var normName = __epStub("org", "normName");
 var normPresets = __epStub("guest", "normPresets");
 var normRsvpq = __epStub("guest", "normRsvpq");
 var normSchedPlace = __epStub("guest", "normSchedPlace");
@@ -288,7 +287,6 @@ var parseGuestList = __epStub("builder", "parseGuestList");
 var parseReservation = __epStub("guest", "parseReservation");
 var partName = __epStub("builder", "partName");
 var pbGet = __epStub("builder", "pbGet");
-var pbStrip = __epStub("org", "pbStrip");
 var pickAccent = __epStub("guest", "pickAccent");
 var pickAirport = __epStub("guest", "pickAirport");
 var planEdits = __epStub("builder", "planEdits");
@@ -303,7 +301,6 @@ var renderEvent = __epStub("guest", "renderEvent");
 var renderGuests = __epStub("org", "renderGuests");
 var renderHostNote = __epStub("builder", "renderHostNote");
 var renderHosted = __epStub("guest", "renderHosted");
-var renderMineEvent = __epStub("builder", "renderMineEvent");
 var renderSheet = __epStub("builder", "renderSheet");
 var renderViewer = __epStub("guest", "renderViewer");
 var rentalHTML = __epStub("guest", "rentalHTML");
@@ -311,14 +308,13 @@ var roGuess = __epStub("org", "roGuess");
 var roParse = __epStub("org", "roParse");
 var routeInItin = __epStub("guest", "routeInItin");
 var rqPack = __epStub("guest", "rqPack");
-var rqParse = __epStub("org", "rqParse");
+var rqParse = __epStub("guest", "rqParse");
 var rqReplyCols = __epStub("guest", "rqReplyCols");
 var rqSummary = __epStub("guest", "rqSummary");
 var rsvpOf = __epStub("guest", "rsvpOf");
 var rsvpUrl = __epStub("guest", "rsvpUrl");
 var rtBad = __epStub("guest", "rtBad");
 var rtCaretEnd = __epStub("guest", "rtCaretEnd");
-var rtEdAttrs = __epStub("builder", "rtEdAttrs");
 var rtEdLoad = __epStub("guest", "rtEdLoad");
 var rtEdSet = __epStub("builder", "rtEdSet");
 var rtEdSync = __epStub("guest", "rtEdSync");
@@ -395,6 +391,7 @@ var textFields = __epStub("guest", "textFields");
 var tilesOn = __epStub("guest", "tilesOn");
 var trUnwrap = __epStub("guest", "trUnwrap");
 var trWrap = __epStub("guest", "trWrap");
+var translateForHost = __epStub("builder", "translateForHost");
 var translateLang = __epStub("builder", "translateLang");
 var translatedView = __epStub("guest", "translatedView");
 var tripCC = __epStub("guest", "tripCC");
@@ -421,6 +418,7 @@ var vnTotals = __epStub("builder", "vnTotals");
 var wallToUTC = __epStub("guest", "wallToUTC");
 var weatherFor = __epStub("guest", "weatherFor");
 var weatherHTML = __epStub("guest", "weatherHTML");
+var wireGroupsEd = __epStub("builder", "wireGroupsEd");
 var wireSendTo = __epStub("guest", "wireSendTo");
 var withIds = __epStub("guest", "withIds");
 var withQ = __epStub("guest", "withQ");
@@ -451,6 +449,12 @@ function rtEdToggle(ed, m) {
   const was = rtRaw(src); rtEdSet(ed, v); rtSelect(ed, a, b);
   if (v !== was) { (ed._hist = ed._hist || []).push({ a: was, b: v, sel: [a, b] }); ed._hist.splice(0, ed._hist.length - 50); ed._redo = []; rtRaw(src, v); rtFire(src, 'input'); rtFire(src, 'change'); ed._v0 = v; }
   return true;
+}
+function rtEdAttrs(ed) {
+  const src = ed._src; ed.dataset.ph = src.placeholder || ''; ed.classList.toggle('got', src.classList.contains('got'));
+  const off = src.disabled || src.readOnly; ed.contentEditable = off ? 'false' : 'true'; if (off) ed.setAttribute('aria-disabled', 'true'); else ed.removeAttribute('aria-disabled');
+  const lab = src.getAttribute('aria-label') || (() => { const l = src.labels && src.labels[0]; if (!l) return ''; const c = l.cloneNode(true); c.querySelectorAll('input, textarea, select, .rt-ed').forEach(x => x.remove()); return c.textContent.trim(); })() || src.placeholder || '';
+  if (lab) ed.setAttribute('aria-label', lab);
 }
 function rtLook(src, ed) {
   const cs = getComputedStyle(src), st = ed.style, px = (v) => parseFloat(v) || 0;
@@ -1590,7 +1594,6 @@ function hostedProblem(msg, retry) {
   $('#app').innerHTML = `<main class="land"><header class="land-top"><a class="brand" href="#">${BRAND}</a></header><section class="broken"><h1>${esc(msg)}</h1>${retry ? `<button class="btn primary" onclick="location.reload()">${t('Try again')}</button>` : `<a class="btn primary" href="${esc(siteBase())}">${t('Go to 1LinkTrip')}</a>`}</section></main>`;
   $$('#app a[href="#"]').forEach(x => x.setAttribute('href', siteBase()));
 }
-const RQ_MARK = '[[1lt:';
 function rsvpMigrate(c) {
   if (isTrip(c) || c.rsvpVia || !c.off.rsvp || !rsvpUrl(((c.x || {})[c.type] || {}).rsvp)) return;
   c.rsvpVia = 'link'; c.off.rsvp = false;
@@ -1917,9 +1920,87 @@ async function renderMine(id, notice) {
   });
 }
 let mineOpenThr = [];
+const normName = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function notReplied(guests, rsvps) {
   const names = new Set(rsvps.map(r => normName(r.name))), emails = new Set(rsvps.map(r => (r.email || '').toLowerCase()).filter(Boolean));
   return guests.filter(g => !(g.email && emails.has(g.email)) && !(g.name && names.has(normName(g.name))));
+}
+async function renderMineEvent(id, shell, c, user) {
+  const ev = await c.from('events').select('id,slug,config,published').eq('id', id).maybeSingle();
+  if (ev.error || !ev.data) return shell(`<h1>${t('Page not found')}</h1><p><a href="#mine">${t('Back to My pages')}</a></p>`);
+  const r = ev.data; const cfg = normalize(r.config);
+  const ready = await msgReady();
+  const [rs, an, ms, grp] = await Promise.all([c.from('rsvps').select('id,name,email,attending,guests,note,created_at' + (ready ? ',group_id' : '')).eq('event_id', id).order('created_at', { ascending: true }),
+    c.from('announcements').select('id,body,created_at' + (ready ? ',group_ids' : '')).eq('event_id', id).order('created_at', { ascending: false }),
+    ready ? c.from('event_messages').select('id,guest,from_host,guest_name,guest_email,body,created_at').eq('event_id', id).order('created_at', { ascending: true }).limit(2000) : null,
+    ready ? loadGroups(c, id).catch(() => null) : null]);
+  const msgs = ms && !ms.error ? ms.data || [] : null; const groups = grp || []; const gName = (gid) => (groups.find(g => g.id === gid) || {}).name || '';
+  const seenKey = 'inboxSeen:' + id; const seen = LS.get(seenKey, {}) || {};
+  const latest = new Map(); (rs.data || []).forEach(x => latest.set((x.email || '').toLowerCase() || normName(x.name), x));
+  const replies = [...latest.values()].reverse().map(x => { const p = rqParse(x.note); return { ...x, note: p.text, x: p.x || {} }; }); const yes = replies.filter(x => x.attending); const no = replies.filter(x => !x.attending);
+  const RQ = rqReplyCols(cfg, replies); const rqSum = rqSummary(yes);
+  const guests = LS.get(guestListKey(id), []) || []; const waiting = notReplied(guests, replies);
+  const ownPg = pagesAll().find(x => x.hosted && x.hosted.id === id);
+  shell(`<p>${ownPg ? `<a href="#page=${esc(ownPg.pid)}">← ${esc(cfg.title || t('Your page'))}</a>` : `<a href="#mine">${t('← My pages')}</a>`}</p><div class="mine-h"><h1>${esc(cfg.title || t('Untitled'))}</h1><a class="mono small" href="${esc(shortURL(r.slug))}" target="_blank" rel="noopener noreferrer">${esc(linkText(r.slug))}</a></div>
+    ${msgs ? `<section class="mine-sec" id="mine-msgs"><h2>${t('Messages')}</h2><label class="tool gm-on"><input type="checkbox" data-gm-on ${cfg.guestMessages ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>${t('Let guests message you')}</label>${inboxHTML(msgs, seen)}</section>` : ''}
+    <section class="mine-sec"><h2>${t('Updates')}</h2><p class="muted small">${t('Guests see these at the top of your page.')}</p>
+      <form class="ann-form" onsubmit="return false"><textarea id="an-body" rows="3" maxlength="2000" placeholder="${t('Shuttle leaves the hotel at 4:30. Bring a jacket.')}"></textarea>${msgs ? sendToHTML(groups) : ''}<div class="btns"><button type="button" class="btn primary" data-an="post">${t('Post update')}</button></div><p class="hint" role="status" aria-live="polite"></p></form>
+      <ul class="ann-list own">${(an.data || []).map(a => `<li><time>${esc(fmtStamp(a.created_at))}${(a.group_ids || []).length ? ' · ' + esc(t('Send to')) + ': ' + esc(a.group_ids.map(gName).filter(Boolean).join(', ')) : ''}</time><p>${esc(a.body)}</p><button type="button" class="link" data-an-del="${esc(a.id)}">${t('Delete')}</button></li>`).join('')}</ul></section>
+    <section class="mine-sec"><h2>${t('Replies')}</h2>
+      <p class="rs-sum"><b>${yes.reduce((n, x) => n + (x.guests || 1), 0)}</b> ${t('coming')} <span class="muted">(${esc(t(yes.length === 1 ? '1 reply' : '{n} replies', { n: yes.length }))})</span> · <b>${no.length}</b> ${t('can’t make it')}</p>${rqSum}
+      ${replies.length ? `<div class="tbl-wrap"><table class="rs-tbl"><thead><tr><th>${t('Name')}</th><th>${t('Reply')}</th><th>${t('Party')}</th>${groups.length ? `<th>${t('Group')}</th>` : ''}${RQ.map(c => `<th data-rq-col="${c[0]}">${esc(c[1])}</th>`).join('')}<th>${t('Email')}</th><th>${t('Note')}</th></tr></thead><tbody>${replies.map(x => `<tr><td>${esc(x.name)}</td><td>${x.attending ? 'Coming' : 'Can’t make it'}</td><td>${x.attending ? esc(x.guests) : '–'}</td>${groups.length ? `<td>${esc(gName(x.group_id))}</td>` : ''}${RQ.map(c => `<td data-rq-col="${c[0]}">${esc(c[2](x))}</td>`).join('')}<td>${esc(x.email || '')}</td><td data-note-id="${esc(x.id)}">${esc(x.note || '')}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button type="button" class="btn sm" data-rs="csv">${t('Download CSV')}</button></div>` : '<p class="muted">No replies yet. Share your short link and they’ll show up here.</p>'}
+      <h3 class="sub-h">${t('Guest list')}</h3><div class="btns"><a class="btn sm primary" href="#guests/${esc(id)}">${t('Open guest list')}</a></div>
+    </section>
+    ${msgs ? `<section class="mine-sec" id="mine-groups"><h2>${t('Groups')}</h2><div data-grp-root>${groupsEdHTML(groups)}</div></section>` : ''}
+    <section class="mine-sec"><h2>${t('Page')}</h2><div class="btns"><button type="button" class="btn sm" data-pg="edit">${t('Open page')}</button><button type="button" class="btn sm ghost" data-pg="vis">${r.published ? 'Hide page' : 'Show page'}</button></div><p class="muted small">${r.published ? 'Anyone with the link can see it.' : 'Only you can see it.'}</p></section>`);
+  const m = $('.mine'); const again = () => { mineOpenThr = [...$$('details.thr[open]', m)].map(d => d.dataset.thr); return renderMine(id); };
+  if (msgs) {
+    $$('details.thr', m).forEach(d => { if (mineOpenThr.includes(d.dataset.thr)) d.open = true; d.addEventListener('toggle', () => { if (!d.open) return; const xs = msgs.filter(x => x.guest === d.dataset.thr); const last = xs[xs.length - 1]; if (last) { seen[d.dataset.thr] = last.created_at; LS.set(seenKey, seen); d.querySelector('.dot')?.remove(); } }); });
+    mineOpenThr = [];
+    const gr = m.querySelector('[data-grp-root]'); if (gr) wireGroupsEd(gr, c, id, again);
+    wireSendTo(m);
+    m.addEventListener('change', async (e) => { if (e.target.dataset.gmOn == null) return; const on = e.target.checked; const { error } = await c.from('events').update({ config: { ...r.config, guestMessages: on } }).eq('id', id); if (error) { e.target.checked = !on; toast(error.message); } else { r.config.guestMessages = on; devPatchHosted(id, { guestMessages: on }); toast(on ? t('Guests can message you') : t('Messages off')); } });
+    m.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-gm-send^="h-"]'); if (!b) return; const guest = b.dataset.gmSend.slice(2);
+      const box = b.closest('details'); const ta = box.querySelector('textarea'); const hint = box.querySelector('[data-gm-msg]'); const body = (ta.value || '').trim().slice(0, 2000); if (!body) { ta.focus(); return; }
+      b.disabled = true; hint.textContent = t('Sending…');
+      const { data, error } = await c.from('event_messages').insert({ event_id: id, guest, from_host: true, body }).select('id').single();
+      if (error) { b.disabled = false; hint.textContent = t('Couldn’t send. Try again.'); return; }
+      notifyEmail('message', data.id); again();
+    });
+    const n0 = msgs.length; const iv = setInterval(async () => {
+      if (!document.body.contains(m)) return clearInterval(iv); if (document.hidden || $$('textarea', m).some(x => x.value.trim())) return;
+      const { count } = await c.from('event_messages').select('id', { count: 'exact', head: true }).eq('event_id', id); if (count != null && count !== n0) { clearInterval(iv); again(); }
+    }, 30000);
+  }
+  const notes = Object.fromEntries(replies.filter(x => x.note && x.note.trim().length > 1).map(x => [x.id, x.note]));
+  if (Object.keys(notes).length && canTranslate()) translateForHost(notes).then(tr => { for (const [k, v] of Object.entries(tr)) { const td = m.querySelector(`[data-note-id="${CSS.escape(k)}"]`); if (td && v && v.trim() !== notes[k].trim()) td.insertAdjacentHTML('beforeend', `<div class="tr-note">↳ ${esc(v)}</div>`); } }).catch(() => {});
+  const addGuests = (list) => { if (!list.length) { toast(t('No names found')); return; } const cur = LS.get(guestListKey(id), []) || []; const seen = new Set(cur.map(g => g.email || normName(g.name))); list.forEach(g => { const k = g.email || normName(g.name); if (!seen.has(k)) { seen.add(k); cur.push(g); } }); LS.set(guestListKey(id), cur); toast(t('{n} on your guest list', { n: cur.length })); again(); };
+  m.addEventListener('change', (e) => { const i = e.target; if (i.dataset.glFile != null && i.files && i.files[0]) i.files[0].text().then(tx => addGuests(parseGuestList(tx))); });
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.an === 'post') {
+      const body = $('#an-body').value.trim().slice(0, 2000); const hint = $('.ann-form .hint'); if (!body) { hint.textContent = t('Write something first.'); return; }
+      const gids = msgs ? sendToIds(m) : [];
+      b.disabled = true; const { data: an0, error } = await c.from('announcements').insert({ event_id: id, body, ...(gids.length ? { group_ids: gids } : {}) }).select('id').single(); if (error) { b.disabled = false; hint.textContent = t('Couldn’t post:') + ' ' + error.message; return; }
+      if (msgs && an0) notifyEmail('announcement', an0.id);
+      const langs = (cfg.langs || []).filter(l => l !== srcLang(cfg));
+      if (langs.length && canTranslate() && an0 && !gids.length) { hint.textContent = t('Translating for your guests…'); const raw = clone(r.config); raw.tr = raw.tr || {};
+        for (const l of langs) { try { const j = await aiImport({ mode: 'translate', fields: { ['ann.' + an0.id]: body }, target: l, source: srcLang(cfg) }); const x = ((j.data && j.data.translations) || [])[0]; if (x) { raw.tr[l] = raw.tr[l] || {}; raw.tr[l]['ann.' + an0.id] = { h: hashStr(body), t: x.text }; } } catch {   } }
+        await c.from('events').update({ config: raw }).eq('id', id); devPatchHosted(id, { tr: raw.tr }); }
+      again();
+    }
+    if (d.anDel && confirm(t('Delete this update?'))) { await c.from('announcements').delete().eq('id', d.anDel); again(); }
+    if (d.rs === 'csv') {
+      const lines = [['Name', 'Reply', 'Party', ...RQ.map(c => c[1]), 'Email', 'Note', 'Sent']].concat(replies.map(x => [x.name, x.attending ? 'Coming' : 'Can’t make it', x.attending ? x.guests : 0, ...RQ.map(c => c[2](x)), x.email || '', x.note || '', x.created_at]));
+      const blob = new Blob(['﻿' + lines.map(l => l.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (cfg.title || 'event').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '-replies.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+    if (d.gl === 'add') addGuests(parseGuestList($('#gl-paste').value));
+    if (d.gl === 'clear' && confirm(t('Clear your guest list on this device?'))) { LS.del(guestListKey(id)); again(); }
+    if (d.pg === 'edit') { const ex = pagesAll().find(x => x.hosted && x.hosted.id === r.id); LS.set('draft', cfg); LS.set('draftHosted', { id: r.id, slug: r.slug, owner: user.id, pub: !!r.published }); LS.set('draftId', ex ? ex.pid : newPid()); location.hash = '#new'; }
+    if (d.pg === 'vis') { await c.from('events').update({ published: !r.published }).eq('id', id); const ex = pagesAll().find(x => x.hosted && x.hosted.id === id); if (ex) pageSave(ex.pid, { hosted: { ...ex.hosted, pub: !r.published } }); again(); }
+  });
 }
 const PLACE_ONE = { restaurant: 'Restaurant', cafe: 'Café', bar: 'Bar', fast_food: 'Quick bite', pharmacy: 'Pharmacy', grocery: 'Grocery', hotel: 'Hotel', sight: 'Sight' };
 const OSM_CC = { restaurant: 'restaurants', fast_food: 'restaurants', cafe: 'cafes', bar: 'bars', pub: 'bars', pharmacy: 'shopping', grocery: 'shopping', hotel: 'hotels', sight: 'sights' };
@@ -2297,6 +2378,7 @@ function aiReady() {
     .then(r => r.status === 200 || r.status === 401).catch(() => false).then(ok => { LS.set('aiReady', { t: Date.now(), ok }); return ok; }));
 }
 const isoDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : '';
+const isoTime = (s) => /^\d{2}:\d{2}$/.test(s || '') ? s : '';
 const httpsUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 const importProgress = (() => {
   const M = [0, 60, 75, 90, 100]; const TAU = [9000, 2500, 2500]; const STEPS = {
@@ -2704,6 +2786,7 @@ function whenToggle(c) {
 }
 const plannerLink = (slug, tok) => withQ(shortURL(slug), 'p', tok);
 const pbKey = (id) => 'pb:' + id;
+const pbStrip = (cfg) => { const c = clone(cfg || {}); delete c.osm; return c; };
 function pbSet(id, t, cfg) { if (id && t && cfg) try { LS.set(pbKey(id), { t, c: pbStrip(cfg) }); } catch {   } }
 const jeq = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function cfgMerge3(base, mine, theirs) {
@@ -2949,6 +3032,12 @@ const IV_DRAW = {
 };
 const HEIC_JS = { src: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js', integrity: 'sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL' };
 const PDF_JS = { src: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', integrity: 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e', worker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js' };
+const ivLibs = {};
+function ivLib(L, global) {
+  if (window[global]) return Promise.resolve(window[global]);
+  return ivLibs[L.src] || (ivLibs[L.src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = L.src; s.integrity = L.integrity; s.crossOrigin = 'anonymous';
+    s.onload = () => window[global] ? res(window[global]) : rej(new Error('load')); s.onerror = () => { delete ivLibs[L.src]; s.remove(); rej(new Error(t('Couldn’t open that file. Check your connection and try again.'))); }; document.head.appendChild(s); }));
+}
 async function ivBitmap(f) {
   if (isPdf(f)) {
     const lib = await ivLib(PDF_JS, 'pdfjsLib'); lib.GlobalWorkerOptions.workerSrc = PDF_JS.worker;

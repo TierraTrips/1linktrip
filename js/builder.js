@@ -13,12 +13,6 @@ var rtModel = function rtModel(s) {
   return { t, f };
 };
 var rtEdSet = function rtEdSet(ed, v) { ed.innerHTML = rtHTML(v).replace(/\n/g, '<br>') + (/\n$/.test(v) ? '<br>' : ''); ed.classList.toggle('rt-empty', !rtModel(v).t); };
-var rtEdAttrs = function rtEdAttrs(ed) {
-  const src = ed._src; ed.dataset.ph = src.placeholder || ''; ed.classList.toggle('got', src.classList.contains('got'));
-  const off = src.disabled || src.readOnly; ed.contentEditable = off ? 'false' : 'true'; if (off) ed.setAttribute('aria-disabled', 'true'); else ed.removeAttribute('aria-disabled');
-  const lab = src.getAttribute('aria-label') || (() => { const l = src.labels && src.labels[0]; if (!l) return ''; const c = l.cloneNode(true); c.querySelectorAll('input, textarea, select, .rt-ed').forEach(x => x.remove()); return c.textContent.trim(); })() || src.placeholder || '';
-  if (lab) ed.setAttribute('aria-label', lab);
-};
 var pnForget = function pnForget(name) { const m = pnGet(); delete m.n[name]; LS.set('pn', m); };
 var airportChoices = function airportChoices(lat, lon) {
   const all = (window.AIRPORTS || []).map(a => apRow(a, lat, lon)).filter(a => a.d < (a.large ? 320e3 : 130e3)).sort((a, b) => a.d - b.d);
@@ -1038,83 +1032,6 @@ var parseGuestList = function parseGuestList(text) {
   const head = rows[0].map(h => h.toLowerCase()); const ni = head.findIndex(h => /name/.test(h)), ei = head.findIndex(h => /e-?mail/.test(h));
   const body = ni >= 0 || ei >= 0 ? rows.slice(1) : rows;
   return body.map(r => { const email = (ei >= 0 ? r[ei] : r.find(x => /@/.test(x))) || ''; const name = ni >= 0 ? r[ni] : (r.find(x => x && !/@/.test(x)) || ''); return { name: name.slice(0, 120), email: email.toLowerCase().slice(0, 254) }; }).filter(g => g.name || g.email);
-};
-var renderMineEvent = async function renderMineEvent(id, shell, c, user) {
-  const ev = await c.from('events').select('id,slug,config,published').eq('id', id).maybeSingle();
-  if (ev.error || !ev.data) return shell(`<h1>${t('Page not found')}</h1><p><a href="#mine">${t('Back to My pages')}</a></p>`);
-  const r = ev.data; const cfg = normalize(r.config);
-  const ready = await msgReady();
-  const [rs, an, ms, grp] = await Promise.all([c.from('rsvps').select('id,name,email,attending,guests,note,created_at' + (ready ? ',group_id' : '')).eq('event_id', id).order('created_at', { ascending: true }),
-    c.from('announcements').select('id,body,created_at' + (ready ? ',group_ids' : '')).eq('event_id', id).order('created_at', { ascending: false }),
-    ready ? c.from('event_messages').select('id,guest,from_host,guest_name,guest_email,body,created_at').eq('event_id', id).order('created_at', { ascending: true }).limit(2000) : null,
-    ready ? loadGroups(c, id).catch(() => null) : null]);
-  const msgs = ms && !ms.error ? ms.data || [] : null; const groups = grp || []; const gName = (gid) => (groups.find(g => g.id === gid) || {}).name || '';
-  const seenKey = 'inboxSeen:' + id; const seen = LS.get(seenKey, {}) || {};
-  const latest = new Map(); (rs.data || []).forEach(x => latest.set((x.email || '').toLowerCase() || normName(x.name), x));
-  const replies = [...latest.values()].reverse().map(x => { const p = rqParse(x.note); return { ...x, note: p.text, x: p.x || {} }; }); const yes = replies.filter(x => x.attending); const no = replies.filter(x => !x.attending);
-  const RQ = rqReplyCols(cfg, replies); const rqSum = rqSummary(yes);
-  const guests = LS.get(guestListKey(id), []) || []; const waiting = notReplied(guests, replies);
-  const ownPg = pagesAll().find(x => x.hosted && x.hosted.id === id);
-  shell(`<p>${ownPg ? `<a href="#page=${esc(ownPg.pid)}">← ${esc(cfg.title || t('Your page'))}</a>` : `<a href="#mine">${t('← My pages')}</a>`}</p><div class="mine-h"><h1>${esc(cfg.title || t('Untitled'))}</h1><a class="mono small" href="${esc(shortURL(r.slug))}" target="_blank" rel="noopener noreferrer">${esc(linkText(r.slug))}</a></div>
-    ${msgs ? `<section class="mine-sec" id="mine-msgs"><h2>${t('Messages')}</h2><label class="tool gm-on"><input type="checkbox" data-gm-on ${cfg.guestMessages ? 'checked' : ''}><span class="sw" aria-hidden="true"></span>${t('Let guests message you')}</label>${inboxHTML(msgs, seen)}</section>` : ''}
-    <section class="mine-sec"><h2>${t('Updates')}</h2><p class="muted small">${t('Guests see these at the top of your page.')}</p>
-      <form class="ann-form" onsubmit="return false"><textarea id="an-body" rows="3" maxlength="2000" placeholder="${t('Shuttle leaves the hotel at 4:30. Bring a jacket.')}"></textarea>${msgs ? sendToHTML(groups) : ''}<div class="btns"><button type="button" class="btn primary" data-an="post">${t('Post update')}</button></div><p class="hint" role="status" aria-live="polite"></p></form>
-      <ul class="ann-list own">${(an.data || []).map(a => `<li><time>${esc(fmtStamp(a.created_at))}${(a.group_ids || []).length ? ' · ' + esc(t('Send to')) + ': ' + esc(a.group_ids.map(gName).filter(Boolean).join(', ')) : ''}</time><p>${esc(a.body)}</p><button type="button" class="link" data-an-del="${esc(a.id)}">${t('Delete')}</button></li>`).join('')}</ul></section>
-    <section class="mine-sec"><h2>${t('Replies')}</h2>
-      <p class="rs-sum"><b>${yes.reduce((n, x) => n + (x.guests || 1), 0)}</b> ${t('coming')} <span class="muted">(${esc(t(yes.length === 1 ? '1 reply' : '{n} replies', { n: yes.length }))})</span> · <b>${no.length}</b> ${t('can’t make it')}</p>${rqSum}
-      ${replies.length ? `<div class="tbl-wrap"><table class="rs-tbl"><thead><tr><th>${t('Name')}</th><th>${t('Reply')}</th><th>${t('Party')}</th>${groups.length ? `<th>${t('Group')}</th>` : ''}${RQ.map(c => `<th data-rq-col="${c[0]}">${esc(c[1])}</th>`).join('')}<th>${t('Email')}</th><th>${t('Note')}</th></tr></thead><tbody>${replies.map(x => `<tr><td>${esc(x.name)}</td><td>${x.attending ? 'Coming' : 'Can’t make it'}</td><td>${x.attending ? esc(x.guests) : '–'}</td>${groups.length ? `<td>${esc(gName(x.group_id))}</td>` : ''}${RQ.map(c => `<td data-rq-col="${c[0]}">${esc(c[2](x))}</td>`).join('')}<td>${esc(x.email || '')}</td><td data-note-id="${esc(x.id)}">${esc(x.note || '')}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button type="button" class="btn sm" data-rs="csv">${t('Download CSV')}</button></div>` : '<p class="muted">No replies yet. Share your short link and they’ll show up here.</p>'}
-      <h3 class="sub-h">${t('Guest list')}</h3><div class="btns"><a class="btn sm primary" href="#guests/${esc(id)}">${t('Open guest list')}</a></div>
-    </section>
-    ${msgs ? `<section class="mine-sec" id="mine-groups"><h2>${t('Groups')}</h2><div data-grp-root>${groupsEdHTML(groups)}</div></section>` : ''}
-    <section class="mine-sec"><h2>${t('Page')}</h2><div class="btns"><button type="button" class="btn sm" data-pg="edit">${t('Open page')}</button><button type="button" class="btn sm ghost" data-pg="vis">${r.published ? 'Hide page' : 'Show page'}</button></div><p class="muted small">${r.published ? 'Anyone with the link can see it.' : 'Only you can see it.'}</p></section>`);
-  const m = $('.mine'); const again = () => { mineOpenThr = [...$$('details.thr[open]', m)].map(d => d.dataset.thr); return renderMine(id); };
-  if (msgs) {
-    $$('details.thr', m).forEach(d => { if (mineOpenThr.includes(d.dataset.thr)) d.open = true; d.addEventListener('toggle', () => { if (!d.open) return; const xs = msgs.filter(x => x.guest === d.dataset.thr); const last = xs[xs.length - 1]; if (last) { seen[d.dataset.thr] = last.created_at; LS.set(seenKey, seen); d.querySelector('.dot')?.remove(); } }); });
-    mineOpenThr = [];
-    const gr = m.querySelector('[data-grp-root]'); if (gr) wireGroupsEd(gr, c, id, again);
-    wireSendTo(m);
-    m.addEventListener('change', async (e) => { if (e.target.dataset.gmOn == null) return; const on = e.target.checked; const { error } = await c.from('events').update({ config: { ...r.config, guestMessages: on } }).eq('id', id); if (error) { e.target.checked = !on; toast(error.message); } else { r.config.guestMessages = on; devPatchHosted(id, { guestMessages: on }); toast(on ? t('Guests can message you') : t('Messages off')); } });
-    m.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-gm-send^="h-"]'); if (!b) return; const guest = b.dataset.gmSend.slice(2);
-      const box = b.closest('details'); const ta = box.querySelector('textarea'); const hint = box.querySelector('[data-gm-msg]'); const body = (ta.value || '').trim().slice(0, 2000); if (!body) { ta.focus(); return; }
-      b.disabled = true; hint.textContent = t('Sending…');
-      const { data, error } = await c.from('event_messages').insert({ event_id: id, guest, from_host: true, body }).select('id').single();
-      if (error) { b.disabled = false; hint.textContent = t('Couldn’t send. Try again.'); return; }
-      notifyEmail('message', data.id); again();
-    });
-    const n0 = msgs.length; const iv = setInterval(async () => {
-      if (!document.body.contains(m)) return clearInterval(iv); if (document.hidden || $$('textarea', m).some(x => x.value.trim())) return;
-      const { count } = await c.from('event_messages').select('id', { count: 'exact', head: true }).eq('event_id', id); if (count != null && count !== n0) { clearInterval(iv); again(); }
-    }, 30000);
-  }
-  const notes = Object.fromEntries(replies.filter(x => x.note && x.note.trim().length > 1).map(x => [x.id, x.note]));
-  if (Object.keys(notes).length && canTranslate()) translateForHost(notes).then(tr => { for (const [k, v] of Object.entries(tr)) { const td = m.querySelector(`[data-note-id="${CSS.escape(k)}"]`); if (td && v && v.trim() !== notes[k].trim()) td.insertAdjacentHTML('beforeend', `<div class="tr-note">↳ ${esc(v)}</div>`); } }).catch(() => {});
-  const addGuests = (list) => { if (!list.length) { toast(t('No names found')); return; } const cur = LS.get(guestListKey(id), []) || []; const seen = new Set(cur.map(g => g.email || normName(g.name))); list.forEach(g => { const k = g.email || normName(g.name); if (!seen.has(k)) { seen.add(k); cur.push(g); } }); LS.set(guestListKey(id), cur); toast(t('{n} on your guest list', { n: cur.length })); again(); };
-  m.addEventListener('change', (e) => { const i = e.target; if (i.dataset.glFile != null && i.files && i.files[0]) i.files[0].text().then(tx => addGuests(parseGuestList(tx))); });
-  m.addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.an === 'post') {
-      const body = $('#an-body').value.trim().slice(0, 2000); const hint = $('.ann-form .hint'); if (!body) { hint.textContent = t('Write something first.'); return; }
-      const gids = msgs ? sendToIds(m) : [];
-      b.disabled = true; const { data: an0, error } = await c.from('announcements').insert({ event_id: id, body, ...(gids.length ? { group_ids: gids } : {}) }).select('id').single(); if (error) { b.disabled = false; hint.textContent = t('Couldn’t post:') + ' ' + error.message; return; }
-      if (msgs && an0) notifyEmail('announcement', an0.id);
-      const langs = (cfg.langs || []).filter(l => l !== srcLang(cfg));
-      if (langs.length && canTranslate() && an0 && !gids.length) { hint.textContent = t('Translating for your guests…'); const raw = clone(r.config); raw.tr = raw.tr || {};
-        for (const l of langs) { try { const j = await aiImport({ mode: 'translate', fields: { ['ann.' + an0.id]: body }, target: l, source: srcLang(cfg) }); const x = ((j.data && j.data.translations) || [])[0]; if (x) { raw.tr[l] = raw.tr[l] || {}; raw.tr[l]['ann.' + an0.id] = { h: hashStr(body), t: x.text }; } } catch {   } }
-        await c.from('events').update({ config: raw }).eq('id', id); devPatchHosted(id, { tr: raw.tr }); }
-      again();
-    }
-    if (d.anDel && confirm(t('Delete this update?'))) { await c.from('announcements').delete().eq('id', d.anDel); again(); }
-    if (d.rs === 'csv') {
-      const lines = [['Name', 'Reply', 'Party', ...RQ.map(c => c[1]), 'Email', 'Note', 'Sent']].concat(replies.map(x => [x.name, x.attending ? 'Coming' : 'Can’t make it', x.attending ? x.guests : 0, ...RQ.map(c => c[2](x)), x.email || '', x.note || '', x.created_at]));
-      const blob = new Blob(['﻿' + lines.map(l => l.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (cfg.title || 'event').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '-replies.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    }
-    if (d.gl === 'add') addGuests(parseGuestList($('#gl-paste').value));
-    if (d.gl === 'clear' && confirm(t('Clear your guest list on this device?'))) { LS.del(guestListKey(id)); again(); }
-    if (d.pg === 'edit') { const ex = pagesAll().find(x => x.hosted && x.hosted.id === r.id); LS.set('draft', cfg); LS.set('draftHosted', { id: r.id, slug: r.slug, owner: user.id, pub: !!r.published }); LS.set('draftId', ex ? ex.pid : newPid()); location.hash = '#new'; }
-    if (d.pg === 'vis') { await c.from('events').update({ published: !r.published }).eq('id', id); const ex = pagesAll().find(x => x.hosted && x.hosted.id === id); if (ex) pageSave(ex.pid, { hosted: { ...ex.hosted, pub: !r.published } }); again(); }
-  });
 };
 var hostHotelReplace = function hostHotelReplace(cfg, fromDoc) {
   const sch = cfg.schedule || []; const news = fromDoc.filter(hotelCiLine); if (!news.length) return [];
@@ -2334,11 +2251,7 @@ var longBtn = () => `<button type="button" class="link" data-ph="long">${t('Shar
 var pnPrefix = () => location.host + APP_ROOT;
 var BLOCK_HF = ['blockRoom', 'blockCancel', 'blockNonRef', 'blockNote', 'blockBeds'];
 var tEn = (s, vars) => t(s, vars);
-var hfSumText = (h, L = t) => [h.room, h.beds, h.nonRef ? L('Non-refundable') : h.cancelBy ? L('Cancel by {d}', { d: fmt(h.cancelBy.slice(0, 10), { month: 'short', day: 'numeric' }) }) : ''].filter(Boolean).join(' · ');
-var hfFoldHTML = (h, id, opts = {}) => { const L = opts.en ? tEn : t; const s = hfSumText(h, L);
-  return `<details class="hf-fold"${opts.open ? ' open' : ''}><summary><span>${esc(L('Room details'))}</span>${s ? `<small>${esc(s)}</small>` : ''}</summary>${hfFormHTML(h, id, opts)}</details>`; };
 var hotelCoLines = (sch, x) => { const n = hostHotelName(x.title); return sch.filter(y => y !== x && y.date && y.date >= x.date && hotelCoName(y) && nameLike(hotelCoName(y), n)); };
-var isoTime = (s) => /^\d{2}:\d{2}$/.test(s || '') ? s : '';
 var newStopId = () => 'st' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6);
 var shiftDay = (d, n) => d && isoDay(String(d).slice(0, 10)) ? addDays(d.slice(0, 10), n) + d.slice(10) : d;
 var nightsTxt = (n) => n === 1 ? t('1 night') : t('{n} nights', { n });

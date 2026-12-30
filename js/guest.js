@@ -2684,6 +2684,11 @@ var rqParts = function rqParts(cfg) {
   const p = { meal: q.meal && q.meals.length > 0, diet: q.diet, plus: q.plus, events: q.events ? rqEvents(cfg) : [], qs: q.qs ? [0, 1].filter(i => q.q[i]) : [] };
   return p.meal || p.diet || p.plus || p.events.length || p.qs.length ? p : null;
 };
+var rqParse = function rqParse(note) {
+  const s = String(note || ''); const i = s.lastIndexOf(RQ_MARK);
+  if (i >= 0 && s.endsWith(']]')) { try { const x = JSON.parse(s.slice(i + RQ_MARK.length, -2)); if (x && typeof x === 'object' && x.v === 1) return { text: s.slice(0, i).trimEnd(), x }; } catch {   } }
+  return { text: s, x: null };
+};
 var rqPack = function rqPack(note, x) {
   note = note || ''; if (!x) return note || null;
   const cap = (n) => JSON.stringify(x, (k, v) => (typeof v === 'string' && k !== '' ? v.slice(0, n) : v));
@@ -5555,6 +5560,7 @@ var outbox = () => LS.get('outbox', []) || [];
 var isNetErr = (e) => navigator.onLine === false || !(e && e.status);
 var fetchAnnouncements = (id) => rest(`announcements?event_id=eq.${enc(id)}&select=id,body,created_at&order=created_at.desc&limit=20`);
 var sendRSVP = (row) => rest('rsvps', { method: 'POST', body: row, prefer: 'return=minimal' });
+var RQ_MARK = '[[1lt:';
 var RQ_KEYS = ['meal', 'diet', 'plus', 'events', 'qs'];
 var rqOn = (c) => !!(c.rsvpq && RQ_KEYS.some(k => c.rsvpq[k]));
 var rsvpUrl = (u) => { const r = String(u || '').trim(); return r ? httpsUrl(/^[a-z][\w+.-]*:/i.test(r) ? r : 'https://' + r) : ''; };
@@ -5695,6 +5701,9 @@ var hfCancelWhen = (v) => { v = hfCancelOk(v); return v ? [fmt(v.slice(0, 10), {
 var hfFacts = (h) => [h.room ? dsFact(t('Room'), h.room) : '', h.beds ? dsFact(t('Bed'), h.beds) : '', h.nonRef ? dsFact(t('Cancellation'), t('Non-refundable')) : h.cancelBy ? dsFact(t('Free cancellation until'), hfCancelWhen(h.cancelBy)) : ''];
 var hfLines = (h) => [h.room ? `${t('Room')}: ${h.room}` : '', h.beds ? `${t('Bed')}: ${h.beds}` : '', h.nonRef ? t('Non-refundable') : h.cancelBy ? `${t('Free cancellation until')}: ${hfCancelWhen(h.cancelBy)}` : ''].filter(Boolean);
 var hfBadgeHTML = (h, endDay) => { const b = hfBadge(h, endDay); return b ? ` <em class="hf-badge${b.nr ? ' nr' : ''}">${esc(b.text)}</em>` : ''; };
+var hfSumText = (h, L = t) => [h.room, h.beds, h.nonRef ? L('Non-refundable') : h.cancelBy ? L('Cancel by {d}', { d: fmt(h.cancelBy.slice(0, 10), { month: 'short', day: 'numeric' }) }) : ''].filter(Boolean).join(' · ');
+var hfFoldHTML = (h, id, opts = {}) => { const L = opts.en ? tEn : t; const s = hfSumText(h, L);
+  return `<details class="hf-fold"${opts.open ? ' open' : ''}><summary><span>${esc(L('Room details'))}</span>${s ? `<small>${esc(s)}</small>` : ''}</summary>${hfFormHTML(h, id, opts)}</details>`; };
 var photoSrc = (p) => p.g ? (GKEY ? gPhotoURL(p.g).replace('maxWidthPx=800', 'maxWidthPx=400') : '') : p.url || '';
 var OPEN_DET = new Set();
 var blobDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error(t('Couldn’t read it.'))); r.readAsDataURL(b); });
@@ -5837,6 +5846,7 @@ var pillInView = () => { const on = document.querySelector('.vbar .lang-pill.on'
 var langSelectHTML = (cfg) => `<select class="lang-sel" data-lang aria-label="${t('Language')}">${pageLangs(cfg).map(k => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${esc(langName(k))}${(cfg.langs || []).includes(k) || k === srcLang(cfg) ? '' : ' ·'}</option>`).join('')}</select>`;
 var schedTitle = (cfg) => isTrip(cfg) ? 'Itinerary' : 'Schedule';
 var isNeutral = (hex) => { const [, s, l] = rgbHsl(hexRgb(hex)); return s < 0.2 || l < 0.08 || l > 0.94; };
+var ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; if (!(s >= -60)) return ''; if (s < 60) return t('now'); if (s < 3600) return t('{n}m', { n: Math.floor(s / 60) }); if (s < 86400) return t('{n}h', { n: Math.floor(s / 3600) }); if (s < 7 * 86400) return t('{n}d', { n: Math.floor(s / 86400) }); return fmt(String(iso).slice(0, 10), { month: 'short', day: 'numeric' }); };
 var otOf = (cfg) => OT_BY[cfg && cfg.type] || OT_GUEST;
 var vlWhen = (s) => [s.shift || '', s.day ? fmt(s.day, { weekday: 'short', month: 'short', day: 'numeric' }) : '', s.starts ? fmtTime(s.starts) + (s.ends ? '–' + fmtTime(s.ends) : '') : ''].filter(Boolean).join(' · ');
 var otGuestNoRsvp = (cfg) => { const T = otOf(cfg); return (T === OT_RACE || T === OT_CONF) && modSet(cfg).rsvp !== true; };
